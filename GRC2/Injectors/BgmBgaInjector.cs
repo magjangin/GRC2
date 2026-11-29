@@ -115,7 +115,7 @@ namespace GRC2.Injectors
                 }
 
                 // BGA는 플레이 씬에서만 시도
-                if (!BgaInjector.IsInjected && !string.IsNullOrEmpty(_bgaFilePath) && _isPlayScene)
+                if (!BgaInjector.IsInjected && !BgaInjector.IsExhausted && !string.IsNullOrEmpty(_bgaFilePath) && _isPlayScene)
                 {
                     yield return BgaInjector.TryInjectBgaCoroutine(_bgaFilePath);
                     if (BgaInjector.IsInjected)
@@ -125,7 +125,7 @@ namespace GRC2.Injectors
                 }
 
                 // BGM은 플레이 씬에서만 시도
-                if (!BgmInjector.IsInjected && !string.IsNullOrEmpty(_bgmFilePath) && _isPlayScene)
+                if (!BgmInjector.IsInjected && !BgmInjector.IsExhausted && !string.IsNullOrEmpty(_bgmFilePath) && _isPlayScene)
                 {
                     MelonLogger.Msg("[BgmBgaInjector] BGM 주입 시도 시작");
                     yield return BgmInjector.TryInjectBgmCoroutine(_bgmFilePath);
@@ -134,7 +134,7 @@ namespace GRC2.Injectors
                         MelonLogger.Msg("[BgmBgaInjector] BGM 주입 완료");
                     }
                 }
-                else if (!BgmInjector.IsInjected && !string.IsNullOrEmpty(_bgmFilePath))
+                else if (!BgmInjector.IsInjected && !BgmInjector.IsExhausted && !string.IsNullOrEmpty(_bgmFilePath))
                 {
                     // 플레이 씬이 아닐 때 로그 (디버깅용)
                     if (BgmInjector.AttemptCount == 0)
@@ -143,10 +143,10 @@ namespace GRC2.Injectors
                     }
                 }
 
-                // 할 일이 남지 않으면 종료. 파일이 없는 쪽은 할 일이 없으므로 끝난 것으로 봅니다.
-                // (예전에는 BGA 파일이 없는 곡에서 이 조건이 영원히 거짓이라 코루틴이 끝나지 않았습니다.)
-                bool bgaDone = BgaInjector.IsInjected || string.IsNullOrEmpty(_bgaFilePath);
-                bool bgmDone = BgmInjector.IsInjected || string.IsNullOrEmpty(_bgmFilePath) || !_isPlayScene;
+                // 할 일이 남지 않으면 종료. 파일이 없거나 최대 시도 횟수를 소진한 쪽도 끝난 것으로 봅니다.
+                // (예전에는 BGA 파일이 없거나 BGM이 10회 실패한 곡에서 영원히 재시도·로그를 찍었습니다.)
+                bool bgaDone = BgaInjector.IsInjected || BgaInjector.IsExhausted || string.IsNullOrEmpty(_bgaFilePath);
+                bool bgmDone = BgmInjector.IsInjected || BgmInjector.IsExhausted || string.IsNullOrEmpty(_bgmFilePath) || !_isPlayScene;
                 if (bgaDone && bgmDone)
                 {
                     break;

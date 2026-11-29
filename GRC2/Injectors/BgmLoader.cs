@@ -20,6 +20,18 @@ namespace GRC2.Injectors
         private const float LogIntervalSeconds = 2f;      // 2초마다 로딩 진행 로그
         private const double SecondsPerMb = 0.1;          // 10MB당 1초
 
+        private static AudioClip _loadedCustomClip;
+
+        /// <summary>이전에 주입했던 커스텀 AudioClip의 네이티브 메모리를 해제합니다.</summary>
+        public static void ReleaseLoadedClip()
+        {
+            if (_loadedCustomClip != null)
+            {
+                UnityEngine.Object.Destroy(_loadedCustomClip);
+                _loadedCustomClip = null;
+            }
+        }
+
         /// <summary>
         /// AudioClip을 로드하고 cBGMBeatManager에 주입합니다.
         /// </summary>
@@ -31,16 +43,25 @@ namespace GRC2.Injectors
             long fileSizeBytes = GetFileSizeBytes(bgmFilePath);
             float maxWaitSeconds = CalcTimeoutSeconds(fileSizeBytes);
 
-            // 문자열을 이어 붙이면 경로에 '#', '%', '?'가 있을 때 URL이 잘못 해석됩니다.
-            // 곡 선택 프리뷰(CustomBgmPlayer)가 같은 파일을 이미 이 방식으로 읽습니다.
-            var fileUrl = new Uri(Path.GetFullPath(bgmFilePath)).AbsoluteUri;
-            UnityWebRequest request = UnityWebRequestMultimedia.GetAudioClip(fileUrl, GetAudioType(bgmFilePath));
+            UnityWebRequest request = null;
+            try
+            {
+                // 문자열을 이어 붙이면 경로에 '#', '%', '?'가 있을 때 URL이 잘못 해석됩니다.
+                // 곡 선택 프리뷰(CustomBgmPlayer)가 같은 파일을 이미 이 방식으로 읽습니다.
+                var fileUrl = new Uri(Path.GetFullPath(bgmFilePath)).AbsoluteUri;
+                request = UnityWebRequestMultimedia.GetAudioClip(fileUrl, GetAudioType(bgmFilePath));
+                request.SendWebRequest();
+            }
+            catch (Exception ex)
+            {
+                request?.Dispose();
+                MelonLogger.Warning($"[BgmLoader] BGM 요청 생성 오류: {ex.Message}");
+                yield break;
+            }
 
             // 로딩 중에 StopInjection으로 코루틴이 멈춰도 요청이 남지 않도록 finally에서 해제합니다(H7).
             try
             {
-                request.SendWebRequest();
-
                 yield return WaitForRequest(request, maxWaitSeconds);
 
                 if (!request.isDone)
@@ -70,9 +91,17 @@ namespace GRC2.Injectors
             cBGMBeatManager bgmBeatManager,
             Action<bool> setInjectedCallback)
         {
+            if (bgmBeatManager == null)
+            {
+                ModLog.Verbose("[BgmLoader] BGM 로딩 완료 시점에 cBGMBeatManager가 이미 파괴되어 주입을 건너뜁니다.");
+                return;
+            }
+
+            AudioClip audioClip = null;
+            bool attached = false;
             try
             {
-                var audioClip = DownloadHandlerAudioClip.GetContent(request);
+                audioClip = DownloadHandlerAudioClip.GetContent(request);
                 if (audioClip == null)
                 {
                     return;
@@ -94,7 +123,11 @@ namespace GRC2.Injectors
                     MelonLogger.Error($"[BgmLoader] ⚠ BGM 샘플레이트가 {audioClip.frequency}Hz입니다. 노트 타이밍이 맞으려면 48000Hz로 다시 저장해야 합니다.");
                 }
 
+                ReleaseLoadedClip();
                 bgmBeatManager.setClip(audioClip, false);
+                _loadedCustomClip = audioClip;
+                attached = true;
+
                 VerifyInjection(bgmBeatManager, audioClip, fileName);
                 bgmBeatManager.requestPlayAudio();
 
@@ -107,6 +140,8 @@ namespace GRC2.Injectors
             }
             catch (Exception ex)
             {
+                if (!attached && audioClip != null)
+                    UnityEngine.Object.Destroy(audioClip);
                 MelonLogger.Warning($"[BgmLoader] BGM 주입 실패: {ex.Message}");
             }
         }
@@ -164,6 +199,9 @@ namespace GRC2.Injectors
 
         public static AudioType GetAudioType(string filePath)
         {
+            if (string.IsNullOrEmpty(filePath))
+                return AudioType.UNKNOWN;
+
             var extension = Path.GetExtension(filePath).ToLowerInvariant();
             switch (extension)
             {
@@ -188,7 +226,7 @@ namespace GRC2.Injectors
             }
 
             var injectedClipName = string.IsNullOrEmpty(injectedClip.name) ? fileName : injectedClip.name;
-            if (injectedClip.length == audioClip.length)
+            if (injectedClip == audioClip)
             {
                 MelonLogger.Msg($"[BgmLoader] ✓ BGM 주입 확인: {injectedClipName}, 길이: {injectedClip.length:F3}초 ({injectedClip.samples} 샘플)");
             }

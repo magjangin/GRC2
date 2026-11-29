@@ -181,9 +181,14 @@ namespace GRC2.Parsers
             ModLog.Verbose($"[SongInfoParser] 곡 정보 파싱 완료 - 제목: {songInfo.Title}, 아티스트: {songInfo.Artist}, 난이도: {string.Join(", ", songInfo.Difficulties)}");
             if (songInfo.DifficultyNumbers.Count > 0)
             {
-                var difficultyNumbersStr = string.Join(", ", songInfo.DifficultyNumbers.Select(kvp => $"{kvp.Key}={kvp.Value}"));
-                ModLog.Verbose($"[SongInfoParser] 난이도 숫자 매핑: {difficultyNumbersStr}");
+                // 보간 구멍 안에서 포맷해 VerboseLog=0일 때 LINQ·문자열 할당을 건너뜁니다(P39).
+                ModLog.Verbose($"[SongInfoParser] 난이도 숫자 매핑: {FormatDifficultyNumbers(songInfo.DifficultyNumbers)}");
             }
+        }
+
+        private static string FormatDifficultyNumbers(Dictionary<string, int> difficultyNumbers)
+        {
+            return string.Join(", ", difficultyNumbers.Select(kvp => $"{kvp.Key}={kvp.Value}"));
         }
 
         /// <summary>

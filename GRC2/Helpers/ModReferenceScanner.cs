@@ -110,6 +110,8 @@ namespace GRC2.Helpers
             public readonly Dictionary<int, HashSet<int>> Callees = new Dictionary<int, HashSet<int>>();
             /// <summary>메서드 토큰 → 첫 확정 실패 설명.</summary>
             public readonly Dictionary<int, string> BrokenMethods = new Dictionary<int, string>();
+            /// <summary>메서드 목록 조회 자체가 실패한 타입 → 첫 확정 실패 설명.</summary>
+            public readonly Dictionary<Type, string> BrokenTypes = new Dictionary<Type, string>();
             public readonly HashSet<(int Method, string Problem)> ReportedProblems = new HashSet<(int, string)>();
             public readonly Dictionary<int, MethodBase> MethodsByToken = new Dictionary<int, MethodBase>();
         }
@@ -129,7 +131,7 @@ namespace GRC2.Helpers
 
                 foreach (var type in types)
                 {
-                    foreach (var method in GetDeclaredMethods(type))
+                    foreach (var method in GetDeclaredMethods(type, ctx))
                     {
                         result.ScannedMethods++;
                         ctx.MethodsByToken[method.MetadataToken] = method;
@@ -179,7 +181,7 @@ namespace GRC2.Helpers
             return list;
         }
 
-        private static IEnumerable<MethodBase> GetDeclaredMethods(Type type)
+        private static IEnumerable<MethodBase> GetDeclaredMethods(Type type, Context ctx = null)
         {
             MethodBase[] methods;
             ConstructorInfo[] ctors;
@@ -188,8 +190,23 @@ namespace GRC2.Helpers
                 methods = type.GetMethods(DeclaredMembers);
                 ctors = type.GetConstructors(DeclaredMembers);
             }
-            catch
+            catch (Exception ex)
             {
+                if (ctx != null)
+                {
+                    bool definitive = IsDefinitive(ex);
+                    string problem = $"{type.Name}: {ex.Message}";
+                    if (definitive)
+                    {
+                        if (!ctx.BrokenTypes.ContainsKey(type))
+                            ctx.BrokenTypes[type] = problem;
+                        RecordProblem(ctx, null, problem, definitive: true);
+                    }
+                    else
+                    {
+                        ctx.Result.UnknownErrors++;
+                    }
+                }
                 yield break;
             }
 
@@ -220,7 +237,14 @@ namespace GRC2.Helpers
                 var body = method.GetMethodBody();
                 if (body == null)
                     return;
-                _ = body.LocalVariables.Count; // 지역 변수 타입도 JIT가 해석합니다.
+                // 지역 변수 타입과 catch 절 예외 타입도 JIT가 해석하므로 명시적으로 만져 확인합니다(R15).
+                foreach (var local in body.LocalVariables)
+                    _ = local.LocalType;
+                foreach (var clause in body.ExceptionHandlingClauses)
+                {
+                    if (clause.Flags == ExceptionHandlingClauseOptions.Clause)
+                        _ = clause.CatchType;
+                }
                 il = body.GetILAsByteArray();
             }
             catch (Exception ex)
@@ -293,8 +317,11 @@ namespace GRC2.Helpers
                     case OperandType.InlineSwitch:
                         if (pos + 4 > il.Length)
                             return;
-                        int targets = BitConverter.ToInt32(il, pos);
-                        pos += 4 + 4 * targets;
+                        uint targets = BitConverter.ToUInt32(il, pos);
+                        long nextPos = (long)pos + 4L + 4L * targets;
+                        if (nextPos > il.Length)
+                            return;
+                        pos = (int)nextPos;
                         break;
                     case OperandType.InlineField:
                     case OperandType.InlineMethod:
@@ -330,7 +357,7 @@ namespace GRC2.Helpers
                 case FieldDefTable:
                     // 다른 모드 타입의 정적 필드를 건드리면 그 타입의 정적 생성자가 돕니다(예: 바깥 클래스의 LazyFieldRef 필드).
                     if (operandType == OperandType.InlineField)
-                        AddStaticConstructorEdge(ctx, method, token);
+                        AddStaticConstructorEdge(ctx, method, token, typeArgs, methodArgs);
                     return;
                 case TypeDefTable:
                     return;
@@ -431,13 +458,13 @@ namespace GRC2.Helpers
             set.Add(calleeToken);
         }
 
-        private static void AddStaticConstructorEdge(Context ctx, MethodBase method, int fieldToken)
+        private static void AddStaticConstructorEdge(Context ctx, MethodBase method, int fieldToken, Type[] typeArgs, Type[] methodArgs)
         {
             try
             {
                 // 같은 타입의 정적 필드도 간선을 둡니다. 바깥 클래스의 도우미 메서드가 자기 정적 필드를 쓰면,
                 // 그 메서드에 닿은 패치가 바깥 클래스의 정적 생성자까지 닿기 때문입니다.
-                var field = ctx.Module.ResolveField(fieldToken);
+                var field = ctx.Module.ResolveField(fieldToken, typeArgs, methodArgs);
                 if (field == null || !field.IsStatic)
                     return;
                 var cctor = field.DeclaringType?.TypeInitializer;
@@ -493,7 +520,7 @@ namespace GRC2.Helpers
         /// </summary>
         private static void FindBlockedPatchTypes(Context ctx, List<Type> types, Func<Type, bool> isPatchClass)
         {
-            if (ctx.BrokenMethods.Count == 0)
+            if (ctx.BrokenMethods.Count == 0 && ctx.BrokenTypes.Count == 0)
                 return;
 
             foreach (var type in types)
@@ -504,6 +531,7 @@ namespace GRC2.Helpers
                 if (!isPatch)
                     continue;
 
+                string reason = null;
                 var outermost = Outermost(type);
                 var visited = new HashSet<int>();
                 var queue = new Queue<int>();
@@ -511,6 +539,8 @@ namespace GRC2.Helpers
                 {
                     if (!IsSameOrNested(t, type))
                         continue;
+                    if (reason == null && ctx.BrokenTypes.TryGetValue(t, out var typeProblem))
+                        reason = typeProblem;
                     foreach (var m in GetDeclaredMethods(t))
                     {
                         if (visited.Add(m.MetadataToken))
@@ -518,7 +548,6 @@ namespace GRC2.Helpers
                     }
                 }
 
-                string reason = null;
                 while (queue.Count > 0 && reason == null)
                 {
                     int token = queue.Dequeue();

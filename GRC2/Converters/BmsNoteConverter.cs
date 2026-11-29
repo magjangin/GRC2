@@ -141,7 +141,7 @@ namespace GRC2.Converters
             List<BmsNote> fairyEndNotes)
         {
             var missingHoldEnds = CheckMissingEndNotes(
-                bmsNotes.Where(n => n.Type == NoteType.Hold),
+                bmsNotes.Where(n => n != null && n.Type == NoteType.Hold),
                 holdEndNotes,
                 "홀드",
                 "홀드 시작 노트(02 채널)",
@@ -154,7 +154,7 @@ namespace GRC2.Converters
             // 짝을 아예 찾지 못해 Duration이 0으로 남은 페어리는 여기서 걸러지지 않으므로,
             // CheckIncompleteConnectedNotes가 최종 산출물 기준으로 다시 확인합니다.
             var missingFairyEnds = CheckMissingEndNotes(
-                bmsNotes.Where(n => n.Type == NoteType.Fairy && n.Duration > 0),
+                bmsNotes.Where(n => n != null && n.Type == NoteType.Fairy && n.Duration > 0),
                 fairyEndNotes,
                 "페어리",
                 "페어리 시작 노트(11-18 채널)",
@@ -350,33 +350,110 @@ namespace GRC2.Converters
                 return;
 
             // 원본은 OrderBy(안정 정렬)를 씁니다. 같은 시각의 노트 순서가 같아야 isLast가 같은 노트에 붙습니다.
-            var notes = noteList.Where(n => n != null).OrderBy(n => n.perfectSample).ToList();
-            noteList.Clear();
-            noteList.AddRange(notes);
-            if (notes.Count == 0)
+            // StableSort.SortInPlace는 이미 정렬돼 있으면 할당 0으로 통과합니다(P36).
+            noteList.RemoveAll(n => n == null);
+            if (noteList.Count == 0)
                 return;
+            Helpers.StableSort.SortInPlace(noteList, (a, b) => a.perfectSample.CompareTo(b.perfectSample));
 
-            CollectFlickAndFairyMetadata(notes, out int maxFlickSample, out var flickSamples, out var fairies);
+            CollectFlickAndFairyMetadata(noteList, out int maxFlickSample, out var flickSamples, out var fairies);
+            BuildSimultaneousBuckets(noteList, out var notesBySample, out var holdsByEndSample);
 
-            foreach (var note4 in notes)
+            for (int i = 0; i < noteList.Count; i++)
             {
+                var note4 = noteList[i];
                 // 원본: flag는 이 노트를 처리하기 시작할 때 동시 노트 연결이 없었는지를 봅니다.
                 bool flag = note4.simultaneouslyNote == null;
                 ApplyProximityFlags(note4, maxFlickSample, flickSamples, fairies);
 
-                // 동시 노트 연결은 원본처럼 노트 순서대로 훑습니다. 연결이 이미 있는 노트(flag가 꺼진 노트)는 건너뜁니다.
+                // 동시 노트 연결은 perfectSample / 홀드 끝 perfectSample이 정확히 일치하는 후보만 버킷에서 조회해 O(N)으로 처리합니다(P36).
                 if (flag)
                 {
-                    foreach (var note5 in notes)
+                    LinkSimultaneousFromBuckets(note4, noteList, notesBySample, holdsByEndSample, note4.perfectSample);
+
+                    if (note4.noteTypeID == NoteTypeId.Hold)
                     {
-                        if (note4.laneLeftRightID != note5.laneLeftRightID)
-                            LinkSimultaneousNotes(note4, note5);
+                        var end4 = FirstConnectNode(note4);
+                        if (end4 != null && end4.perfectSample != note4.perfectSample)
+                            LinkSimultaneousFromBuckets(note4, noteList, notesBySample, holdsByEndSample, end4.perfectSample);
                     }
                 }
             }
 
             // 원본은 정렬된 배열의 마지막 원소(최상위 노트)에 isLast를 붙입니다.
-            notes[notes.Count - 1].isLast = true;
+            noteList[noteList.Count - 1].isLast = true;
+        }
+
+        private static void BuildSimultaneousBuckets(
+            List<NoteCreateData> notes,
+            out Dictionary<int, List<int>> notesBySample,
+            out Dictionary<int, List<int>> holdsByEndSample)
+        {
+            notesBySample = new Dictionary<int, List<int>>(notes.Count);
+            holdsByEndSample = new Dictionary<int, List<int>>();
+
+            for (int i = 0; i < notes.Count; i++)
+            {
+                var note = notes[i];
+                if (!notesBySample.TryGetValue(note.perfectSample, out var list))
+                {
+                    list = new List<int>(2);
+                    notesBySample[note.perfectSample] = list;
+                }
+                list.Add(i);
+
+                if (note.noteTypeID == NoteTypeId.Hold)
+                {
+                    var end = FirstConnectNode(note);
+                    if (end != null)
+                    {
+                        if (!holdsByEndSample.TryGetValue(end.perfectSample, out var endList))
+                        {
+                            endList = new List<int>(2);
+                            holdsByEndSample[end.perfectSample] = endList;
+                        }
+                        endList.Add(i);
+                    }
+                }
+            }
+        }
+
+        /// <summary>두 인덱스 오름차순 버킷을 원래 배열 순서대로 병합 순회하며 동시 노트를 연결합니다.</summary>
+        private static void LinkSimultaneousFromBuckets(
+            NoteCreateData note4,
+            List<NoteCreateData> notes,
+            Dictionary<int, List<int>> notesBySample,
+            Dictionary<int, List<int>> holdsByEndSample,
+            int sample)
+        {
+            notesBySample.TryGetValue(sample, out var byStart);
+            holdsByEndSample.TryGetValue(sample, out var byEnd);
+
+            int a = 0, b = 0;
+            int aCount = byStart != null ? byStart.Count : 0;
+            int bCount = byEnd != null ? byEnd.Count : 0;
+
+            while (a < aCount || b < bCount)
+            {
+                int idx;
+                if (a < aCount && (b >= bCount || byStart[a] < byEnd[b]))
+                {
+                    idx = byStart[a++];
+                }
+                else if (b < bCount && (a >= aCount || byEnd[b] < byStart[a]))
+                {
+                    idx = byEnd[b++];
+                }
+                else
+                {
+                    idx = byStart[a++];
+                    b++;
+                }
+
+                var note5 = notes[idx];
+                if (note4.laneLeftRightID != note5.laneLeftRightID)
+                    LinkSimultaneousNotes(note4, note5);
+            }
         }
 
         private static void CollectFlickAndFairyMetadata(
@@ -429,7 +506,10 @@ namespace GRC2.Converters
 
                 int diff = note4.perfectSample - fairyEnd.perfectSample;
                 if (diff <= 3000 && diff >= 0)
+                {
                     note4.isNearByFrontSlideEnd4Flick = true;
+                    break;
+                }
             }
         }
 

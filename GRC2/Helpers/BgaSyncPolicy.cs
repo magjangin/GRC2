@@ -123,10 +123,17 @@ namespace GRC2.Helpers
         /// <summary>루프 경계를 사이에 둔 차이(예: 영상 끝 9.9초 vs 기대 0.1초)를 가까운 쪽(-0.2초)으로 접습니다.</summary>
         public static double WrapDrift(double drift, double videoLength)
         {
-            if (videoLength <= 0) return drift;
-            double half = videoLength / 2;
-            while (drift > half) drift -= videoLength;
-            while (drift < -half) drift += videoLength;
+            if (videoLength <= 0 || double.IsNaN(drift) || double.IsInfinity(drift) ||
+                double.IsNaN(videoLength) || double.IsInfinity(videoLength))
+                return drift;
+
+            double half = videoLength / 2.0;
+            if (drift > half || drift < -half)
+            {
+                drift %= videoLength;
+                if (drift > half) drift -= videoLength;
+                else if (drift < -half) drift += videoLength;
+            }
             return drift;
         }
     }

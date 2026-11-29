@@ -90,6 +90,8 @@ namespace GRC2.Harmony
                 var songInfo = AlbumManager.GetCurrentSongInfo();
                 if (songInfo?.DifficultyNumbers == null || songInfo.DifficultyNumbers.Count == 0) return;
 
+                if (!SceneInitParamRef.IsAvailable || !MusicLvUiRef.IsAvailable) return;
+
                 var sceneInitParam = SceneInitParamRef[updater];
                 if (sceneInitParam == null) return;
 
@@ -117,6 +119,8 @@ namespace GRC2.Harmony
             {
                 var songInfo = AlbumManager.GetCurrentSongInfo();
                 if (songInfo == null || string.IsNullOrEmpty(songInfo.Title)) return;
+
+                if (!MusicNameTextRef.IsAvailable) return;
 
                 var textComponent = MusicNameTextRef[updater];
                 if (textComponent == null)
@@ -191,7 +195,7 @@ namespace GRC2.Harmony
                 yield return null;
             }
 
-            if (updater == null || !updater || !ArtworkImageRef.IsAvailable)
+            if (updater == null || !updater || customSprite == null || !ArtworkImageRef.IsAvailable)
                 yield break;
 
             var image = ArtworkImageRef[updater];

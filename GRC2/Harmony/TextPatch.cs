@@ -60,10 +60,9 @@ namespace GRC2.Harmony
         {
             try
             {
-                if (value == null) return;
-                if (string.IsNullOrWhiteSpace(value)) return;
-
+                // 전역 set_text 훅이므로 가장 싼 상태 플래그부터 먼저 검사합니다(P37).
                 if (!_isTextReplacementEnabled || !IsPlayOrLoadingScene()) return;
+                if (string.IsNullOrWhiteSpace(value)) return;
 
                 string currentOriginalTitle = AlbumManager.GetOriginalTitle(AlbumManager.GetCurrentMusicID());
 
@@ -71,6 +70,7 @@ namespace GRC2.Harmony
                 if (currentSongInfo == null) return;
 
                 string songTitle = currentSongInfo.Title;
+                if (string.IsNullOrEmpty(songTitle)) return;
                 string oldValue = value;
 
                 // 원제목과 완전히 같은 문자열은 통째로 바꾸고, 원제목을 포함한 긴 문자열은 그 부분만 바꿉니다(D3).

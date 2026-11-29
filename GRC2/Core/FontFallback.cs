@@ -95,11 +95,12 @@ namespace GRC2.Core
 
         private static TMP_FontAsset CreateDynamicFontAsset(string path)
         {
+            Font font = null;
             try
             {
                 // Font(string)는 경로에 폴더가 있으면 파일에서 폰트 데이터를 읽습니다(Internal_CreateFontFromPath).
                 // CreateDynamicFontFromOSFont로 만든 폰트는 TMP의 FontEngine.LoadFontFace가 못 읽을 수 있어 쓰지 않습니다.
-                var font = new Font(path);
+                font = new Font(path);
                 font.name = Path.GetFileNameWithoutExtension(path);
                 font.hideFlags = HideFlags.DontUnloadUnusedAsset;
 
@@ -109,6 +110,7 @@ namespace GRC2.Core
 
                 if (asset == null)
                 {
+                    UnityEngine.Object.Destroy(font);
                     MelonLogger.Warning($"{LogPrefix} 폰트를 읽지 못했습니다: {path}");
                     return null;
                 }
@@ -126,6 +128,8 @@ namespace GRC2.Core
             }
             catch (Exception ex)
             {
+                if (font != null)
+                    UnityEngine.Object.Destroy(font);
                 MelonLogger.Warning($"{LogPrefix} 폰트 생성 실패({path}): {ex.Message}");
                 return null;
             }
@@ -249,7 +253,7 @@ namespace GRC2.Core
 
                 if (verbose)
                 {
-                    foreach (var pair in byFont.OrderBy(p => p.Key))
+                    foreach (var pair in byFont.OrderBy(p => p.Key, StringComparer.Ordinal))
                         MelonLogger.Msg($"{LogPrefix} {pair.Key}: {string.Join("", pair.Value)}");
                 }
             }
