@@ -186,7 +186,8 @@ namespace GRC2.Harmony
                 if (updater.isAbleFadeOpenOnSceneStart())
                     break;
 
-                timeout -= Time.deltaTime;
+                // 실제 시간으로 셉니다. 게임이 timeScale을 0으로 두는 구간이 있으면 deltaTime으로는 10초가 끝나지 않습니다.
+                timeout -= Time.unscaledDeltaTime;
                 yield return null;
             }
 

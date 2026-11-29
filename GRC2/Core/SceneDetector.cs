@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Reflection;
 using GRC2.Helpers;
 using GRC2.Harmony;
 using GRC2.Injectors;
@@ -170,15 +169,27 @@ namespace GRC2.Core
 
         private static HarmonyLib.Harmony _harmonyInstance = null;
 
+        private static readonly Dictionary<Type, string> NoBlockedPatchTypes = new Dictionary<Type, string>();
+
         private static void InitializeHarmony()
         {
             if (_harmonyInstance != null) return;
 
             ModLog.Verbose("[SceneDetector] Harmony 초기화 중...");
 
+            // 패치를 걸기 전에 모드 IL의 게임 참조를 해석해 봅니다(R12). 사라진 게임 멤버를 쓰는 패치는 적용하면
+            // 원본 게임 메서드까지 예외를 받으므로(JIT 실패는 패치 안의 try로도 못 잡음) 그 패치 클래스만 건너뜁니다.
+            var blocked = ScanModReferences();
+
             try
             {
                 _harmonyInstance = new HarmonyLib.Harmony("GRC2.MusicInjector");
+                if (blocked.Count > 0)
+                {
+                    PatchTypesOneByOne(blocked);
+                    return;
+                }
+
                 _harmonyInstance.PatchAll(typeof(SceneDetector).Assembly);
                 ModLog.Verbose("[SceneDetector] Harmony 자동 패치 적용 완료");
                 LogPatchedMethodCount();
@@ -188,12 +199,49 @@ namespace GRC2.Core
                 // PatchAll은 첫 실패에서 멈춰 뒤의 패치 클래스가 빠집니다(H4). 적용된 것을 되돌리고 클래스마다 다시 적용합니다.
                 MelonLogger.Error($"[SceneDetector] Harmony PatchAll 실패 ({ex.Message}). 패치 클래스를 하나씩 다시 적용합니다.");
                 MelonLogger.Msg($"[SceneDetector] 스택 트레이스: {ex.StackTrace}");
-                PatchTypesOneByOne();
+                PatchTypesOneByOne(blocked);
             }
         }
 
-        /// <summary>패치 클래스를 하나씩 적용합니다. 한 클래스가 실패해도 나머지는 적용되고, 실패한 클래스 이름을 남깁니다(H4).</summary>
-        private static void PatchTypesOneByOne()
+        /// <summary>
+        /// 모드 참조 점검을 돌려 결과를 시작 점검(<see cref="GameCompatibility.LogStartupReport"/>)에 넘기고, 건너뛸 패치 클래스를 돌려줍니다.
+        /// 점검이 비정상적으로 많은 실패를 내면(<see cref="ModReferenceScanner.Result.IsReliable"/>) 점검 쪽 문제로 보고 아무것도 끄지 않습니다.
+        /// </summary>
+        private static IReadOnlyDictionary<Type, string> ScanModReferences()
+        {
+            try
+            {
+                var scan = ModReferenceScanner.Scan(typeof(SceneDetector).Assembly, HasPatchAttributes);
+                GameCompatibility.SetModReferenceScan(scan);
+                if (scan.BlockedPatchTypes.Count == 0)
+                    return NoBlockedPatchTypes;
+
+                if (!scan.IsReliable)
+                {
+                    MelonLogger.Warning($"[SceneDetector] 모드 참조 점검 실패가 너무 많아(실패 {scan.Failures.Count}, 판단 불가 {scan.UnknownErrors}, 성공 {scan.ResolvedReferences}) " +
+                        "점검 결과를 믿지 않고 훅을 끄지 않습니다.");
+                    return NoBlockedPatchTypes;
+                }
+
+                foreach (var pair in scan.BlockedPatchTypes)
+                {
+                    GameCompatibility.RecordHookFailure(
+                        $"패치 클래스 {pair.Key.FullName} 적용 안 함 - 모드 코드가 쓰는 게임 멤버가 없습니다({pair.Value}). 원본 게임 메서드를 지키려고 이 훅을 끕니다");
+                }
+                return scan.BlockedPatchTypes;
+            }
+            catch (Exception ex)
+            {
+                MelonLogger.Warning($"[SceneDetector] 모드 참조 점검 오류(무시하고 모든 패치 적용): {ex.Message}");
+                return NoBlockedPatchTypes;
+            }
+        }
+
+        /// <summary>
+        /// 패치 클래스를 하나씩 적용합니다. 한 클래스가 실패해도 나머지는 적용되고, 실패한 클래스 이름을 남깁니다(H4).
+        /// <paramref name="skip"/>에 든 클래스는 적용하지 않습니다(R12).
+        /// </summary>
+        private static void PatchTypesOneByOne(IReadOnlyDictionary<Type, string> skip)
         {
             if (_harmonyInstance == null)
                 _harmonyInstance = new HarmonyLib.Harmony("GRC2.MusicInjector");
@@ -202,13 +250,24 @@ namespace GRC2.Core
 
             int applied = 0;
             int failed = 0;
-            foreach (var type in typeof(SceneDetector).Assembly.GetTypes())
+            int skipped = 0;
+            // GetTypes는 모드 타입 하나가 로드되지 않으면 통째로 던집니다. 로드되는 타입만 씁니다.
+            foreach (var type in ModReferenceScanner.GetLoadableTypes(typeof(SceneDetector).Assembly))
             {
-                if (!HasPatchAttributes(type))
-                    continue;
-
                 try
                 {
+                    // [HarmonyPatch(typeof(게임타입))]의 타입이 사라지면 특성 읽기부터 던집니다. 예전에는 이 호출이 try 밖이라
+                    // 예외가 OnInitializeMelon까지 올라가 모드 초기화 전체(시작 점검 포함)가 멈췄습니다(R13).
+                    if (!HasPatchAttributes(type))
+                        continue;
+
+                    if (skip != null && skip.ContainsKey(type))
+                    {
+                        skipped++;
+                        MelonLogger.Error($"[SceneDetector] 패치 클래스 적용 안 함: {type.FullName} - {skip[type]}");
+                        continue;
+                    }
+
                     _harmonyInstance.CreateClassProcessor(type).Patch();
                     applied++;
                 }
@@ -220,7 +279,7 @@ namespace GRC2.Core
                 }
             }
 
-            MelonLogger.Msg($"[SceneDetector] 패치 클래스 적용 {applied}개, 실패 {failed}개");
+            MelonLogger.Msg($"[SceneDetector] 패치 클래스 적용 {applied}개, 실패 {failed}개, 건너뜀 {skipped}개");
             LogPatchedMethodCount();
         }
 
@@ -237,27 +296,7 @@ namespace GRC2.Core
             }
         }
 
-        private static bool HasPatchAttributes(Type type)
-        {
-            if (type.GetCustomAttributes(typeof(HarmonyPatch), inherit: false).Length > 0)
-                return true;
-
-            const BindingFlags flags = BindingFlags.Static | BindingFlags.Instance |
-                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
-            foreach (var method in type.GetMethods(flags))
-            {
-                if (method.GetCustomAttributes(inherit: false).Any(IsHarmonyAnnotation))
-                    return true;
-            }
-
-            return false;
-        }
-
-        private static bool IsHarmonyAnnotation(object attribute)
-        {
-            return attribute is HarmonyPrefix || attribute is HarmonyPostfix ||
-                attribute is HarmonyFinalizer || attribute is HarmonyTranspiler;
-        }
+        private static bool HasPatchAttributes(Type type) => HarmonyPatchClasses.IsPatchClass(type);
 
         #endregion
 

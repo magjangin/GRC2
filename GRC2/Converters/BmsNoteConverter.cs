@@ -84,17 +84,31 @@ namespace GRC2.Converters
             }
         }
 
+        /// <summary>null은 앞으로, 나머지는 시간순입니다. 람다를 한 번만 만들도록 필드로 둡니다.</summary>
+        private static readonly Comparison<BmsNote> CompareByTime = (a, b) =>
+            ReferenceEquals(a, b) ? 0 : a == null ? -1 : b == null ? 1 : a.Time.CompareTo(b.Time);
+
+        /// <summary>
+        /// 변환 순서(시간순)를 돌려줍니다. <paramref name="bmsNotes"/>는 SceneDetector의 BMS 캐시 목록 그 자체라 바꾸지 않습니다.
+        /// P26은 이 목록을 <c>List.Sort</c>(불안정)로 제자리 정렬해, 캐시가 변환마다 다시 섞이고 같은 시각 노트의 순서가
+        /// 파일 순서와 달라졌습니다(P34). 파서가 이미 Tick순(=시간순)으로 정렬해 두므로 보통은 할당 없이 입력을 그대로 씁니다.
+        /// </summary>
+        internal static IReadOnlyList<BmsNote> OrderForConversion(List<BmsNote> bmsNotes)
+        {
+            return Helpers.StableSort.SortedView(bmsNotes, CompareByTime);
+        }
+
         private static void ClassifyAndConvertNotes(
             List<BmsNote> bmsNotes,
             List<NoteCreateData> noteList,
             List<BmsNote> holdEndNotes,
             List<BmsNote> fairyEndNotes)
         {
-            // 성능 최적화: OrderBy 람다/버퍼 할당 없이 인플레이스 정렬 후 인덱서로 순회 (P26)
-            bmsNotes.Sort((a, b) => a.Time.CompareTo(b.Time));
-            for (int i = 0; i < bmsNotes.Count; i++)
+            // 입력(캐시)을 바꾸지 않는 안정 정렬 뒤 인덱서로 순회합니다(P26의 할당 절감은 유지, P34).
+            var ordered = OrderForConversion(bmsNotes);
+            for (int i = 0; i < ordered.Count; i++)
             {
-                var bmsNote = bmsNotes[i];
+                var bmsNote = ordered[i];
                 try
                 {
                     if (bmsNote.Type == NoteType.HoldEnd)

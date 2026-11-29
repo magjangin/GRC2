@@ -271,6 +271,47 @@ namespace GRC2.Core
             return broken;
         }
 
+        /// <summary>시작 로그에 하나씩 적는 모드 참조 실패 수 상한. 나머지는 개수만 남깁니다.</summary>
+        private const int MaxLoggedReferenceFailures = 20;
+
+        /// <summary>Harmony 적용 전에 SceneDetector가 돌린 모드 IL 참조 점검 결과(R12). 돌리지 못했으면 null.</summary>
+        public static Helpers.ModReferenceScanner.Result ModReferenceScan { get; private set; }
+
+        public static void SetModReferenceScan(Helpers.ModReferenceScanner.Result scan) => ModReferenceScan = scan;
+
+        /// <summary>
+        /// 모드 참조 점검 결과를 로그로 남기고 문제 수를 돌려줍니다. 확정 실패 하나하나가 "그 메서드가 처음 불릴 때 JIT에서 실패"를 뜻합니다.
+        /// 패치 클래스에 닿는 실패는 SceneDetector가 그 클래스를 적용하지 않고 훅 실패(<see cref="HookFailures"/>)로도 기록합니다.
+        /// </summary>
+        private static int LogModReferenceScan()
+        {
+            var scan = ModReferenceScan;
+            if (scan == null)
+            {
+                MelonLogger.Msg("[호환성] 모드 참조 점검을 돌리지 못했습니다(Harmony 초기화 전 오류).");
+                return 0;
+            }
+
+            int problems = 0;
+            for (int i = 0; i < scan.Failures.Count; i++)
+            {
+                problems++;
+                if (i < MaxLoggedReferenceFailures)
+                    MelonLogger.Error($"[호환성] 모드 코드가 찾지 못한 참조: {scan.Failures[i]} (이 메서드는 처음 불릴 때 실패합니다)");
+            }
+            if (scan.Failures.Count > MaxLoggedReferenceFailures)
+                MelonLogger.Error($"[호환성] 모드 코드가 찾지 못한 참조 {scan.Failures.Count - MaxLoggedReferenceFailures}건 더 있음(생략).");
+
+            if (scan.Failures.Count > 0 && !scan.IsReliable)
+                MelonLogger.Warning("[호환성] 참조 점검 실패가 비정상적으로 많아 훅을 끄지 않았습니다. 점검 자체를 의심하세요(런타임·MelonLoader 변경).");
+
+            if (scan.UnknownErrors > 0)
+                MelonLogger.Msg($"[호환성] 모드 참조 점검이 판단하지 못한 항목 {scan.UnknownErrors}개(문제로 세지 않음).");
+
+            Helpers.ModLog.Verbose($"[호환성] 모드 참조 점검: 메서드 {scan.ScannedMethods}개, 외부 참조 {scan.ResolvedReferences}개(게임·엔진 {scan.GameReferences}개), {scan.ElapsedMs}ms");
+            return problems;
+        }
+
         private static readonly List<string> _hookFailures = new List<string>();
 
         /// <summary>Harmony 적용 중 빠진 훅(실패한 패치 클래스, 찾지 못한 대상 메서드). 시작 점검이 문제로 셉니다.</summary>
@@ -398,8 +439,15 @@ namespace GRC2.Core
                     }
                 }
 
+                // 코드로 직접 쓴 게임 멤버(필드 계약 밖)가 아직 있는지(2026-11-29, R12).
+                problems += LogModReferenceScan();
+
                 if (problems == 0)
-                    MelonLogger.Msg($"[호환성] 점검 통과 (필드 {FieldContracts.Length}개, 상수 {ConstantContracts.Length}개, 씬 {GameSceneNames.ExactNames.Length + 1}개, 훅 클래스 전부 적용).");
+                {
+                    var scan = ModReferenceScan;
+                    string references = scan == null ? "" : $", 게임 참조 {scan.GameReferences}개";
+                    MelonLogger.Msg($"[호환성] 점검 통과 (필드 {FieldContracts.Length}개, 상수 {ConstantContracts.Length}개, 씬 {GameSceneNames.ExactNames.Length + 1}개{references}, 훅 클래스 전부 적용).");
+                }
                 else
                     MelonLogger.Warning($"[호환성] 문제 {problems}건. 곡 선택·결과 화면 등 일부 기능이 동작하지 않을 수 있습니다. " +
                         "HOOK_MAP.md와 AGENTS.md의 '업데이트 대응 절차'를 따라 훅 시그니처부터 다시 확인하세요.");

@@ -27,6 +27,8 @@ namespace GRC2.Parsers
         private static readonly Regex TitleHeaderRegex = new Regex(@"^#TITLE(?::|\s)\s*(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         private static readonly Regex ArtistHeaderRegex = new Regex(@"^#ARTIST(?::|\s)\s*(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
+        private static readonly Comparison<BmsNote> CompareByTick = (a, b) => a.Tick.CompareTo(b.Tick);
+
         /// <summary>
         /// BMS 파일에서 #TITLE, #ARTIST 헤더를 추출합니다. info.txt가 없는 앨범의 폴백으로 쓰입니다(F1).
         /// </summary>
@@ -143,8 +145,9 @@ namespace GRC2.Parsers
                 // 2단계: 노트 데이터 파싱
                 ParseNotes(lines, notes, baseBpm, baseFreq, bpmIndexTable, bpmChanges, noteValueWidth, measureLengths, measureStartTicks);
 
-                // 노트 순서 무결성 보장: 마디 정의가 뒤섞인 파일이라도 Tick 순으로 정렬 (P30)
-                notes.Sort((a, b) => a.Tick.CompareTo(b.Tick));
+                // 노트 순서 무결성 보장: 마디 정의가 뒤섞인 파일이라도 Tick 순으로 정렬 (P30).
+                // 같은 Tick의 노트(동시 노트)는 파일 순서를 지켜야 하므로 안정 정렬을 씁니다(P34: List.Sort는 순서를 뒤섞음).
+                StableSort.SortInPlace(notes, CompareByTick);
 
                 // 3단계: 홀드 노트 매칭 (02-19 쌍)
                 HoldNoteProcessor.MatchHoldNotes(notes);
