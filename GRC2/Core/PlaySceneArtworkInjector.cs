@@ -96,45 +96,50 @@ namespace GRC2.Core
         /// </summary>
         private static IEnumerator InjectArtworkInPlaySceneCoroutine()
         {
-            yield return new WaitForSeconds(0.05f);
-
-            if (CustomAssetManager.IsSceneWhereInjectionDisallowed())
-                yield break;
-
             try
             {
-                Sprite customSprite = CustomAssetManager.GetCustomArtwork();
-                if (customSprite == null)
-                {
+                yield return new WaitForSecondsRealtime(0.05f);
+
+                if (!CustomAssetManager.ShouldInjectCustomContent())
                     yield break;
-                }
 
-                // 캐시된 Image가 유효한지 확인
-                int currentSceneHash = UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetHashCode();
-                if (!ArtworkImageFinder.IsCachedImageValid(_cachedArtWorkImage, _lastSceneHash))
+                try
                 {
-                    _cachedArtWorkImage = ArtworkImageFinder.FindArtworkImage();
-                    _lastSceneHash = _cachedArtWorkImage != null ? currentSceneHash : 0;
-                }
+                    Sprite customSprite = CustomAssetManager.GetCustomArtwork();
+                    if (customSprite == null)
+                    {
+                        yield break;
+                    }
 
-                // 캐시된 Image에 스프라이트 설정
-                if (_cachedArtWorkImage != null && _cachedArtWorkImage)
-                {
-                    _cachedArtWorkImage.sprite = customSprite;
-                    MelonLogger.Msg($"[PlaySceneArtworkInjector] ✅ 플레이 씬에 커스텀 아트워크 주입 완료 (크기: {customSprite.texture.width}x{customSprite.texture.height})");
+                    // 캐시된 Image가 유효한지 확인
+                    int currentSceneHash = UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetHashCode();
+                    if (!ArtworkImageFinder.IsCachedImageValid(_cachedArtWorkImage, _lastSceneHash))
+                    {
+                        _cachedArtWorkImage = ArtworkImageFinder.FindArtworkImage();
+                        _lastSceneHash = _cachedArtWorkImage != null ? currentSceneHash : 0;
+                    }
+
+                    // 캐시된 Image에 스프라이트 설정
+                    if (_cachedArtWorkImage != null && _cachedArtWorkImage)
+                    {
+                        _cachedArtWorkImage.sprite = customSprite;
+                        var tex = customSprite.texture;
+                        string sizeText = tex != null ? $"{tex.width}x{tex.height}" : "unknown";
+                        MelonLogger.Msg($"[PlaySceneArtworkInjector] ✅ 플레이 씬에 커스텀 아트워크 주입 완료 (크기: {sizeText})");
+                    }
+                    else
+                    {
+                        // 이 오브젝트는 게임 타입이 아니라 이름("ArtWork")으로만 찾으므로 호환성 점검에 걸리지 않습니다.
+                        // 예전에는 못 찾으면 아무 로그도 없어 게임 UI 이름이 바뀌어도 알 수 없었습니다. 씬마다 한 번만 남깁니다(R3).
+                        string scene = ActiveSceneName.Current;
+                        ModLog.InfoOnChange("artwork-image-missing:" + scene,
+                            $"[PlaySceneArtworkInjector] {scene}에서 '{ArtworkImageFinder.DefaultArtworkObjectName}' 이미지를 찾지 못해 아트워크를 바꾸지 않았습니다(게임 UI 이름 변경 의심).");
+                    }
                 }
-                else
+                catch (Exception ex)
                 {
-                    // 이 오브젝트는 게임 타입이 아니라 이름("ArtWork")으로만 찾으므로 호환성 점검에 걸리지 않습니다.
-                    // 예전에는 못 찾으면 아무 로그도 없어 게임 UI 이름이 바뀌어도 알 수 없었습니다. 씬마다 한 번만 남깁니다(R3).
-                    string scene = ActiveSceneName.Current;
-                    ModLog.InfoOnChange("artwork-image-missing:" + scene,
-                        $"[PlaySceneArtworkInjector] {scene}에서 '{ArtworkImageFinder.DefaultArtworkObjectName}' 이미지를 찾지 못해 아트워크를 바꾸지 않았습니다(게임 UI 이름 변경 의심).");
+                    Helpers.ErrorLogger.LogException(ex, "[PlaySceneArtworkInjector]", "플레이 씬 아트워크 주입 중 오류");
                 }
-            }
-            catch (Exception ex)
-            {
-                Helpers.ErrorLogger.LogException(ex, "[PlaySceneArtworkInjector]", "플레이 씬 아트워크 주입 중 오류");
             }
             finally
             {

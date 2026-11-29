@@ -57,7 +57,14 @@ namespace GRC2.Harmony
                         return;
                     }
 
-                    ApplyArtwork(instance, sprite);
+                    try
+                    {
+                        ApplyArtwork(instance, sprite);
+                    }
+                    catch (Exception ex)
+                    {
+                        MelonLogger.Warning($"[ArtworkUpdater] 비동기 아트워크 적용 오류: {ex.Message}");
+                    }
                 });
         }
 

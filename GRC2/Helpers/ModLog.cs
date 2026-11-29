@@ -66,6 +66,11 @@ namespace GRC2.Helpers
         /// <summary><see cref="WarningThrottled"/>의 판정. 횟수를 올리고, 1 또는 10의 거듭제곱 번째면 true.</summary>
         internal static bool ShouldLogThrottled(string key, out int count)
         {
+            if (key == null)
+            {
+                count = 1;
+                return true;
+            }
             _warningCountByKey.TryGetValue(key, out count);
             if (count < int.MaxValue)
                 count++;
@@ -80,6 +85,8 @@ namespace GRC2.Helpers
         /// <summary><see cref="InfoOnChange"/>의 판정(마지막 내용 갱신 포함).</summary>
         internal static bool ShouldLogOnChange(string key, string message)
         {
+            if (key == null)
+                return true;
             if (_lastByKey.TryGetValue(key, out var last) && last == message)
                 return false;
             _lastByKey[key] = message;

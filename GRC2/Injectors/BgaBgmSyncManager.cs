@@ -28,20 +28,21 @@ namespace GRC2.Injectors
                 return;
             }
 
-            _videoPlayers = videoPlayers;
-            _bgmAudioSource = GetCurrentAudioSource();
+            if (videoPlayers == null || videoPlayers.Length == 0)
+            {
+                MelonLogger.Warning("[BGAPlayerHook] VideoPlayer를 찾을 수 없어 동기화를 시작할 수 없습니다.");
+                return;
+            }
 
-            if (_bgmAudioSource == null)
+            AudioSource bgmAudioSource = GetCurrentAudioSource();
+            if (bgmAudioSource == null)
             {
                 MelonLogger.Warning("[BGAPlayerHook] BGM 오디오 소스를 찾을 수 없어 동기화를 시작할 수 없습니다.");
                 return;
             }
 
-            if (_videoPlayers == null || _videoPlayers.Length == 0)
-            {
-                MelonLogger.Warning("[BGAPlayerHook] VideoPlayer를 찾을 수 없어 동기화를 시작할 수 없습니다.");
-                return;
-            }
+            _videoPlayers = videoPlayers;
+            _bgmAudioSource = bgmAudioSource;
 
             // 여기서 바로 탐색하지 않습니다. BGM은 isPlaying인 채로 약 2초 늦게 흐르기 시작하므로(2026-11-24 로그)
             // 첫 틱에서 BGM이 흐르는지 본 뒤 멈춰 두거나 그 시각에서 재생합니다(BgaSyncPolicy).
@@ -182,10 +183,7 @@ namespace GRC2.Injectors
             }
             _nextManagerSearchTime = Time.unscaledTime + ManagerSearchRetrySeconds;
 
-            cBGMBeatManager[] managers =
-                UnityEngine.Object.FindObjectsOfType<cBGMBeatManager>();
-            _cachedBgmManager =
-                managers != null && managers.Length > 0 ? managers[0] : null;
+            _cachedBgmManager = UnityEngine.Object.FindObjectOfType<cBGMBeatManager>();
             return _cachedBgmManager;
         }
 
@@ -222,7 +220,13 @@ namespace GRC2.Injectors
             {
                 yield return wait;
 
-                if (_bgmAudioSource == null || _videoPlayers == null)
+                if (_videoPlayers == null || _videoPlayers.Length == 0)
+                {
+                    _isSyncing = false;
+                    yield break;
+                }
+
+                if (_bgmAudioSource == null)
                 {
                     // 오디오 소스를 잃었을 때 0.1초마다 씬 전체 AudioSource를 훑지 않도록 1초 간격으로만 다시 찾습니다.
                     if (Time.unscaledTime < nextSourceSearchTime)

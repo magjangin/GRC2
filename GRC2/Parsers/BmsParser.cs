@@ -32,6 +32,52 @@ namespace GRC2.Parsers
         /// <summary>
         /// BMS 파일에서 #TITLE, #ARTIST 헤더를 추출합니다. info.txt가 없는 앨범의 폴백으로 쓰입니다(F1).
         /// </summary>
+        /// <summary>
+        /// BMS 파일의 앞부분 헤더 구간(최대 32KB)만 읽어 #TITLE과 #ARTIST를 추출합니다(P40).
+        /// 수백 KB에 달하는 본문 데이터를 통째로 메모리에 올리지 않습니다.
+        /// </summary>
+        public static (string Title, string Artist) ExtractHeaderMetadataFromFile(string filePath)
+        {
+            if (string.IsNullOrEmpty(filePath) || !File.Exists(filePath))
+                return (null, null);
+
+            const int MaxHeaderBytes = 32 * 1024;
+            byte[] buffer;
+            int bytesRead;
+            using (var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            {
+                int toRead = (int)Math.Min(fs.Length, MaxHeaderBytes);
+                if (toRead <= 0)
+                    return (null, null);
+
+                buffer = new byte[toRead];
+                bytesRead = 0;
+                while (bytesRead < toRead)
+                {
+                    int n = fs.Read(buffer, bytesRead, toRead - bytesRead);
+                    if (n <= 0) break;
+                    bytesRead += n;
+                }
+
+                // 파일 전체를 다 읽지 못한 경우 멀티바이트 문자 중간 절단을 피하기 위해 마지막 개행까지만 디코딩합니다.
+                if (fs.Length > bytesRead)
+                {
+                    int lastNewline = Array.LastIndexOf(buffer, (byte)'\n', bytesRead - 1);
+                    if (lastNewline > 0)
+                        bytesRead = lastNewline + 1;
+                }
+            }
+
+            if (bytesRead <= 0)
+                return (null, null);
+
+            if (bytesRead < buffer.Length)
+                Array.Resize(ref buffer, bytesRead);
+
+            string text = Helpers.TextFileDecoder.Decode(buffer, out _);
+            return ExtractHeaderMetadata(text);
+        }
+
         public static (string Title, string Artist) ExtractHeaderMetadata(string text)
         {
             if (string.IsNullOrWhiteSpace(text))
@@ -287,7 +333,8 @@ namespace GRC2.Parsers
                     if (channel == 0x02)
                     {
                         var data = line.Substring(measureMatch.Length).Trim();
-                        if (float.TryParse(data, NumberStyles.Float, CultureInfo.InvariantCulture, out float length) && length > 0f)
+                        if (float.TryParse(data, NumberStyles.Float, CultureInfo.InvariantCulture, out float length) &&
+                            length > 0f && !float.IsInfinity(length) && !float.IsNaN(length))
                         {
                             lengths[measure] = length;
                         }
@@ -426,10 +473,10 @@ namespace GRC2.Parsers
         /// </summary>
         private static void CalculateNoteTimes(List<BmsNote> notes, float baseBpm, float baseFreq, List<BpmChange> bpmChanges)
         {
-            // BPM 변화 리스트를 한 번 정렬(OrderBy는 안정 정렬이라 같은 Tick의 순서가 유지됨)하고,
-            // 변화마다의 누적 시간을 미리 계산해 노트마다 이분 탐색합니다(P8: 예전에는 노트마다 목록을 처음부터 훑음).
-            var sortedBpmChanges = bpmChanges.OrderBy(b => b.Tick).ToList();
-            var timeline = new BpmTimeline(baseFreq, sortedBpmChanges);
+            // BPM 변화 리스트를 안정 정렬하고(이미 정렬돼 있거나 비어 있으면 할당 0),
+            // 변화마다의 누적 시간을 미리 계산해 노트마다 이분 탐색합니다(P8).
+            StableSort.SortInPlace(bpmChanges, (a, b) => a.Tick.CompareTo(b.Tick));
+            var timeline = new BpmTimeline(baseFreq, bpmChanges);
 
             foreach (var note in notes)
             {
@@ -453,8 +500,11 @@ namespace GRC2.Parsers
         /// </summary>
         public static float CalculateTime(float tick, float baseBpm, float baseFreq, List<BpmChange> sortedBpmChanges)
         {
+            if (float.IsNaN(tick))
+                return 0f;
+
             // BPM 변화가 없는 경우
-            if (sortedBpmChanges.Count == 0)
+            if (sortedBpmChanges == null || sortedBpmChanges.Count == 0)
             {
                 // tick은 measure 단위이므로 1 measure = 4 beats를 곱해야 함
                 return tick * 4f * baseFreq;

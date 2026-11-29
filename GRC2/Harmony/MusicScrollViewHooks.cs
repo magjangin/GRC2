@@ -35,7 +35,7 @@ namespace GRC2.Harmony
         {
             try
             {
-                if (__instance == null || CustomAssetManager.IsSceneWhereInjectionDisallowed())
+                if (__instance == null || !CellListRef.IsAvailable || CustomAssetManager.IsSceneWhereInjectionDisallowed())
                     return;
 
                 var cellList = CellListRef[__instance];
@@ -99,6 +99,8 @@ namespace GRC2.Harmony
             // 뒤쪽 곡의 스크롤 위치 계산(getNeedsScrollCountUntilID)이 어긋나 엉뚱한 곡이
             // 선택된 채로 화면에 표시됩니다.
             cellList.RemoveAll(item => item != null && IsCustomMusicId(item.mMusicSelectData.musicID));
+            if (cellList.Count == 0 || cellList[0] == null)
+                return;
 
             MusicSelectData templateData = cellList[0].mMusicSelectData;
 
@@ -108,7 +110,8 @@ namespace GRC2.Harmony
             if (ids.Assigned.Count > 0)
                 CustomMusicIdRegistry.EnsureSaveSlots(_lastMaxAssignedId);
 
-            var saveData = SingletonMonoBehaviour<sSaveDataDirector>.Instance?.getCurrentActiveGameData()?.playerMusicData;
+            var saveDirector = SingletonMonoBehaviour<sSaveDataDirector>.Instance;
+            var saveData = saveDirector != null ? saveDirector.getCurrentActiveGameData()?.playerMusicData : null;
 
             int injectedCount = 0;
             foreach (var pair in AlbumManager.GetAlbumsSortedByKey())

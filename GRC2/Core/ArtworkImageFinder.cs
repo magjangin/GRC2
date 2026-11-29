@@ -41,7 +41,9 @@ namespace GRC2.Core
             var rootObjects = UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects();
             foreach (var root in rootObjects)
             {
-                Transform found = root?.transform.Find(objectName);
+                if (root == null)
+                    continue;
+                Transform found = root.transform.Find(objectName);
                 if (found == null)
                     continue;
 

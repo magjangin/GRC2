@@ -95,16 +95,21 @@ namespace GRC2.Parsers
             if (remainder > 0)
             {
                 // 홀수 자릿수/불완전한 마지막 토큰은 0을 패딩해 슬롯 정렬을 유지합니다(P28).
+                // 단, 정상 토큰(ParseHexTokenOrZero)과 마찬가지로 비16진 문자가 섞이면 0(빈 슬롯)으로 처리합니다.
                 int start = fullTokens * valueWidth;
                 int acc = 0;
+                bool valid = true;
                 for (int j = 0; j < remainder; j++)
                 {
                     int digit = HexCharToInt(trimmed[start + j]);
-                    if (digit >= 0)
-                        acc = (acc << 4) | digit;
+                    if (digit < 0)
+                    {
+                        valid = false;
+                        break;
+                    }
+                    acc = (acc << 4) | digit;
                 }
-                acc <<= (4 * (valueWidth - remainder));
-                values.Add(acc);
+                values.Add(valid ? (acc << (4 * (valueWidth - remainder))) : 0);
             }
 
             return values;

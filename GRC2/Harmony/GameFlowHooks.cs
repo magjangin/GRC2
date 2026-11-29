@@ -139,8 +139,8 @@ namespace GRC2.Harmony
 
                 soRythmGameMusicDataMap.MusicID customMusicId = currentMusicId.Value;
                 sSaveDataDirector saveDirector = SingletonMonoBehaviour<sSaveDataDirector>.Instance;
-                sSaveDataDirector.SavableGameData gameData = saveDirector?.getCurrentActiveGameData();
-                if (gameData?.playerData == null)
+                sSaveDataDirector.SavableGameData gameData = saveDirector != null ? saveDirector.getCurrentActiveGameData() : null;
+                if (gameData == null || gameData.playerData == null)
                     return;
 
                 if (gameData.playerData.lastPlayedMusicID == customMusicId)
@@ -186,10 +186,17 @@ namespace GRC2.Harmony
             if (__result || !_inMusicSelectPreDataLoad)
                 return;
 
-            if (AlbumManager.IsCustomChartMusicID(id))
+            try
             {
-                __result = true;
-                MelonLogger.Msg($"[GameFlowHooks] getIsUsableMusicID 보정: {id} -> true (커스텀 곡)");
+                if (AlbumManager.IsCustomChartMusicID(id))
+                {
+                    __result = true;
+                    MelonLogger.Msg($"[GameFlowHooks] getIsUsableMusicID 보정: {id} -> true (커스텀 곡)");
+                }
+            }
+            catch (Exception ex)
+            {
+                ModLog.WarningThrottled("gameflow-usable-id", $"[GameFlowHooks] getIsUsableMusicID 보정 오류: {ex.Message}");
             }
         }
 
@@ -207,6 +214,9 @@ namespace GRC2.Harmony
                 if (string.IsNullOrWhiteSpace(imageFile))
                     return;
 
+                if (!PreMusicArtworkImageRef.IsAvailable)
+                    return;
+
                 Image artworkImage = PreMusicArtworkImageRef[__instance];
                 if (artworkImage == null)
                     return;
@@ -222,7 +232,8 @@ namespace GRC2.Harmony
                     requestedImage,
                     loadedSprite =>
                     {
-                        if (artworkImage == null ||
+                        if (loadedSprite == null ||
+                            artworkImage == null ||
                             !CustomAssetManager.ShouldInjectCustomContent() ||
                             !CustomAssetManager.IsCurrentAlbumArtwork(requestedImage))
                         {

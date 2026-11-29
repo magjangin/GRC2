@@ -32,6 +32,7 @@ namespace GRC2.Core
         private readonly Vector3[] _corners = new Vector3[4];
 
         private bool _captured;
+        private bool _hasGameScrollText;
         private TextOverflowModes _origOverflow;
         private bool _origWrap;
         private HorizontalAlignmentOptions _origAlign;
@@ -54,6 +55,7 @@ namespace GRC2.Core
         {
             _text = GetComponent<TextMeshProUGUI>();
             _rect = GetComponent<RectTransform>();
+            _hasGameScrollText = GetComponent("cUICommonScrollText") != null;
         }
 
         private void OnDisable()
@@ -150,7 +152,7 @@ namespace GRC2.Core
             ModLog.InfoOnChange("text-marquee",
                 $"[제목 스크롤] 대상 {_text.gameObject.name}: 넘침 모드 {_origOverflow}, 정렬 {_origAlign}, 줄바꿈 {_origWrap}, " +
                 $"자동 크기 {_text.enableAutoSizing}, 칸 폭 {_rect.rect.width:0}, 가리는 부모 {ancestorName ?? "없음"}" +
-                (GetComponent("cUICommonScrollText") != null ? ", 게임 cUICommonScrollText 있음" : ""));
+                (_hasGameScrollText ? ", 게임 cUICommonScrollText 있음" : ""));
 
             if (!overflowing)
             {

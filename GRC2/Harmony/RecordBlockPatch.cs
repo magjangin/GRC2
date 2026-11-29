@@ -66,7 +66,7 @@ namespace GRC2.Harmony
                 try
                 {
                     var saveDirector = SingletonMonoBehaviour<sSaveDataDirector>.Instance;
-                    var playerMusicData = saveDirector?.getCurrentActiveGameData()?.playerMusicData;
+                    var playerMusicData = saveDirector != null ? saveDirector.getCurrentActiveGameData()?.playerMusicData : null;
                     if (playerMusicData == null)
                         return;
 
@@ -102,7 +102,7 @@ namespace GRC2.Harmony
                     return;
 
                 // 필드가 사라져도 아래 기록 원복은 계속해야 하므로 이 줄만 건너뜁니다.
-                if (OldHighScoreRef.IsAvailable)
+                if (__instance != null && OldHighScoreRef.IsAvailable)
                     OldHighScoreRef[__instance] = 0;
 
                 if (__state == null)
@@ -111,7 +111,7 @@ namespace GRC2.Harmony
                 try
                 {
                     var saveDirector = SingletonMonoBehaviour<sSaveDataDirector>.Instance;
-                    var playerMusicData = saveDirector?.getCurrentActiveGameData()?.playerMusicData;
+                    var playerMusicData = saveDirector != null ? saveDirector.getCurrentActiveGameData()?.playerMusicData : null;
                     if (playerMusicData == null || __state.MusicId < 0 || __state.MusicId >= playerMusicData.Length)
                         return;
 
@@ -139,7 +139,7 @@ namespace GRC2.Harmony
             [HarmonyPrefix]
             private static void Prefix(cRythmGameResultSceneUpdater __instance)
             {
-                if (ShouldBlock && OldHighScoreRef.IsAvailable)
+                if (__instance != null && ShouldBlock && OldHighScoreRef.IsAvailable)
                     OldHighScoreRef[__instance] = 0;
             }
         }

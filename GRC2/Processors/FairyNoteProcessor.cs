@@ -116,9 +116,10 @@ namespace GRC2.Processors
 
                     if (openStarts.Count == 0) continue;
 
-                    var start = openStarts.Dequeue();
-                    if (note.Tick <= start.Tick) continue;
+                    // 같은 Tick에 Fairy와 FairyEnd가 공존할 때 유효한 시작 노트를 Dequeue로 버리지 않도록 Peek으로 먼저 확인합니다.
+                    if (note.Tick <= openStarts.Peek().Tick) continue;
 
+                    var start = openStarts.Dequeue();
                     LinkFairyPair(start, note, useTimeDuration: false, timeTolerance: 0f);
                 }
             }
@@ -244,15 +245,28 @@ namespace GRC2.Processors
 
         private static void LogFairyMatchSummary(IEnumerable<BmsNote> notes, string stage)
         {
-            var fairyNotes = notes
-                .Where(n => n != null && (n.Type == NoteType.Fairy || n.Type == NoteType.FairyEnd))
-                .ToList();
-            if (fairyNotes.Count == 0) return;
+            int startCount = 0;
+            int endCount = 0;
+            int matchedStarts = 0;
+            int matchedEnds = 0;
 
-            int startCount = fairyNotes.Count(n => n.Type == NoteType.Fairy);
-            int endCount = fairyNotes.Count(n => n.Type == NoteType.FairyEnd);
-            int matchedStarts = fairyNotes.Count(n => n.Type == NoteType.Fairy && n.EndNote != null);
-            int matchedEnds = fairyNotes.Count(n => n.Type == NoteType.FairyEnd && n.StartNote != null);
+            foreach (var n in notes)
+            {
+                if (n == null) continue;
+                if (n.Type == NoteType.Fairy)
+                {
+                    startCount++;
+                    if (n.EndNote != null) matchedStarts++;
+                }
+                else if (n.Type == NoteType.FairyEnd)
+                {
+                    endCount++;
+                    if (n.StartNote != null) matchedEnds++;
+                }
+            }
+
+            if (startCount == 0 && endCount == 0) return;
+
             int unmatchedStarts = startCount - matchedStarts;
             int unmatchedEnds = endCount - matchedEnds;
 
@@ -291,11 +305,6 @@ namespace GRC2.Processors
                     BmsNote = bmsNote,
                     Sample = ToSampleIndex(bmsNote.Time)
                 });
-            }
-
-            foreach (var entries in lookup.Values)
-            {
-                entries.Sort((left, right) => left.Sample.CompareTo(right.Sample));
             }
 
             return lookup;

@@ -42,11 +42,11 @@ namespace GRC2.Harmony
         /// </summary>
         public static void TryStopSwapCoroutine(cPlayMovieSceneManager manager)
         {
-            if (!BgaInjector.IsInjected || manager == null)
-                return;
-
             try
             {
+                if (!BgaInjector.IsInjected || manager == null || !SwapCoroutineRef.IsAvailable)
+                    return;
+
                 var coroutine = SwapCoroutineRef[manager];
                 if (coroutine == null)
                     return;
