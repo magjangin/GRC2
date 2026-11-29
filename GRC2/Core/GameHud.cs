@@ -171,7 +171,10 @@ namespace GRC2.Core
             if (_whiteTex != null)
                 return;
 
-            _whiteTex = new Texture2D(1, 1);
+            _whiteTex = new Texture2D(1, 1)
+            {
+                hideFlags = HideFlags.DontUnloadUnusedAsset
+            };
             _whiteTex.SetPixel(0, 0, Color.white);
             _whiteTex.Apply();
         }
@@ -330,7 +333,8 @@ namespace GRC2.Core
             var texture = new Texture2D(w, h, TextureFormat.ARGB32, false)
             {
                 wrapMode = TextureWrapMode.Clamp,
-                filterMode = FilterMode.Bilinear
+                filterMode = FilterMode.Bilinear,
+                hideFlags = HideFlags.DontUnloadUnusedAsset
             };
 
             float radius = Mathf.Min(w, h) / 2f;

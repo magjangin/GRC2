@@ -63,9 +63,9 @@ namespace GRC2.Processors
                 return;
 
             foreach (var laneEnds in holdEndsByLane.Values)
-                laneEnds.Sort((a, b) => a.Tick.CompareTo(b.Tick));
+                StableSort.SortInPlace(laneEnds, (a, b) => a.Tick.CompareTo(b.Tick));
 
-            holdStarts.Sort((a, b) => a.Tick.CompareTo(b.Tick));
+            StableSort.SortInPlace(holdStarts, (a, b) => a.Tick.CompareTo(b.Tick));
 
             // 끝 노트 하나는 시작 노트 하나에만 짝지어야 합니다. 같은 끝을 두 홀드가 나눠 쓰면 두 홀드가 겹칩니다(E3).
             // 시작·끝 모두 Tick 오름차순이므로 레인별 커서를 전진시키면 O(H log H)에 짝을 찾습니다.
@@ -265,12 +265,11 @@ namespace GRC2.Processors
             List<BmsNote> holdEndNotes,
             List<BmsNote> allBmsNotes)
         {
+            if (noteList == null || holdEndNotes == null || allBmsNotes == null)
+                return;
+
             ModLog.Verbose($"[HoldNoteProcessor] 홀드 끝 노트 처리 시작: {holdEndNotes.Count}개");
             ModLog.Verbose($"[HoldNoteProcessor] noteList 개수: {noteList.Count}개");
-
-            // 역매핑 캐시를 미리 구성해 둡니다.
-            if (noteList.Count > 0)
-                NoteCreateDataBuilder.GetBmsNoteFromNoteCreateData(noteList[0], allBmsNotes);
 
             var noteListBySample = BuildNoteListBySample(noteList);
             var holdStartMap = BuildHoldStartMap(
@@ -282,7 +281,15 @@ namespace GRC2.Processors
             int totalStartCount = CountHoldStarts(holdStartMap);
             ModLog.Verbose($"[HoldNoteProcessor] 홀드 시작 노트 맵 생성 완료: {totalStartCount}개 (키 {holdStartMap.Count}개, noteList 매칭: {matchedCount}개, 매칭 실패: {unmatchedCount}개)");
 
-            float baseBpm = holdEndNotes.FirstOrDefault()?.BaseBpm ?? NoteProcessorHelper.DefaultBpm;
+            float baseBpm = NoteProcessorHelper.DefaultBpm;
+            for (int i = 0; i < holdEndNotes.Count; i++)
+            {
+                if (holdEndNotes[i] != null && holdEndNotes[i].BaseBpm > 0f)
+                {
+                    baseBpm = holdEndNotes[i].BaseBpm;
+                    break;
+                }
+            }
             float timeTolerance = NoteProcessorHelper.CalculateTimeTolerance(baseBpm);
             ModLog.Verbose($"[HoldNoteProcessor] BPM: {baseBpm}, 시간 오차 허용 범위: {timeTolerance:F4}초");
 

@@ -43,7 +43,7 @@ namespace GRC2.Helpers
         /// <summary>시간을 진행하고 새 Offset을 돌려줍니다.</summary>
         public float Advance(float deltaTime)
         {
-            if (Distance <= 0f || deltaTime <= 0f)
+            if (Distance <= 0f || !(deltaTime > 0f) || float.IsInfinity(deltaTime))
                 return Offset;
 
             switch (_phase)

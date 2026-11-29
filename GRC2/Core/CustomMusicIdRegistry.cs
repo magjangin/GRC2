@@ -181,8 +181,9 @@ namespace GRC2.Core
         {
             try
             {
-                var gameData = SingletonMonoBehaviour<sSaveDataDirector>.Instance?.getCurrentActiveGameData();
-                var current = gameData?.playerMusicData;
+                var director = SingletonMonoBehaviour<sSaveDataDirector>.Instance;
+                var gameData = director != null ? director.getCurrentActiveGameData() : null;
+                var current = gameData != null ? gameData.playerMusicData : null;
                 if (current == null || maxId < current.Length)
                     return;
 

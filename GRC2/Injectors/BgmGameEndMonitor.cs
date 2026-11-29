@@ -59,6 +59,11 @@ namespace GRC2.Injectors
                 return 0f;
             }
 
+            if (!NoteArrayRef.IsAvailable)
+            {
+                return 0f;
+            }
+
             var noteArray = NoteArrayRef[notesManager];
             if (noteArray == null || noteArray.Length == 0)
             {
@@ -177,6 +182,9 @@ namespace GRC2.Injectors
 
         private static void ApplyTargetTime(cRythmGameManager manager, float targetTime)
         {
+            if (manager == null || !MusicDataRef.IsAvailable)
+                return;
+
             try
             {
                 var musicData = MusicDataRef[manager];
@@ -198,8 +206,11 @@ namespace GRC2.Injectors
 
         private static int ToSample(float seconds)
         {
+            if (float.IsNaN(seconds) || seconds <= 0f)
+                return 0;
+
             // 비정상적으로 긴 BGM에서 int 오버플로 대신 상한으로 잘라냅니다.
-            if (seconds >= int.MaxValue / (float)NoteSampleTime.SampleRate)
+            if (seconds >= int.MaxValue / (double)NoteSampleTime.SampleRate)
                 return int.MaxValue;
 
             return NoteSampleTime.ToSamples(seconds);

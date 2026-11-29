@@ -13,22 +13,32 @@ namespace GRC2.Injectors
 {
     internal static class BgaInjector
     {
+        private const int MaxAttemptCount = 5;
+
         private static bool _bgaInjected = false;
+        private static int _bgaAttemptCount = 0;
         private static readonly char[] BgaSpecialChars = { '#', '%', '?' };
 
         public static bool IsInjected => _bgaInjected;
+        public static bool IsExhausted => _bgaAttemptCount >= MaxAttemptCount;
 
         public static void Reset()
         {
             _bgaInjected = false;
+            _bgaAttemptCount = 0;
             BgaBgmSyncManager.Reset();
         }
 
         public static IEnumerator TryInjectBgaCoroutine(string bgaFilePath)
         {
+            if (IsExhausted)
+                yield break;
+
             var activeVideoPlayers = FindActiveVideoPlayers();
             if (activeVideoPlayers.Count == 0)
                 yield break;
+
+            _bgaAttemptCount++;
 
             string fileUrl = BuildBgaFileUrl(bgaFilePath);
             long fileSizeBytes = GetBgaFileSizeBytes(bgaFilePath);
@@ -133,7 +143,8 @@ namespace GRC2.Injectors
                 }
                 catch (Exception ex)
                 {
-                    MelonLogger.Warning($"[BgaInjector] {vp.gameObject.name} BGA 설정 실패: {ex.Message}");
+                    string name = vp != null ? vp.gameObject.name : "(destroyed)";
+                    MelonLogger.Warning($"[BgaInjector] {name} BGA 설정 실패: {ex.Message}");
                 }
             }
         }
@@ -204,6 +215,9 @@ namespace GRC2.Injectors
         {
             foreach (var vp in activeVideoPlayers)
             {
+                if (vp == null)
+                    continue;
+
                 try
                 {
                     if (vp.isPrepared)
@@ -218,7 +232,8 @@ namespace GRC2.Injectors
                 }
                 catch (Exception ex)
                 {
-                    MelonLogger.Warning($"[BgaInjector] {vp.gameObject.name} 재생 시작 실패: {ex.Message}");
+                    string name = vp != null ? vp.gameObject.name : "(destroyed)";
+                    MelonLogger.Warning($"[BgaInjector] {name} 재생 시작 실패: {ex.Message}");
                 }
             }
         }

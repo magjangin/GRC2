@@ -33,18 +33,25 @@ namespace GRC2.Harmony
             [HarmonyPostfix]
             private static void Postfix(cNotecWorkBase __instance, ref float __result)
             {
-                if (!CustomKeySettings.NoteSpeedChaos)
+                if (!CustomKeySettings.NoteSpeedChaos || __instance == null)
                     return;
 
-                var createData = __instance?.getCreateParam()?.createData;
-                if (createData == null)
-                    return;
+                try
+                {
+                    var createData = __instance.getCreateParam()?.createData;
+                    if (createData == null)
+                        return;
 
-                float multiplier = CustomKeySettings.NoteSpeedChaosPerLane
-                    ? GetLaneMultiplier(createData.laneLeftRightID, createData.subLaneID)
-                    : GetNoteMultiplier(createData);
+                    float multiplier = CustomKeySettings.NoteSpeedChaosPerLane
+                        ? GetLaneMultiplier(createData.laneLeftRightID, createData.subLaneID)
+                        : GetNoteMultiplier(createData);
 
-                __result *= multiplier;
+                    __result *= multiplier;
+                }
+                catch (Exception ex)
+                {
+                    Helpers.ModLog.WarningThrottled("note-speed-chaos", $"[NoteSpeedChaosPatch] 속도 배율 적용 오류: {ex.Message}");
+                }
             }
         }
 
@@ -55,11 +62,11 @@ namespace GRC2.Harmony
             [HarmonyPrefix]
             private static void Prefix()
             {
-                if (!CustomKeySettings.NoteSpeedChaos)
-                    return;
-
-                NoteMultipliers.Clear();
-                LaneMultipliers.Clear();
+                // 기능이 꺼진 뒤에도 이전 곡의 NoteCreateData 참조가 남지 않게 항상 비웁니다.
+                if (NoteMultipliers.Count > 0)
+                    NoteMultipliers.Clear();
+                if (LaneMultipliers.Count > 0)
+                    LaneMultipliers.Clear();
             }
         }
 

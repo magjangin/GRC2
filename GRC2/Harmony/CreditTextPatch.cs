@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 using GRC2.Core;
 using GRC2.Injectors;
@@ -80,7 +79,15 @@ namespace GRC2.Harmony
             private static void Prefix(MusicID musicID)
             {
                 _inMusicSelectPanel = true;
-                _panelAlbum = AlbumManager.GetAlbumByMusicID(musicID);
+                try
+                {
+                    _panelAlbum = AlbumManager.GetAlbumByMusicID(musicID);
+                }
+                catch (Exception ex)
+                {
+                    _panelAlbum = null;
+                    Helpers.ModLog.WarningThrottled("credit-panel-prefix", $"[CreditTextPatch] 패널 앨범 조회 오류: {ex.Message}");
+                }
             }
 
             /// <summary>
@@ -135,7 +142,7 @@ namespace GRC2.Harmony
                 }
                 catch (Exception ex)
                 {
-                    MelonLogger.Warning($"[CreditTextPatch] 크레딧 교체 오류 ({__originalMethod?.Name}): {ex.Message}");
+                    Helpers.ModLog.WarningThrottled("credit-getter", $"[CreditTextPatch] 크레딧 교체 오류 ({__originalMethod?.Name}): {ex.Message}");
                     return true;
                 }
             }

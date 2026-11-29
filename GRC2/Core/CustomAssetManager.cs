@@ -153,6 +153,10 @@ namespace GRC2.Core
             {
                 ArtworkCache.Remove(normalizedPath);
                 ArtworkCacheWriteTimeUtc.Remove(normalizedPath);
+                if (customArtworkSprite == staleSprite)
+                {
+                    customArtworkSprite = null;
+                }
                 if (staleSprite != null)
                 {
                     Texture2D texture = staleSprite.texture;
@@ -171,58 +175,86 @@ namespace GRC2.Core
         {
             Sprite loadedSprite = null;
 
-            // 연속 스크롤 중 지나간 앨범 이미지는 디스크에서 읽지 않습니다.
-            yield return new WaitForSecondsRealtime(ArtworkSelectionDebounceSeconds);
-            if (!string.Equals(
-                requestedArtworkPath,
-                imagePath,
-                StringComparison.OrdinalIgnoreCase))
+            try
             {
-                CompleteArtworkRequest(imagePath, null);
-                yield break;
-            }
-
-            using (UnityWebRequest request =
-                UnityWebRequestTexture.GetTexture(new Uri(imagePath).AbsoluteUri, true))
-            {
-                yield return request.SendWebRequest();
-
-                if (request.result == UnityWebRequest.Result.Success)
-                {
-                    if (!ArtworkCache.TryGetValue(imagePath, out loadedSprite) ||
-                        loadedSprite == null)
-                    {
-                        Texture2D texture = DownloadHandlerTexture.GetContent(request);
-                        if (texture != null)
-                        {
-                            loadedSprite = CreateArtworkSprite(imagePath, texture);
-                            CacheArtwork(imagePath, loadedSprite);
-                        }
-                    }
-                }
-                else
-                {
-                    MelonLogger.Warning(
-                        $"[CustomAssetManager] 비동기 아트워크 로드 실패: {request.error}");
-                }
-            }
-
-            if (loadedSprite != null &&
-                string.Equals(
+                // 연속 스크롤 중 지나간 앨범 이미지는 디스크에서 읽지 않습니다.
+                yield return new WaitForSecondsRealtime(ArtworkSelectionDebounceSeconds);
+                if (!string.Equals(
                     requestedArtworkPath,
                     imagePath,
                     StringComparison.OrdinalIgnoreCase))
-            {
-                SelectArtwork(loadedSprite);
-            }
+                {
+                    yield break;
+                }
 
-            CompleteArtworkRequest(imagePath, loadedSprite);
+                // 대기 중 동기 경로 등에서 이미 유효한 캐시가 채워졌으면 디스크 읽기를 건너뜁니다.
+                if (!TryGetCustomArtwork(imagePath, out loadedSprite))
+                {
+                    UnityWebRequest request = null;
+                    try
+                    {
+                        request = UnityWebRequestTexture.GetTexture(new Uri(imagePath).AbsoluteUri, true);
+                    }
+                    catch (Exception ex)
+                    {
+                        MelonLogger.Warning(
+                            $"[CustomAssetManager] 비동기 아트워크 요청 생성 실패 ({Path.GetFileName(imagePath)}): {ex.Message}");
+                        yield break;
+                    }
+
+                    using (request)
+                    {
+                        yield return request.SendWebRequest();
+
+                        try
+                        {
+                            if (request.result == UnityWebRequest.Result.Success)
+                            {
+                                if (!TryGetCustomArtwork(imagePath, out loadedSprite))
+                                {
+                                    Texture2D texture = DownloadHandlerTexture.GetContent(request);
+                                    if (texture != null)
+                                    {
+                                        loadedSprite = CreateArtworkSprite(imagePath, texture);
+                                        CacheArtwork(imagePath, loadedSprite);
+                                    }
+                                }
+                            }
+                            else
+                            {
+                                MelonLogger.Warning(
+                                    $"[CustomAssetManager] 비동기 아트워크 로드 실패: {request.error}");
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            MelonLogger.Warning(
+                                $"[CustomAssetManager] 비동기 아트워크 디코딩 실패 ({Path.GetFileName(imagePath)}): {ex.Message}");
+                        }
+                    }
+                }
+
+                if (loadedSprite != null &&
+                    string.Equals(
+                        requestedArtworkPath,
+                        imagePath,
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    SelectArtwork(loadedSprite);
+                }
+            }
+            finally
+            {
+                CompleteArtworkRequest(imagePath, loadedSprite);
+            }
         }
 
         private static Sprite CreateArtworkSprite(string imagePath, Texture2D texture)
         {
             string assetName = Path.GetFileNameWithoutExtension(imagePath);
             texture.name = assetName;
+            // 씬 전환의 Resources.UnloadUnusedAssets에 LRU 캐시 텍스처·스프라이트가 내려가지 않게 유지합니다.
+            texture.hideFlags = HideFlags.DontUnloadUnusedAsset;
 
             Sprite sprite = Sprite.Create(
                 texture,
@@ -230,6 +262,7 @@ namespace GRC2.Core
                 new Vector2(0.5f, 0.5f),
                 51.2f);
             sprite.name = assetName;
+            sprite.hideFlags = HideFlags.DontUnloadUnusedAsset;
             return sprite;
         }
 
@@ -238,6 +271,16 @@ namespace GRC2.Core
             if (sprite == null)
             {
                 return;
+            }
+
+            if (ArtworkCache.TryGetValue(path, out Sprite oldSprite) && oldSprite != null && oldSprite != sprite)
+            {
+                if (customArtworkSprite == oldSprite)
+                    customArtworkSprite = sprite;
+                Texture2D oldTexture = oldSprite.texture;
+                UnityEngine.Object.Destroy(oldSprite);
+                if (oldTexture != null && oldTexture != sprite.texture)
+                    UnityEngine.Object.Destroy(oldTexture);
             }
 
             ArtworkCache[path] = sprite;

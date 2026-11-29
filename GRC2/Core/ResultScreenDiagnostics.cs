@@ -112,7 +112,8 @@ namespace GRC2.Core
                 sb.Append(", 글리프 #").Append(glyph.index).Append(" 아틀라스 ").Append(glyph.atlasIndex)
                   .Append(" 칸 ").Append(r.x).Append(',').Append(r.y).Append(' ').Append(r.width).Append('x').Append(r.height);
 
-                var atlas = ch.fontAsset != null && ch.fontAsset.atlasTextures != null && glyph.atlasIndex < ch.fontAsset.atlasTextures.Length
+                var atlas = ch.fontAsset != null && ch.fontAsset.atlasTextures != null &&
+                            glyph.atlasIndex >= 0 && glyph.atlasIndex < ch.fontAsset.atlasTextures.Length
                     ? ch.fontAsset.atlasTextures[glyph.atlasIndex] : null;
                 sb.Append(", 아틀라스 텍스처 ").Append(atlas != null ? $"{atlas.name}#{atlas.GetInstanceID()} {atlas.width}x{atlas.height} {atlas.format}" : "없음");
                 sb.Append(", 칸 알파 ").Append(DescribeAlpha(atlas, r));

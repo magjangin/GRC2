@@ -30,7 +30,8 @@ namespace GRC2.Processors
         /// </summary>
         public static float CalculateTimeTolerance(float bpm)
         {
-            if (bpm <= 0f) bpm = DefaultBpm;
+            if (bpm <= 0f || float.IsNaN(bpm) || float.IsInfinity(bpm))
+                bpm = DefaultBpm;
 
             float tolerance = BaseToleranceSeconds * (DefaultBpm / bpm);
             return Math.Max(MinToleranceSeconds, Math.Min(MaxToleranceSeconds, tolerance));
@@ -48,9 +49,9 @@ namespace GRC2.Processors
         {
             try
             {
-                if (startNote == null)
+                if (startNote == null || endNote == null)
                 {
-                    MelonLogger.Warning($"[{processorName}] startNote가 null입니다. 끝 노트 추가 실패.");
+                    MelonLogger.Warning($"[{processorName}] startNote 또는 endNote가 null입니다. 끝 노트 추가 실패.");
                     return;
                 }
 

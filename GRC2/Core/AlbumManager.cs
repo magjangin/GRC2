@@ -45,7 +45,8 @@ namespace GRC2.Core
         /// <summary>hwa 루트 앨범의 키입니다. AlbumName은 폴더 이름("hwa")이므로 이름이 아니라 이 키로 찾습니다.</summary>
         private const string RootAlbumKey = "root";
 
-        private static Dictionary<string, AlbumInfo> _albums = new Dictionary<string, AlbumInfo>();
+        private static Dictionary<string, AlbumInfo> _albums = new Dictionary<string, AlbumInfo>(StringComparer.OrdinalIgnoreCase);
+        private static string _hwaRootPath;
 
         /// <summary>
         /// 앨범 목록이 바뀔 때마다 올라가는 번호. 곡 목록 postfix는 곡 선택 씬 한 번에 4번쯤 불리는데, 그때마다 앨범 전체를
@@ -288,13 +289,22 @@ namespace GRC2.Core
         {
             if (album != null)
             {
-                // 앨범 하나는 ID 하나입니다. 같은 앨범이 다른 ID에 붙어 있던 옛 연결은 지웁니다.
+                // 앨범 하나는 ID 하나입니다. 같은 앨범이 다른 ID에 붙어 있던 옛 연결과
+                // 같은 ID가 다른 앨범에 붙어 있던 옛 역방향 연결을 모두 정리합니다.
                 if (_albumToMusicId.TryGetValue(album, out MusicID previousId) &&
                     !previousId.Equals(musicID) &&
                     _musicIdToAlbumMap.TryGetValue(previousId, out AlbumInfo previousAlbum) &&
                     previousAlbum == album)
                 {
                     _musicIdToAlbumMap.Remove(previousId);
+                }
+
+                if (_musicIdToAlbumMap.TryGetValue(musicID, out AlbumInfo existingAlbum) &&
+                    existingAlbum != album &&
+                    _albumToMusicId.TryGetValue(existingAlbum, out MusicID existingMappedId) &&
+                    existingMappedId.Equals(musicID))
+                {
+                    _albumToMusicId.Remove(existingAlbum);
                 }
 
                 _musicIdToAlbumMap[musicID] = album;
@@ -383,6 +393,7 @@ namespace GRC2.Core
 
                 MelonLogger.Msg("[AlbumManager] 앨범 폴더 스캔 시작");
 
+                _hwaRootPath = hwaFolderPath;
                 if (!Directory.Exists(hwaFolderPath))
                 {
                     MelonLogger.Warning($"[AlbumManager] hwa 폴더가 없습니다: {hwaFolderPath}");
@@ -569,8 +580,7 @@ namespace GRC2.Core
                     string firstBms = albumInfo.BmsFiles[0];
                     if (File.Exists(firstBms))
                     {
-                        string text = TextFileDecoder.Decode(File.ReadAllBytes(firstBms), out _);
-                        var (bmsTitle, bmsArtist) = BmsParser.ExtractHeaderMetadata(text);
+                        var (bmsTitle, bmsArtist) = BmsParser.ExtractHeaderMetadataFromFile(firstBms);
                         if (!string.IsNullOrWhiteSpace(bmsTitle) && string.IsNullOrWhiteSpace(info.Title))
                             info.Title = bmsTitle;
                         if (!string.IsNullOrWhiteSpace(bmsArtist) && string.IsNullOrWhiteSpace(info.Artist))
@@ -725,7 +735,7 @@ namespace GRC2.Core
             album = ScanAlbumFolder(albumFolderPath);
             if (album != null)
             {
-                _albums[GetAlbumKey(albumFolderPath)] = album;
+                _albums[GetAlbumKey(albumFolderPath, _hwaRootPath)] = album;
                 AlbumsVersion++;
             }
 
