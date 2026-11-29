@@ -4,6 +4,32 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.8.1] - 2026-11-29
+
+### 버그 및 리소스 누수 수정
+
+- **아트워크 비동기 로드 영구 고착(Hang) 및 네이티브 리소스 누수 수정.** `CustomAssetManager.LoadArtworkCoroutine`에 `try/finally`를 적용해 예외가 나도 대기 콜백 목록(`PendingArtworkCallbacks`)이 반드시 정리되게 하고, 디바운스 후 유효 캐시를 먼저 확인해 중복 디스크 읽기를 막았습니다. 같은 경로 덮어쓰기 시 기존 `Sprite`/`Texture2D`를 파괴하고, `EvictCachedArtwork` 시 현재 선택 참조 정리, 동적 생성 아트워크·HUD 텍스처에 `HideFlags.DontUnloadUnusedAsset`를 설정해 씬 전환 시 캐시 증발을 막았습니다. `FontFallback` 폰트 생성 실패 시 네이티브 `Font` 해제도 보강했습니다.
+- **BGM/BGA 네이티브 `AudioClip` 누수, 파괴 객체 2차 예외, 실패 후 무한 재시도·로그 도배 수정.** `BgmLoader`가 주입한 커스텀 `AudioClip`을 추적해 교체/`Reset` 시 `Destroy`하고, 로딩 완료 시 `cBGMBeatManager` 파괴를 확인합니다. `BgaInjector`가 대기 중 파괴된 `VideoPlayer`의 `catch` 2차 예외를 방어하고, `BgmInjector`/`BgaInjector`에 `IsExhausted`를 도입해 최대 시도 횟수 초과 후 2초마다 무한 재시도·로그를 찍지 않게 막았습니다. `BgaBgmSyncManager`의 `_videoPlayers == null` NRE와 실패 시 참조 잔류도 바로잡았습니다.
+- **프리뷰 음소거 코루틴 경합 및 훅 안정성 보강.** `PreviewAudioManager`에 `_monitorVersion` 세대 카운터를 도입해 커스텀 곡 연속 전환 시 이전 코루틴이 새 코루틴을 조기 종료하던 경합을 해결했습니다. `MusicScrollViewHooks`의 `RemoveAll` 직후 빈 목록 방어, `TextPatch` 빈 제목 방어, `GameFlowHooks`/`ResultSceneUpdaterPatch` 비동기 아트워크 null·파괴 재검사, `NoteSpeedChaosPatch` 기능 해제 시 캐시 정리, `PlaySceneArtworkInjector` `finally` 및 `WaitForSecondsRealtime` 전환, `AlbumManager` 역방향 ID 사전 정리·`OrdinalIgnoreCase` 통일, `CustomKeySettings` UTF-8 인코딩 경고(`TextFileDecoder`), `ResultScreenDiagnostics` 음수 아틀라스 인덱스 방어, `SteamApiHijacker` DLC 폴더명 정수 파싱 엄격화를 적용했습니다.
+- **파서·프로세서·동기화 수치 엣지 케이스 수정.** `BmsParser.CollectMeasureLengths`의 `Infinity`/오버플로 방어, `BmsNoteDataParser.ParseHexData` 불완전 토큰 내 비16진 문자 `0` 처리, `NoteProcessorHelper.CalculateTimeTolerance`의 `NaN`/`Infinity` 방어, `FairyNoteProcessor` 동일 Tick `Fairy`/`FairyEnd` 시 유효 시작 노트 유실 수정, `BgaSyncPolicy.WrapDrift` O(1) `%` 전환 및 `NaN`/`Infinity` 방어, `MarqueeTimeline` `NaN` 방어, `ModLog` null 키 방어를 추가했습니다.
+
+### 업데이트 내성 강화
+
+- **`ModReferenceScanner` 강화 (R15).** 타입의 메서드 목록 조회 자체가 실패(`TypeLoadException` 등)할 때 삼키지 않고 문제 기록 및 패치 클래스 격리 대상에 포함합니다. 메서드 지역 변수 `LocalType`과 `catch` 절 `CatchType`까지 검사하고, `InlineSwitch` 경계 오버플로 방어와 정적 필드 `.cctor` 간선의 제네릭 문맥 전달을 보강했습니다. `HarmonyPatchClasses.IsPatchClass`가 메서드 단위 `[HarmonyPatch]`도 인식합니다.
+- **게임 계약 커버리지 확대 (R16).** `FairyNoteEditorLoader.NoteCreateData`의 나머지 사용 필드 6개(`noteSize`, `slideEndFlickDirection`, `isSimultaneouslyNoteConnectNote`, `isSameTimingWithFlick`, `isNearByFrontFlick4TapOrHold`, `isNearByFrontSlideEnd4Flick`)를 `FieldContracts`(총 46개)에, `cRythmGamePauseMenuHud.State.Active`와 `soRythmGameMusicDataMap.SorceTitleID.OTHER`를 `ConstantContracts`(총 31개)에 등록했습니다.
+- **훅 예외 격리 및 `LazyFieldRef.IsAvailable` 보강 (R17).** `BgmGameEndMonitor`, `BgaCrossfadePatch`, `GameFlowHooks`, `MusicScrollViewHooks`, `ResultSceneUpdaterPatch`에 `IsAvailable` 검사를 추가하고, `UnityEngine.Object`에 대한 C# `?.` 오용을 명시적 null 검사로 교체했으며, 반복 호출 훅(`SongTitleMarqueePatch`, `CreditTextPatch`, `NoteSwayPatch`, `NoteSpeedChaosPatch`, `GameFlowHooks`)에 `try/catch`와 `ModLog.WarningThrottled`를 적용했습니다.
+
+### 성능 및 병목 해결
+
+- **`BmsNoteConverter.ApplyLoaderPostProcessing` O(N²) → O(N) 최적화 (P36).** 동시 노트 연결 루프에 `perfectSample`/홀드 끝 샘플 버킷과 2-pointer 병합 순회를 도입해 원본과 동일한 연결 결과를 유지하면서 고밀도 차트 변환 비용을 대폭 줄였습니다. `ApplyProximityFlags` 조기 `break`, `StableSort.SortInPlace` 전환, `HoldNoteProcessor` 미사용 역매핑 캐시 빌드 제거 및 `StableSort` 통일, `FairyNoteProcessor` 미사용 정렬·LINQ 제거, `BmsParser.CalculateNoteTimes` `StableSort` 전환을 함께 적용했습니다.
+- **`TextPatch` 전역 `set_text` 훅 조건 순서 최적화 (P37).** 모든 텍스트 갱신에서 비싼 `string.IsNullOrWhiteSpace`보다 싼 상태 플래그(`!_isTextReplacementEnabled || !IsPlayOrLoadingScene()`)를 먼저 검사합니다.
+- **`PreviewAudioManager.KeepMutedCoroutine` 할당 제거 (P38).** 0.1초 루프의 `WaitForSeconds`를 정적 재사용하고 `AudioSource[]` 배열 할당을 `out` 파라미터로 없앴습니다.
+- **`SongInfoParser.LogParsedSummary` `VerboseLog=0` 시 LINQ 할당 제거 (P39)** 및 **`AlbumManager.CreateFallbackSongInfo` BMS 헤더 32KB 스트림 읽기 (P40)**, **`TextMarquee` 컴포넌트 조회 캐싱**을 적용했습니다.
+
+### 검증
+
+- 게임 PC에서 빌드(경고 0)·단위 테스트 262개 통과(12차 감사 신규 12개 추가: 대용량 BMS 헤더 스트림 추출, 마디 길이 Infinity 방어, 불완전 16진 토큰, BPM NaN 허용치, 동일 Tick 페어리 시작 유지, O(N) 동시 노트 버킷 후처리, WrapDrift 비유한값, MarqueeTimeline NaN, ModLog null 키, 메서드 단위 HarmonyPatch, BgmLoader GetAudioType null, R16 계약 등록 확인). **인게임 실행은 하지 않았습니다.**
+
 ## [0.8.0] - 2026-11-29
 
 ### 업데이트 내성 강화 (게임이 업데이트돼도 원본 게임은 지킴)

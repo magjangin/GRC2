@@ -31,7 +31,7 @@ namespace GRC2.Harmony
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[제목 스크롤] 붙이기 실패: {ex.Message}");
+                ModLog.WarningThrottled("song-title-marquee", $"[제목 스크롤] 붙이기 실패: {ex.Message}");
             }
         }
     }

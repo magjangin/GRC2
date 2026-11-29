@@ -112,7 +112,7 @@ namespace GRC2.Harmony
                     try
                     {
                         string dirName = Path.GetFileName(dir);
-                        if (!int.TryParse(dirName, out int index))
+                        if (!int.TryParse(dirName, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int index))
                         {
                             ModLog.Verbose($"[SteamApiHijacker]   -> 숫자가 아닌 폴더는 건너뜁니다: {dirName}");
                             continue;

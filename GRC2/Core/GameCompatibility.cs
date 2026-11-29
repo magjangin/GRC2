@@ -140,6 +140,9 @@ namespace GRC2.Core
             EnumContract<JudgeType>("PERFECT", 0),
             EnumContract<JudgeType>("MISS", 4),
             EnumContract<JudgeType>("INVALID", 5),
+            // 일시정지 상태 및 곡 출처 분류(SceneDetector·MusicScrollViewHooks, R16).
+            EnumContract<cRythmGamePauseMenuHud.State>("Active", 2),
+            EnumContract<soRythmGameMusicDataMap.SorceTitleID>("OTHER", 7),
         };
 
         /// <summary>enum 멤버의 값을 지금 로드된 게임 어셈블리에서 이름으로 읽습니다. 이름이 없으면 null.</summary>
@@ -237,15 +240,21 @@ namespace GRC2.Core
             new FieldContract(typeof(soRythmGameMusicDataMap.MusicData), "id", typeof(soRythmGameMusicDataMap.MusicID)),
             new FieldContract(typeof(soRythmGameMusicDataMap.MusicData), "charactorID", typeof(IntiCreates.PCD.MainCharactor)),
             new FieldContract(typeof(soRythmGameMusicDataMap.MusicData), "movieClipFileName", typeof(string)),
-            // 게임 노트 데이터(FairyNoteEditorLoader.NoteCreateData): 노트 생성·주입 핵심 필드 보호 (R11)
+            // 게임 노트 데이터(FairyNoteEditorLoader.NoteCreateData): 노트 생성·주입 핵심 필드 보호 (R11·R16)
             new FieldContract(typeof(FairyNoteEditorLoader.NoteCreateData), "perfectSample", typeof(int)),
             new FieldContract(typeof(FairyNoteEditorLoader.NoteCreateData), "laneLeftRightID", typeof(NoteLaneLeftRight)),
             new FieldContract(typeof(FairyNoteEditorLoader.NoteCreateData), "subLaneID", typeof(NoteSubLaneType)),
             new FieldContract(typeof(FairyNoteEditorLoader.NoteCreateData), "noteTypeID", typeof(NoteTypeId)),
+            new FieldContract(typeof(FairyNoteEditorLoader.NoteCreateData), "noteSize", typeof(IntiCreates.RythmGame.NoteSize)),
             new FieldContract(typeof(FairyNoteEditorLoader.NoteCreateData), "directionIndex", typeof(NoteDirectionIndex)),
+            new FieldContract(typeof(FairyNoteEditorLoader.NoteCreateData), "slideEndFlickDirection", typeof(NoteDirectionIndex)),
             new FieldContract(typeof(FairyNoteEditorLoader.NoteCreateData), "turnDireciton", typeof(IntiCreates.RythmGame.TurnDirection)),
             new FieldContract(typeof(FairyNoteEditorLoader.NoteCreateData), "connectNodeDataArray", typeof(FairyNoteEditorLoader.NoteCreateData[])),
             new FieldContract(typeof(FairyNoteEditorLoader.NoteCreateData), "simultaneouslyNote", typeof(FairyNoteEditorLoader.NoteCreateData)),
+            new FieldContract(typeof(FairyNoteEditorLoader.NoteCreateData), "isSimultaneouslyNoteConnectNote", typeof(bool)),
+            new FieldContract(typeof(FairyNoteEditorLoader.NoteCreateData), "isSameTimingWithFlick", typeof(bool)),
+            new FieldContract(typeof(FairyNoteEditorLoader.NoteCreateData), "isNearByFrontFlick4TapOrHold", typeof(bool)),
+            new FieldContract(typeof(FairyNoteEditorLoader.NoteCreateData), "isNearByFrontSlideEnd4Flick", typeof(bool)),
             new FieldContract(typeof(FairyNoteEditorLoader.NoteCreateData), "isLast", typeof(bool)),
         };
 

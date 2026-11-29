@@ -19,6 +19,9 @@ namespace GRC2.Helpers
         /// </summary>
         public static bool IsPatchClass(Type type)
         {
+            if (type == null)
+                return false;
+
             if (type.GetCustomAttributes(typeof(HarmonyPatch), inherit: false).Length > 0)
                 return true;
 
@@ -26,7 +29,7 @@ namespace GRC2.Helpers
             {
                 foreach (var attribute in method.GetCustomAttributes(inherit: false))
                 {
-                    if (attribute is HarmonyPrefix || attribute is HarmonyPostfix ||
+                    if (attribute is HarmonyPatch || attribute is HarmonyPrefix || attribute is HarmonyPostfix ||
                         attribute is HarmonyFinalizer || attribute is HarmonyTranspiler)
                         return true;
                 }

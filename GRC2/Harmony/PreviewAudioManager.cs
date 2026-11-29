@@ -34,7 +34,8 @@ namespace GRC2.Harmony
             new LazyFieldRef<cMusicSelectSceneUIUpdater, AudioSource>("mPreviewAudioSorce");
         private static readonly LazyFieldRef<cMusicSelectSceneUIUpdater, AudioSource> AmbientSourceRef =
             new LazyFieldRef<cMusicSelectSceneUIUpdater, AudioSource>("mAmbientAudioSorce");
-        private static bool _isMonitoring;
+        private static readonly WaitForSeconds MonitorIntervalWait = new WaitForSeconds(0.1f);
+        private static int _monitorVersion;
 
         /// <summary>원본 미리듣기 소스를 음소거하기 직전의 양수 볼륨입니다. 커스텀 미리듣기가 옵션 음량과 크게 어긋나지 않게 맞추는 데 씁니다(I2).</summary>
         public static float LastPreviewVolume { get; private set; } = 1f;
@@ -44,21 +45,25 @@ namespace GRC2.Harmony
         {
             try
             {
-                AudioSource[] sources = GetUpdaterSources(updater);
-                if (sources.Length > 0 && sources[0] != null && sources[0].volume > 0f)
+                GetUpdaterSources(updater, out AudioSource preview, out AudioSource ambient);
+                if (preview != null && preview.volume > 0f)
                 {
-                    LastPreviewVolume = Mathf.Clamp01(sources[0].volume);
+                    LastPreviewVolume = Mathf.Clamp01(preview.volume);
+                }
+                else if (ambient != null && ambient.volume > 0f)
+                {
+                    LastPreviewVolume = Mathf.Clamp01(ambient.volume);
                 }
 
-                for (int i = 0; i < sources.Length; i++)
-                {
-                    MuteSource(sources[i]);
-                }
+                MuteSource(preview);
+                if (ambient != preview)
+                    MuteSource(ambient);
 
-                if (!_isMonitoring && updater != null)
+                if (updater != null)
                 {
-                    _isMonitoring = true;
-                    MelonCoroutines.Start(KeepMutedCoroutine(updater));
+                    // 세대 번호를 올려 이전 코루틴이 2초 만료로 새 코루틴을 조기 종료하지 못하게 합니다.
+                    int version = ++_monitorVersion;
+                    MelonCoroutines.Start(KeepMutedCoroutine(updater, version));
                 }
             }
             catch (Exception ex)
@@ -69,7 +74,7 @@ namespace GRC2.Harmony
 
         public static void RestoreMutedAudioSources()
         {
-            _isMonitoring = false;
+            _monitorVersion++;
 
             try
             {
@@ -99,26 +104,27 @@ namespace GRC2.Harmony
 
         public static void DiscardMutedSourceState()
         {
-            _isMonitoring = false;
+            _monitorVersion++;
             MutedSources.Clear();
         }
 
         private static IEnumerator KeepMutedCoroutine(
-            cMusicSelectSceneUIUpdater updater)
+            cMusicSelectSceneUIUpdater updater,
+            int monitorVersion)
         {
             const float duration = 2f;
             const float interval = 0.1f;
             float elapsed = 0f;
 
-            while (_isMonitoring &&
+            while (monitorVersion == _monitorVersion &&
+                   updater != null &&
                    elapsed < duration &&
                    Core.CustomAssetManager.IsCustomChartSelected())
             {
-                AudioSource[] currentSources = GetUpdaterSources(updater);
-                for (int i = 0; i < currentSources.Length; i++)
-                {
-                    MuteSource(currentSources[i]);
-                }
+                GetUpdaterSources(updater, out AudioSource preview, out AudioSource ambient);
+                MuteSource(preview);
+                if (ambient != preview)
+                    MuteSource(ambient);
 
                 foreach (KeyValuePair<AudioSource, MutedAudioState> entry in MutedSources)
                 {
@@ -139,11 +145,9 @@ namespace GRC2.Harmony
                     MuteSourceWithoutRecording(source);
                 }
 
-                yield return new WaitForSeconds(interval);
+                yield return MonitorIntervalWait;
                 elapsed += interval;
             }
-
-            _isMonitoring = false;
         }
 
         private static void MuteSource(AudioSource source)
@@ -187,31 +191,21 @@ namespace GRC2.Harmony
             source.clip = null;
         }
 
-        private static AudioSource[] GetUpdaterSources(
-            cMusicSelectSceneUIUpdater updater)
+        private static void GetUpdaterSources(
+            cMusicSelectSceneUIUpdater updater,
+            out AudioSource preview,
+            out AudioSource ambient)
         {
             if (updater == null)
             {
-                return Array.Empty<AudioSource>();
+                preview = null;
+                ambient = null;
+                return;
             }
 
             // 필드가 사라진 업데이트에서는 그 소스만 빼고 진행합니다(예외로 프리뷰 처리 전체가 멈추지 않게).
-            AudioSource preview = PreviewSourceRef.IsAvailable ? PreviewSourceRef[updater] : null;
-            AudioSource ambient = AmbientSourceRef.IsAvailable ? AmbientSourceRef[updater] : null;
-
-            if (preview == null)
-            {
-                return ambient == null
-                    ? Array.Empty<AudioSource>()
-                    : new[] { ambient };
-            }
-
-            if (ambient == null || ambient == preview)
-            {
-                return new[] { preview };
-            }
-
-            return new[] { preview, ambient };
+            preview = PreviewSourceRef.IsAvailable ? PreviewSourceRef[updater] : null;
+            ambient = AmbientSourceRef.IsAvailable ? AmbientSourceRef[updater] : null;
         }
     }
 }

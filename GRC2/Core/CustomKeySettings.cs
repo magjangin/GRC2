@@ -286,18 +286,26 @@ namespace GRC2.Core
         /// </summary>
         private static bool Load(string filePath)
         {
+            string text = Helpers.TextFileDecoder.Decode(File.ReadAllBytes(filePath), out bool isValidUtf8);
+            if (!isValidUtf8)
+                MelonLogger.Warning($"[CustomKeySettings] 설정 파일이 UTF-8이 아닙니다({filePath}). 한글 설정값이 깨질 수 있으므로 UTF-8로 저장하세요.");
+
             var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var line in File.ReadAllLines(filePath))
+            using (var reader = new StringReader(text))
             {
-                var trimmed = line.Trim();
-                if (trimmed.Length == 0 || trimmed.StartsWith("#", StringComparison.Ordinal))
-                    continue;
+                string line;
+                while ((line = reader.ReadLine()) != null)
+                {
+                    var trimmed = line.Trim();
+                    if (trimmed.Length == 0 || trimmed.StartsWith("#", StringComparison.Ordinal))
+                        continue;
 
-                var idx = trimmed.IndexOf('=');
-                if (idx <= 0)
-                    continue;
+                    var idx = trimmed.IndexOf('=');
+                    if (idx <= 0)
+                        continue;
 
-                values[trimmed.Substring(0, idx).Trim()] = trimmed.Substring(idx + 1).Trim();
+                    values[trimmed.Substring(0, idx).Trim()] = trimmed.Substring(idx + 1).Trim();
+                }
             }
 
             if (values.Count == 0)
