@@ -11,9 +11,21 @@ File: `GRC2/Core/SceneDetector.cs`
 
 Main startup path. It:
 
+- **before patching**, runs `ModReferenceScanner.Scan` (2026-11-29, 알려진_문제 R12): every external IL token in the mod
+  (game/engine/library types, fields, methods) is resolved against the loaded assemblies with the method's own generic
+  context, exactly as the JIT would. A `MissingMemberException`/`TypeLoadException`/`FileNotFoundException` means that
+  method will fail to JIT on first call. If such a failure is reachable from a patch class (its own methods and nested
+  types, plus calls / static-field reads that stay inside the same outermost class — e.g. `GameFlowHooks.<Nested>Patch`
+  → `GameFlowHooks.CoOpenPreMusicStartWindowPrefix`), that patch class is **not applied** and is recorded as a hook
+  failure: applying it would throw into the original game method (a JIT failure happens before the patch's own `try`).
+  If failures + unknowns exceed 10 % of resolved references the scan is treated as unreliable and nothing is skipped.
+  The result is kept in `GameCompatibility.ModReferenceScan` for the startup report;
 - applies every `[HarmonyPatch]` in the mod assembly through `SceneDetector.InitializeHarmony()`
   (MelonLoader's own auto-patch is disabled by `[assembly: HarmonyDontPatchAll]`; without it every hook ran twice
-  until 2026-11-23 — see 알려진_문제 P4);
+  until 2026-11-23 — see 알려진_문제 P4). With nothing to skip it is one `PatchAll`; otherwise (or when `PatchAll`
+  throws) `PatchTypesOneByOne(skip)` patches class by class. Reading `[HarmonyPatch(typeof(GameType))]` itself throws
+  when `GameType` is gone; that call is inside the per-class `try` since 2026-11-29 (before, it escaped and aborted the
+  whole `OnInitializeMelon`, R13);
 - locates the game `hwa` folder;
 - logs startup compatibility (`GameCompatibility.LogStartupReport`: Build ID, `Assembly-CSharp` MVID, `FieldContracts`, `ConstantContracts`,
   and every hook that failed to apply — `GameCompatibility.RecordHookFailure`, filled by the per-class retry and by

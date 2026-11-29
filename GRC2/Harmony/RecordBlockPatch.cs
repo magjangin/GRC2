@@ -76,7 +76,7 @@ namespace GRC2.Harmony
                         return;
 
                     var playData = playerMusicData[id];
-                    if (playData == null || difficulty < 0 || difficulty >= playData.highScoreArray.Length)
+                    if (!HasRecordSlot(playData, difficulty))
                         return;
 
                     __state = new Snapshot
@@ -116,7 +116,7 @@ namespace GRC2.Harmony
                         return;
 
                     var playData = playerMusicData[__state.MusicId];
-                    if (playData == null)
+                    if (!HasRecordSlot(playData, __state.Difficulty))
                         return;
 
                     playData.highScoreArray[__state.Difficulty] = __state.HighScore;
@@ -158,6 +158,19 @@ namespace GRC2.Harmony
                 MelonLogger.Msg("[RecordBlockPatch] AutoPlay/판정조작 결과 저장 차단: 결과 씬의 세이브 파일 저장 요청 스킵");
                 return false;
             }
+        }
+
+        /// <summary>
+        /// 기록 배열 네 개가 모두 있고 그 난이도 칸이 있는지. 예전에는 highScoreArray 길이만 봐서, 세이브 JSON에서 다른 배열이
+        /// 짧거나 빠진 슬롯(손으로 고친 세이브, 게임 업데이트로 난이도 수가 바뀐 경우)이면 원복 도중 예외가 나 일부 값만 되돌아갔습니다.
+        /// </summary>
+        private static bool HasRecordSlot(sSaveDataDirector.PlayerMusicPlayData playData, int difficulty)
+        {
+            return playData != null && difficulty >= 0 &&
+                playData.highScoreArray != null && difficulty < playData.highScoreArray.Length &&
+                playData.maxComboArray != null && difficulty < playData.maxComboArray.Length &&
+                playData.playCountArray != null && difficulty < playData.playCountArray.Length &&
+                playData.playFlagArray != null && difficulty < playData.playFlagArray.Length;
         }
 
         private static bool IsResultScene()

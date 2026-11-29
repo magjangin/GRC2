@@ -12,6 +12,15 @@
 `Core/SceneDetector.cs`의 `InitializeHarmony()`가 모드 초기화 때 `PatchAll()`을
 한 번 호출해 모드 어셈블리에 선언된 모든 Harmony 특성을 자동 등록합니다.
 
+그 전에 `Helpers/ModReferenceScanner`가 모드 IL의 게임 참조를 전부 해석해 봅니다(2026-11-29, R12).
+게임 업데이트로 사라진 멤버에 닿는 패치 클래스는 적용하지 않습니다(적용하면 JIT 실패가 원본 게임 메서드로 새어 나감).
+그래서 패치를 새로 만들 때는:
+
+- 게임 멤버를 쓰는 로직은 **패치 클래스 자신이나 같은 최상위 클래스 안**(예: `GameFlowHooks`의 바깥 정적 메서드)에 둡니다.
+  다른 최상위 클래스의 도우미가 깨진 경우는 보고만 하고 훅을 끄지 않습니다.
+- 패치 클래스를 잘게 나눌수록 업데이트 때 꺼지는 범위가 작아집니다(같은 클래스의 Prefix/Postfix는 함께 꺼짐).
+- 특성 판정은 `Helpers/HarmonyPatchClasses.IsPatchClass` 하나만 씁니다(클래스별 적용과 참조 점검이 같은 기준).
+
 ## 파일 구성
 
 `Harmony/` 아래에는 게임 메서드에 붙는 `[HarmonyPatch]` 클래스와, 그 패치가
