@@ -21,15 +21,34 @@ namespace GRC2.Injectors
         private const double SecondsPerMb = 0.1;          // 10MB당 1초
 
         private static AudioClip _loadedCustomClip;
+        private static UnityWebRequest _activeRequest;
 
-        /// <summary>이전에 주입했던 커스텀 AudioClip의 네이티브 메모리를 해제합니다.</summary>
+        private static void AbortActiveRequest()
+        {
+            var active = _activeRequest;
+            if (active == null)
+                return;
+
+            _activeRequest = null;
+            try { active.Abort(); } catch { }
+            try { active.Dispose(); } catch { }
+        }
+
+        /// <summary>이전에 주입했던 커스텀 AudioClip의 네이티브 메모리와 진행 중인 웹 요청을 해제합니다.</summary>
         public static void ReleaseLoadedClip()
         {
+            AbortActiveRequest();
+
             if (_loadedCustomClip != null)
             {
                 UnityEngine.Object.Destroy(_loadedCustomClip);
                 _loadedCustomClip = null;
             }
+        }
+
+        public static void Reset()
+        {
+            ReleaseLoadedClip();
         }
 
         /// <summary>
@@ -40,6 +59,8 @@ namespace GRC2.Injectors
             cBGMBeatManager bgmBeatManager,
             Action<bool> setInjectedCallback)
         {
+            AbortActiveRequest();
+
             long fileSizeBytes = GetFileSizeBytes(bgmFilePath);
             float maxWaitSeconds = CalcTimeoutSeconds(fileSizeBytes);
 
@@ -50,19 +71,25 @@ namespace GRC2.Injectors
                 // 곡 선택 프리뷰(CustomBgmPlayer)가 같은 파일을 이미 이 방식으로 읽습니다.
                 var fileUrl = new Uri(Path.GetFullPath(bgmFilePath)).AbsoluteUri;
                 request = UnityWebRequestMultimedia.GetAudioClip(fileUrl, GetAudioType(bgmFilePath));
+                _activeRequest = request;
                 request.SendWebRequest();
             }
             catch (Exception ex)
             {
+                if (ReferenceEquals(_activeRequest, request))
+                    _activeRequest = null;
                 request?.Dispose();
                 MelonLogger.Warning($"[BgmLoader] BGM 요청 생성 오류: {ex.Message}");
                 yield break;
             }
 
-            // 로딩 중에 StopInjection으로 코루틴이 멈춰도 요청이 남지 않도록 finally에서 해제합니다(H7).
+            // 로딩 중에 StopInjection으로 코루틴이 멈춰도 요청이 남지 않도록 _activeRequest 및 finally에서 해제합니다(H7).
             try
             {
                 yield return WaitForRequest(request, maxWaitSeconds);
+
+                if (ReferenceEquals(_activeRequest, request))
+                    _activeRequest = null;
 
                 if (!request.isDone)
                 {
@@ -81,7 +108,9 @@ namespace GRC2.Injectors
             }
             finally
             {
-                request.Dispose();
+                if (ReferenceEquals(_activeRequest, request))
+                    _activeRequest = null;
+                try { request.Dispose(); } catch { }
             }
         }
 

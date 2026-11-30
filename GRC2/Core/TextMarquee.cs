@@ -95,6 +95,59 @@ namespace GRC2.Core
             }
         }
 
+        private static bool _hasLoggedMarqueeState;
+        private static string _lastLoggedObjName;
+        private static TextOverflowModes _lastLoggedOverflow;
+        private static HorizontalAlignmentOptions _lastLoggedAlign;
+        private static bool _lastLoggedWrap;
+        private static bool _lastLoggedAutoSize;
+        private static int _lastLoggedWidth;
+        private static string _lastLoggedAncestorName;
+        private static bool _lastLoggedHasScrollText;
+
+        private static void LogMarqueeTargetIfChanged(
+            string objName,
+            TextOverflowModes overflow,
+            HorizontalAlignmentOptions align,
+            bool wrap,
+            bool autoSize,
+            float width,
+            string ancestorName,
+            bool hasGameScrollText)
+        {
+            int roundedWidth = float.IsNaN(width) || float.IsInfinity(width)
+                ? int.MinValue
+                : (int)Math.Round(width);
+
+            if (_hasLoggedMarqueeState &&
+                string.Equals(_lastLoggedObjName, objName, StringComparison.Ordinal) &&
+                _lastLoggedOverflow == overflow &&
+                _lastLoggedAlign == align &&
+                _lastLoggedWrap == wrap &&
+                _lastLoggedAutoSize == autoSize &&
+                _lastLoggedWidth == roundedWidth &&
+                string.Equals(_lastLoggedAncestorName, ancestorName, StringComparison.Ordinal) &&
+                _lastLoggedHasScrollText == hasGameScrollText)
+            {
+                return;
+            }
+
+            _hasLoggedMarqueeState = true;
+            _lastLoggedObjName = objName;
+            _lastLoggedOverflow = overflow;
+            _lastLoggedAlign = align;
+            _lastLoggedWrap = wrap;
+            _lastLoggedAutoSize = autoSize;
+            _lastLoggedWidth = roundedWidth;
+            _lastLoggedAncestorName = ancestorName;
+            _lastLoggedHasScrollText = hasGameScrollText;
+
+            ModLog.InfoOnChange("text-marquee",
+                $"[제목 스크롤] 대상 {objName}: 넘침 모드 {overflow}, 정렬 {align}, 줄바꿈 {wrap}, " +
+                $"자동 크기 {autoSize}, 칸 폭 {width:0}, 가리는 부모 {ancestorName ?? "없음"}" +
+                (hasGameScrollText ? ", 게임 cUICommonScrollText 있음" : ""));
+        }
+
         private void Capture()
         {
             if (_captured)
@@ -149,10 +202,15 @@ namespace GRC2.Core
             float distance = float.IsInfinity(visibleRight) ? 0f : textRight - visibleRight + EndPadding;
             bool overflowing = distance > EndPadding + 0.5f;
 
-            ModLog.InfoOnChange("text-marquee",
-                $"[제목 스크롤] 대상 {_text.gameObject.name}: 넘침 모드 {_origOverflow}, 정렬 {_origAlign}, 줄바꿈 {_origWrap}, " +
-                $"자동 크기 {_text.enableAutoSizing}, 칸 폭 {_rect.rect.width:0}, 가리는 부모 {ancestorName ?? "없음"}" +
-                (_hasGameScrollText ? ", 게임 cUICommonScrollText 있음" : ""));
+            LogMarqueeTargetIfChanged(
+                _text.gameObject.name,
+                _origOverflow,
+                _origAlign,
+                _origWrap,
+                _text.enableAutoSizing,
+                _rect.rect.width,
+                ancestorName,
+                _hasGameScrollText);
 
             if (!overflowing)
             {

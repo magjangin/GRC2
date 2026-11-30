@@ -323,12 +323,6 @@ namespace GRC2.Processors
             float bpm = fairyEndNotes.FirstOrDefault(n => n?.BaseBpm > 0f)?.BaseBpm ?? NoteProcessorHelper.DefaultBpm;
             float timeTolerance = NoteProcessorHelper.CalculateTimeTolerance(bpm);
 
-            if (noteList.Count > 0)
-            {
-                // 역매핑 캐시를 미리 구성해 둡니다. (GetBmsNoteFromNoteCreateData는 내부에서 예외를 삼켜 null을 돌려줍니다.)
-                NoteCreateDataBuilder.GetBmsNoteFromNoteCreateData(noteList[0], allBmsNotes);
-            }
-
             var startNoteMap = BuildFairyStartLookup(noteList, allBmsNotes);
 
             int success = 0;

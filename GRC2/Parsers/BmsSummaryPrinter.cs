@@ -94,24 +94,18 @@ namespace GRC2.Parsers
             return "custom chart";
         }
 
-        private static bool AllStartNotesHaveEnd(List<BmsNote> starts, List<BmsNote> ends)
+        internal static bool AllStartNotesHaveEnd(IReadOnlyList<BmsNote> starts, IReadOnlyList<BmsNote> ends)
         {
-            foreach (var start in starts)
-            {
-                float expectedEnd = start.Time + start.Duration;
-                bool hasEnd = false;
-                foreach (var end in ends)
-                {
-                    if (Math.Abs(end.Time - expectedEnd) < 0.01f &&
-                        end.Lane == start.Lane &&
-                        end.IsLeft == start.IsLeft)
-                    {
-                        hasEnd = true;
-                        break;
-                    }
-                }
+            if (starts == null || starts.Count == 0)
+                return true;
 
-                if (!hasEnd)
+            var lookup = new EndNoteTimeLookup(ends);
+            for (int i = 0; i < starts.Count; i++)
+            {
+                var start = starts[i];
+                if (start == null) continue;
+                float expectedEnd = start.Time + start.Duration;
+                if (!lookup.HasMatch(expectedEnd, start.Lane, start.IsLeft))
                     return false;
             }
 
@@ -141,6 +135,92 @@ namespace GRC2.Parsers
                 MelonLogger.Msg($"  - ✓ 모든 홀드 노트에 끝노트가 있습니다");
             else if (allFairyValid && !hasHoldNotes)
                 MelonLogger.Msg($"  - ✓ 모든 페어리 노트에 끝노트가 있습니다");
+        }
+    }
+
+    /// <summary>
+    /// (Lane, IsLeft, 10ms 시간 버킷) 기반 O(N) 끝 노트 조회기.
+    /// 시간 오차 허용 범위(0.01초)를 기준으로 인접 3개 버킷만 확인해 O(1)에 매칭합니다.
+    /// </summary>
+    internal sealed class EndNoteTimeLookup
+    {
+        private const float TimeTolerance = 0.01f;
+        private const double MaxBucketedSeconds = 1e12;
+
+        private readonly Dictionary<(int Lane, bool IsLeft, long Bucket), List<float>> _buckets;
+        private readonly List<BmsNote> _unbucketed;
+
+        public EndNoteTimeLookup(IReadOnlyList<BmsNote> endNotes)
+        {
+            _buckets = new Dictionary<(int Lane, bool IsLeft, long Bucket), List<float>>(endNotes != null ? endNotes.Count : 0);
+            if (endNotes == null)
+                return;
+
+            for (int i = 0; i < endNotes.Count; i++)
+            {
+                var end = endNotes[i];
+                if (end == null || float.IsNaN(end.Time) || float.IsInfinity(end.Time))
+                    continue;
+
+                if (Math.Abs((double)end.Time) > MaxBucketedSeconds)
+                {
+                    if (_unbucketed == null) _unbucketed = new List<BmsNote>();
+                    _unbucketed.Add(end);
+                    continue;
+                }
+
+                long bucket = ToBucket(end.Time);
+                var key = (end.Lane, end.IsLeft, bucket);
+                if (!_buckets.TryGetValue(key, out var list))
+                {
+                    list = new List<float>(1);
+                    _buckets[key] = list;
+                }
+                list.Add(end.Time);
+            }
+        }
+
+        public bool HasMatch(float expectedEndTime, int lane, bool isLeft)
+        {
+            if (float.IsNaN(expectedEndTime) || float.IsInfinity(expectedEndTime))
+                return false;
+
+            if (Math.Abs((double)expectedEndTime) <= MaxBucketedSeconds && _buckets.Count > 0)
+            {
+                long centerBucket = ToBucket(expectedEndTime);
+                for (long b = centerBucket - 1; b <= centerBucket + 1; b++)
+                {
+                    if (!_buckets.TryGetValue((lane, isLeft, b), out var times))
+                        continue;
+
+                    for (int i = 0; i < times.Count; i++)
+                    {
+                        if (Math.Abs(times[i] - expectedEndTime) < TimeTolerance)
+                            return true;
+                    }
+                }
+            }
+
+            if (_unbucketed != null)
+            {
+                for (int i = 0; i < _unbucketed.Count; i++)
+                {
+                    var end = _unbucketed[i];
+                    if (end.Lane == lane &&
+                        end.IsLeft == isLeft &&
+                        Math.Abs(end.Time - expectedEndTime) < TimeTolerance)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        private static long ToBucket(float time)
+        {
+            return (long)Math.Floor((double)time / TimeTolerance);
         }
     }
 }

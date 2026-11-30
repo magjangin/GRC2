@@ -13,7 +13,22 @@ namespace GRC2.Parsers
         /// </summary>
         public static readonly string[] DifficultyKeys = { "easy", "normal", "hard", "expert" };
 
-        public string Title { get; set; } = "custom chart";
+        public const string DefaultTitle = "custom chart";
+
+        private string _title = DefaultTitle;
+
+        public string Title
+        {
+            get => _title;
+            set
+            {
+                _title = value;
+                HasExplicitTitle = true;
+            }
+        }
+
+        /// <summary>info.txt 등에서 제목을 명시적으로 설정했는지 여부. 기본값("custom chart")과 구분해 BMS/폴더 폴백 여부를 결정합니다.</summary>
+        public bool HasExplicitTitle { get; internal set; }
         public string Artist { get; set; } = ""; // 아티스트 (상세 패널의 아티스트 칸, 캐릭터가 없을 때 아티스트 ID로도 사용)
         public string Character { get; set; } = ""; // 캐릭터 (아티스트 ID로 사용)
 

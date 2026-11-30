@@ -26,6 +26,7 @@ namespace GRC2.Core
         private const float SettingsPollIntervalSeconds = 1f;
 
         private bool _isInitialized = false;
+        private bool _pauseInputDisabled = false;
         private float _nextSettingsPollTime;
         private string _hwaFolderPath;
         private string _gameFolder;
@@ -138,9 +139,18 @@ namespace GRC2.Core
 
             PollCustomKeySettingsFile();
 
-            if (BgmBgaInjector.IsPlayScene())
+            if (!_pauseInputDisabled && BgmBgaInjector.IsPlayScene())
             {
-                HandlePauseKeyInput();
+                try
+                {
+                    HandlePauseKeyInput();
+                }
+                catch (Exception ex)
+                {
+                    // 일시정지 멤버 JIT 실패 등이 OnUpdate 전체를 깨지 않도록 1회 로그 후 비활성화합니다.
+                    _pauseInputDisabled = true;
+                    ErrorLogger.LogException(ex, "[SceneDetector]", "일시정지 키 입력 처리 비활성화");
+                }
             }
         }
 
