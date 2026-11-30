@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Linq;
 using System.Text.RegularExpressions;
 using GRC2.Processors;
 using MelonLoader;
@@ -28,12 +27,10 @@ namespace GRC2.Parsers
         private static readonly Regex ArtistHeaderRegex = new Regex(@"^#ARTIST(?::|\s)\s*(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         private static readonly Comparison<BmsNote> CompareByTick = (a, b) => a.Tick.CompareTo(b.Tick);
+        private static readonly string[] LineSeparators = { "\r\n", "\r", "\n" };
 
         /// <summary>
-        /// BMS 파일에서 #TITLE, #ARTIST 헤더를 추출합니다. info.txt가 없는 앨범의 폴백으로 쓰입니다(F1).
-        /// </summary>
-        /// <summary>
-        /// BMS 파일의 앞부분 헤더 구간(최대 32KB)만 읽어 #TITLE과 #ARTIST를 추출합니다(P40).
+        /// BMS 파일의 앞부분 헤더 구간(최대 32KB)만 읽어 #TITLE과 #ARTIST를 추출합니다(F1, P40).
         /// 수백 KB에 달하는 본문 데이터를 통째로 메모리에 올리지 않습니다.
         /// </summary>
         public static (string Title, string Artist) ExtractHeaderMetadataFromFile(string filePath)
@@ -174,7 +171,7 @@ namespace GRC2.Parsers
 
             try
             {
-                var lines = text.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
+                var lines = text.Split(LineSeparators, StringSplitOptions.None);
                 var bpmChanges = new List<BpmChange>();
                 var bpmIndexTable = new Dictionary<int, float>(); // #BPM01: 140 등 인덱스→BPM 값
                 float baseBpm = 120f;  // 기본 BPM

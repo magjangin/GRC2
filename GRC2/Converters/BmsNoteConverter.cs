@@ -82,6 +82,10 @@ namespace GRC2.Converters
                 Helpers.ErrorLogger.LogException(ex, "[BmsNoteConverter]", "변환 오류");
                 return null;
             }
+            finally
+            {
+                Builders.NoteCreateDataBuilder.ClearCache();
+            }
         }
 
         /// <summary>null은 앞으로, 나머지는 시간순입니다. 람다를 한 번만 만들도록 필드로 둡니다.</summary>
@@ -140,8 +144,20 @@ namespace GRC2.Converters
             List<BmsNote> holdEndNotes,
             List<BmsNote> fairyEndNotes)
         {
+            var holdStarts = new List<BmsNote>();
+            var fairyStarts = new List<BmsNote>();
+            for (int i = 0; i < bmsNotes.Count; i++)
+            {
+                var n = bmsNotes[i];
+                if (n == null) continue;
+                if (n.Type == NoteType.Hold)
+                    holdStarts.Add(n);
+                else if (n.Type == NoteType.Fairy && n.Duration > 0)
+                    fairyStarts.Add(n);
+            }
+
             var missingHoldEnds = CheckMissingEndNotes(
-                bmsNotes.Where(n => n != null && n.Type == NoteType.Hold),
+                holdStarts,
                 holdEndNotes,
                 "홀드",
                 "홀드 시작 노트(02 채널)",
@@ -154,7 +170,7 @@ namespace GRC2.Converters
             // 짝을 아예 찾지 못해 Duration이 0으로 남은 페어리는 여기서 걸러지지 않으므로,
             // CheckIncompleteConnectedNotes가 최종 산출물 기준으로 다시 확인합니다.
             var missingFairyEnds = CheckMissingEndNotes(
-                bmsNotes.Where(n => n != null && n.Type == NoteType.Fairy && n.Duration > 0),
+                fairyStarts,
                 fairyEndNotes,
                 "페어리",
                 "페어리 시작 노트(11-18 채널)",
@@ -277,24 +293,38 @@ namespace GRC2.Converters
             return noteTypeId == NoteTypeId.Fairy || noteTypeId == NoteTypeId.Hold;
         }
 
+        internal static List<BmsNote> FindMissingEndNotes(
+            IReadOnlyList<BmsNote> startNotes,
+            IReadOnlyList<BmsNote> endNotes)
+        {
+            var missingEnds = new List<BmsNote>();
+            if (startNotes == null || startNotes.Count == 0)
+                return missingEnds;
+
+            var lookup = new EndNoteTimeLookup(endNotes);
+            for (int i = 0; i < startNotes.Count; i++)
+            {
+                var startNote = startNotes[i];
+                if (startNote == null) continue;
+
+                float expectedEndTime = startNote.Time + startNote.Duration;
+                if (!lookup.HasMatch(expectedEndTime, startNote.Lane, startNote.IsLeft))
+                {
+                    missingEnds.Add(startNote);
+                }
+            }
+
+            return missingEnds;
+        }
+
         private static List<BmsNote> CheckMissingEndNotes(
-            IEnumerable<BmsNote> startNotes,
+            IReadOnlyList<BmsNote> startNotes,
             List<BmsNote> endNotes,
             string noteTypeName,
             string startNoteDescription,
             string endNoteDescription)
         {
-            var missingEnds = new List<BmsNote>();
-            const float TIME_TOLERANCE = 0.01f; // 시간 오차 허용 범위
-
-            foreach (var startNote in startNotes)
-            {
-                var expectedEndTime = startNote.Time + startNote.Duration;
-                if (!HasMatchingEndNote(endNotes, expectedEndTime, startNote.Lane, startNote.IsLeft, TIME_TOLERANCE))
-                {
-                    missingEnds.Add(startNote);
-                }
-            }
+            var missingEnds = FindMissingEndNotes(startNotes, endNotes);
 
             if (missingEnds.Count > 0)
             {
@@ -321,23 +351,6 @@ namespace GRC2.Converters
             return null; // 모든 끝 노트가 있음
         }
 
-        private static bool HasMatchingEndNote(List<BmsNote> endNotes, float expectedEndTime, int lane, bool isLeft, float tolerance)
-        {
-            if (endNotes == null || endNotes.Count == 0) return false;
-            for (int i = 0; i < endNotes.Count; i++)
-            {
-                var end = endNotes[i];
-                if (end != null &&
-                    Math.Abs(end.Time - expectedEndTime) < tolerance &&
-                    end.Lane == lane &&
-                    end.IsLeft == isLeft)
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
-
         /// <summary>
         /// 원본 로더(FairyNoteEditorLoader.loadFairyNoteDatasJsonToArray)의 후처리를 같은 순서와 조건으로 옮깁니다(H15).
         /// 1) perfectSample 순 정렬, 2) 동시 노트 연결, 3) 근접 플래그, 4) 배열 마지막 원소에 isLast.
@@ -356,7 +369,7 @@ namespace GRC2.Converters
                 return;
             Helpers.StableSort.SortInPlace(noteList, (a, b) => a.perfectSample.CompareTo(b.perfectSample));
 
-            CollectFlickAndFairyMetadata(noteList, out int maxFlickSample, out var flickSamples, out var fairies);
+            CollectFlickAndFairyMetadata(noteList, out int maxFlickSample, out var flickSamples, out var sortedFairyEndSamples);
             BuildSimultaneousBuckets(noteList, out var notesBySample, out var holdsByEndSample);
 
             for (int i = 0; i < noteList.Count; i++)
@@ -364,7 +377,7 @@ namespace GRC2.Converters
                 var note4 = noteList[i];
                 // 원본: flag는 이 노트를 처리하기 시작할 때 동시 노트 연결이 없었는지를 봅니다.
                 bool flag = note4.simultaneouslyNote == null;
-                ApplyProximityFlags(note4, maxFlickSample, flickSamples, fairies);
+                ApplyProximityFlags(note4, maxFlickSample, flickSamples, sortedFairyEndSamples);
 
                 // 동시 노트 연결은 perfectSample / 홀드 끝 perfectSample이 정확히 일치하는 후보만 버킷에서 조회해 O(N)으로 처리합니다(P36).
                 if (flag)
@@ -460,12 +473,12 @@ namespace GRC2.Converters
             List<NoteCreateData> notes,
             out int maxFlickSample,
             out HashSet<int> flickSamples,
-            out List<NoteCreateData> fairies)
+            out List<int> sortedFairyEndSamples)
         {
             // 안쪽 루프가 노트마다 모든 노트를 다시 훑던 플릭·페어리 조건은 한 번만 구해 둡니다(P2).
             maxFlickSample = int.MinValue;
             flickSamples = new HashSet<int>();
-            fairies = new List<NoteCreateData>();
+            sortedFairyEndSamples = new List<int>();
 
             foreach (var note in notes)
             {
@@ -476,16 +489,21 @@ namespace GRC2.Converters
                 }
                 else if (note.noteTypeID == NoteTypeId.Fairy)
                 {
-                    fairies.Add(note);
+                    var fairyEnd = FirstConnectNode(note);
+                    if (fairyEnd != null)
+                        sortedFairyEndSamples.Add(fairyEnd.perfectSample);
                 }
             }
+
+            if (sortedFairyEndSamples.Count > 1)
+                sortedFairyEndSamples.Sort();
         }
 
         private static void ApplyProximityFlags(
             NoteCreateData note4,
             int maxFlickSample,
             HashSet<int> flickSamples,
-            List<NoteCreateData> fairies)
+            List<int> sortedFairyEndSamples)
         {
             bool isTapOrHold = note4.noteTypeID == NoteTypeId.Touch || note4.noteTypeID == NoteTypeId.Hold;
             if (note4.noteTypeID == NoteTypeId.Hold && flickSamples.Contains(note4.perfectSample))
@@ -495,22 +513,17 @@ namespace GRC2.Converters
             if (isTapOrHold && maxFlickSample != int.MinValue && note4.perfectSample - maxFlickSample <= 9600)
                 note4.isNearByFrontFlick4TapOrHold = true;
 
-            if (note4.noteTypeID != NoteTypeId.Flick)
+            if (note4.noteTypeID != NoteTypeId.Flick || sortedFairyEndSamples.Count == 0)
                 return;
 
-            foreach (var fairy in fairies)
-            {
-                var fairyEnd = FirstConnectNode(fairy);
-                if (fairyEnd == null)
-                    continue;
+            // 0 <= flickSample - fairyEndSample <= 3000  <=>  flickSample - 3000 <= fairyEndSample <= flickSample
+            int minEndSample = note4.perfectSample >= int.MinValue + 3000 ? note4.perfectSample - 3000 : int.MinValue;
+            int idx = sortedFairyEndSamples.BinarySearch(minEndSample);
+            if (idx < 0)
+                idx = ~idx;
 
-                int diff = note4.perfectSample - fairyEnd.perfectSample;
-                if (diff <= 3000 && diff >= 0)
-                {
-                    note4.isNearByFrontSlideEnd4Flick = true;
-                    break;
-                }
-            }
+            if (idx < sortedFairyEndSamples.Count && sortedFairyEndSamples[idx] <= note4.perfectSample)
+                note4.isNearByFrontSlideEnd4Flick = true;
         }
 
         /// <summary>좌우 레인이 다른 두 노트가 같은 시각이면 동시 노트로 잇습니다. 원본 로더의 조건을 그대로 옮긴 것입니다.</summary>

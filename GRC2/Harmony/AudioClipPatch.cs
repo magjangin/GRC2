@@ -15,14 +15,27 @@ namespace GRC2.Harmony
     {
         private static soRythmGameMusicDataMap.MusicID? _lastHandledMusicId;
 
+        private static bool IsAlreadyHandledCustomSong(soRythmGameMusicDataMap.MusicID nextMusicID)
+        {
+            return CustomAssetManager.IsCustomChartSelected() &&
+                   _lastHandledMusicId == nextMusicID &&
+                   AlbumManager.IsCustomChartMusicID(nextMusicID);
+        }
+
         /// <summary>
         /// 원본 coChangePreviewBGM은 noticeChangedMusic 안에서 프리뷰 소스의 clip.name을 바로 읽습니다.
         /// 음소거하면서 clip을 비워 둔 상태면 NullReferenceException으로 원본 프리뷰가 나오지 않으므로(D1),
         /// 원본이 실행되기 전에 음소거를 풀어 clip을 돌려놓습니다. 커스텀 곡이면 postfix에서 다시 음소거합니다.
+        /// 이미 처리된 같은 커스텀 곡의 중복 호출이면 음소거 유지 코루틴을 끊지 않도록 건너뜁니다.
         /// </summary>
         [HarmonyPrefix]
-        public static void NoticeChangedMusicPrefix()
+        public static void NoticeChangedMusicPrefix(soRythmGameMusicDataMap.MusicID nextMusicID)
         {
+            if (IsAlreadyHandledCustomSong(nextMusicID))
+            {
+                return;
+            }
+
             PreviewAudioManager.RestoreMutedAudioSources();
         }
 
@@ -50,8 +63,7 @@ namespace GRC2.Harmony
 
                 // 원본 UI가 같은 MusicID를 여러 번 알리는 경우 대용량 에셋 요청을
                 // 반복해서 시작하지 않습니다.
-                if (CustomAssetManager.IsCustomChartSelected() &&
-                    _lastHandledMusicId == nextMusicID)
+                if (IsAlreadyHandledCustomSong(nextMusicID))
                 {
                     return;
                 }

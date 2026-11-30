@@ -87,6 +87,11 @@ namespace GRC2.Harmony
         {
             try
             {
+                if (__instance == null)
+                {
+                    return;
+                }
+
                 var dlcList = __instance.DlcList;
                 if (dlcList == null)
                 {

@@ -290,6 +290,20 @@ namespace GRC2.Harmony
                 : new ResultClearBadge[data.clearBadgeArray?.Length ?? len];
         }
 
+        internal static void RegisterTemplateSongForTest(
+            MusicID customMusicId,
+            MusicID templateMusicId,
+            string templateTitle)
+        {
+            TemplateSongs[customMusicId] = new TemplateSong
+            {
+                MusicId = templateMusicId,
+                Title = templateTitle
+            };
+            if (!string.IsNullOrWhiteSpace(templateTitle))
+                AlbumManager.RegisterOriginalTitle(templateMusicId, templateTitle);
+        }
+
         private sealed class TemplateSong
         {
             public MusicID MusicId;

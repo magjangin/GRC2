@@ -122,7 +122,9 @@ Runs every frame after initialization. It:
   `cRythmGamePauseMenuHud.requestPushContinueButton()`, otherwise it calls the public
   `requestPause()` (which checks `isAblePause()` itself; the old forced
   `setPauseButtonPusable(true)` was removed 2026-10-08, H13). `mPauseMenuWork` is
-  read lazily through `FieldRefAccess`.
+  read lazily through `LazyFieldRef`, and the `HandlePauseKeyInput()` call site is
+  wrapped in `try/catch` with a disable-on-failure flag so a JIT error on pause
+  members cannot break `OnUpdate`.
 
 Removal risk: keyboard pause/resume in play scenes stops working.
 
@@ -349,7 +351,9 @@ Purpose:
 - display custom title and artwork instead of the original song assets.
   `TextPatch` only rewrites text in play/loading/result scenes while its switch
   is on, replacing the whole string on an exact match or only the borrowed
-  template title substring on a partial match (D3).
+  template title substring (resolved via `MusicScrollViewHooks.TryGetTemplateSong`)
+  on a partial match (D3), with guards against equal strings and double-replacement
+  when the custom title contains the template title.
 
 Removal risk:
 

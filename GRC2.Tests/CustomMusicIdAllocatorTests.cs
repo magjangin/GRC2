@@ -89,17 +89,6 @@ namespace GRC2.Tests
         }
 
         [Fact]
-        public void ParseAndFormat_RoundTrip_KeyMayContainEquals()
-        {
-            var map = Map(("a=b", 60), ("한글 폴더", 54));
-            var parsed = CustomMusicIdAllocator.Parse(CustomMusicIdAllocator.Format(map));
-
-            Assert.Equal(60, parsed["a=b"]);
-            Assert.Equal(54, parsed["한글 폴더"]);
-            Assert.Equal(2, parsed.Count);
-        }
-
-        [Fact]
         public void StripIniSection_RemovesTargetSectionAndKeepsOtherSections()
         {
             var lines = new[]

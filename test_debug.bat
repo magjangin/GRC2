@@ -18,7 +18,7 @@ if errorlevel 1 (
     echo [ERROR] dotnet CLI not found in PATH.
     echo [INFO] Install .NET SDK and retry.
     echo [INFO] Closing automatically in 60 seconds...
-    timeout /t 60 /nobreak >nul
+    call :Wait60Seconds
     exit /b 1
 )
 
@@ -34,7 +34,7 @@ dotnet restore "!SOLUTION_PATH!" -v minimal
 if errorlevel 1 (
     echo [ERROR] dotnet restore failed
     echo [INFO] Closing automatically in 60 seconds...
-    timeout /t 60 /nobreak >nul
+    call :Wait60Seconds
     exit /b 1
 )
 
@@ -46,7 +46,7 @@ if errorlevel 1 (
     echo [ERROR] Unit tests failed
     echo ========================================
     echo [INFO] Closing automatically in 60 seconds...
-    timeout /t 60 /nobreak >nul
+    call :Wait60Seconds
     exit /b 1
 )
 
@@ -56,5 +56,15 @@ echo [SUCCESS] Unit tests passed
 echo ========================================
 echo.
 echo [INFO] Closing automatically in 60 seconds...
-timeout /t 60 /nobreak >nul
+call :Wait60Seconds
 exit /b 0
+
+:Wait60Seconds
+where powershell >nul 2>&1
+if not errorlevel 1 (
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Sleep -Seconds 60" >nul 2>&1
+    goto :eof
+)
+
+ping 127.0.0.1 -n 61 >nul
+goto :eof
