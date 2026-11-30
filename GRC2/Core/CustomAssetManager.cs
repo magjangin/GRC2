@@ -43,8 +43,9 @@ namespace GRC2.Core
             }
 
             requestedArtworkPath = normalizedPath;
-            if (TryGetCustomArtwork(normalizedPath, out _))
+            if (TryGetCustomArtwork(normalizedPath, out Sprite cachedSprite))
             {
+                SelectArtwork(cachedSprite);
                 return;
             }
 
@@ -85,6 +86,7 @@ namespace GRC2.Core
             requestedArtworkPath = normalizedPath;
             if (TryGetCustomArtwork(normalizedPath, out Sprite cachedSprite))
             {
+                SelectArtwork(cachedSprite);
                 onLoaded?.Invoke(cachedSprite);
                 return;
             }
@@ -130,7 +132,6 @@ namespace GRC2.Core
             }
 
             ArtworkCacheOrder.Touch(normalizedPath);
-            SelectArtwork(sprite);
             return true;
         }
 

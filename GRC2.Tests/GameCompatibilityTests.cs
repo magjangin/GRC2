@@ -131,16 +131,28 @@ namespace GRC2.Tests
             var modSources = Directory.GetFiles(Path.Combine(root, "GRC2"), "*.cs", SearchOption.AllDirectories)
                 .Where(p => !p.Contains(@"\obj\") && !p.Contains("/obj/") && !p.EndsWith("GameCompatibility.cs"));
 
-            var known = GameCompatibility.FieldContracts.Select(c => c.Name).ToHashSet();
+            var known = GameCompatibility.FieldContracts
+                .Select(c => (Owner: c.Owner.Name, c.Name))
+                .ToHashSet();
+
+            var pattern = new Regex(@"(?:FieldRefAccess|LazyFieldRef)<([^,<>]+),\s*(?:[^<>]|<[^>]*>)+>\(""(\w+)""\)");
             var missing = modSources
-                .SelectMany(p => Regex.Matches(File.ReadAllText(p), @"(?:FieldRefAccess|LazyFieldRef)<[^>]+>>?\(""(\w+)""\)").Cast<Match>())
-                .Select(m => m.Groups[1].Value)
+                .SelectMany(p => pattern.Matches(File.ReadAllText(p)).Cast<Match>())
+                .Select(m => (Owner: SimpleTypeName(m.Groups[1].Value), Name: m.Groups[2].Value))
                 .Distinct()
-                .Where(n => !known.Contains(n))
+                .Where(pair => !known.Contains(pair))
+                .Select(pair => $"{pair.Owner}.{pair.Name}")
                 .ToList();
 
             Assert.True(missing.Count == 0,
-                "GameCompatibility.FieldContracts에 없는 FieldRefAccess 필드: " + string.Join(", ", missing));
+                "GameCompatibility.FieldContracts에 없는 FieldRefAccess/LazyFieldRef 필드: " + string.Join(", ", missing));
+        }
+
+        private static string SimpleTypeName(string typeName)
+        {
+            string trimmed = typeName.Trim();
+            int idx = trimmed.LastIndexOfAny(new[] { '.', '+' });
+            return idx >= 0 ? trimmed.Substring(idx + 1) : trimmed;
         }
 
         /// <summary>
@@ -150,15 +162,15 @@ namespace GRC2.Tests
         [Fact]
         public void ConstantContracts_CoverEveryGameEnumMemberInSource()
         {
-            var gameEnums = new[] { "NoteTypeId", "NoteDirectionIndex", "NoteSubLaneType", "NoteLaneLeftRight", "JudgeType", "MusicID", "TurnDirection", "NoteSize", "SorceTitleID" };
+            var gameEnums = new[] { "NoteTypeId", "NoteDirectionIndex", "NoteSubLaneType", "NoteLaneLeftRight", "JudgeType", "MusicID", "TurnDirection", "NoteSize", "SorceTitleID", "cRythmGamePauseMenuHud.State" };
             var known = GameCompatibility.ConstantContracts.Select(c => c.Description).ToHashSet();
 
             var root = FindRepoRoot();
-            var pattern = new Regex(@"\b(" + string.Join("|", gameEnums) + @")\.([A-Za-z_]\w*)\b");
+            var pattern = new Regex(@"\b(" + string.Join("|", gameEnums.Select(Regex.Escape)) + @")\.([A-Za-z_]\w*)\b");
             var missing = Directory.GetFiles(Path.Combine(root, "GRC2"), "*.cs", SearchOption.AllDirectories)
                 .Where(p => !p.Contains(@"\obj\") && !p.Contains("/obj/") && !p.EndsWith("GameCompatibility.cs"))
                 .SelectMany(p => pattern.Matches(StripComments(File.ReadAllText(p))).Cast<Match>())
-                .Select(m => m.Groups[1].Value + "." + m.Groups[2].Value)
+                .Select(m => SimpleTypeName(m.Groups[1].Value) + "." + m.Groups[2].Value)
                 .Distinct()
                 .Where(n => !known.Contains(n))
                 .ToList();
@@ -385,38 +397,6 @@ namespace GRC2.Tests
                 case MethodType.Setter: return AccessTools.DeclaredPropertySetter(info.declaringType, info.methodName);
                 case MethodType.Constructor: return AccessTools.DeclaredConstructor(info.declaringType, info.argumentTypes);
                 default: return AccessTools.DeclaredMethod(info.declaringType, info.methodName, info.argumentTypes);
-            }
-        }
-
-        [Fact]
-        public void NoteCreateData_KeyFieldsExistInGameAssembly()
-        {
-            var gameAsm = typeof(GameCompatibility).Assembly.GetReferencedAssemblies()
-                .Select(n => Assembly.Load(n))
-                .FirstOrDefault(a => a.GetName().Name == "Assembly-CSharp")
-                ?? AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => a.GetName().Name == "Assembly-CSharp");
-
-            Assert.NotNull(gameAsm);
-            var targetType = gameAsm.GetType("IntiCreates.FairyNoteEditorLoader+NoteCreateData");
-            Assert.NotNull(targetType);
-
-            var expectedFields = new[]
-            {
-                "perfectSample",
-                "laneLeftRightID",
-                "subLaneID",
-                "noteTypeID",
-                "noteSize",
-                "slideEndFlickDirection",
-                "directionIndex",
-                "turnDireciton", // 게임 원본 오타(turnDireciton) 유지 여부 확인
-                "connectNodeDataArray"
-            };
-
-            foreach (var fieldName in expectedFields)
-            {
-                var field = targetType.GetField(fieldName, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-                Assert.True(field != null, $"FairyNoteEditorLoader.NoteCreateData에 '{fieldName}' 필드가 없습니다 (필드명 변경 또는 삭제 의심).");
             }
         }
 

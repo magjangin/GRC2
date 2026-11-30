@@ -31,9 +31,6 @@ namespace GRC2.Harmony
             Helpers.ModLog.Verbose($"[TextPatch] 텍스트 교체 스위치: {(enable ? "ON" : "OFF")}");
         }
 
-        /// <summary>
-        /// 현재 씬이 플레이 씬 또는 로딩 씬인지 확인
-        /// </summary>
         /// <summary>씬 이름으로 본 교체 대상 여부입니다. 씬이 로드될 때 SceneDetector가 한 번 정합니다.</summary>
         private static bool _isReplacementSceneByName;
 
@@ -56,6 +53,64 @@ namespace GRC2.Harmony
             return BgmBgaInjector.IsPlayScene() || _isReplacementSceneByName;
         }
 
+        private static string ResolveCurrentOriginalTitle()
+        {
+            var currentMusicId = AlbumManager.GetCurrentMusicID();
+            if (currentMusicId == null)
+                return null;
+
+            if (MusicScrollViewHooks.TryGetTemplateSong(currentMusicId.Value, out var templateMusicId, out var templateTitle))
+            {
+                string mapped = AlbumManager.GetOriginalTitle(templateMusicId);
+                return !string.IsNullOrEmpty(mapped) ? mapped : templateTitle;
+            }
+
+            return AlbumManager.GetOriginalTitle(currentMusicId);
+        }
+
+        /// <summary>
+        /// 문구 안의 원제목을 커스텀 제목으로 바꿉니다. 커스텀 제목이 원제목을 포함하는 경우
+        /// 이미 치환된 커스텀 제목 부분이 다시 치환되지 않도록 건너뜁니다.
+        /// </summary>
+        internal static string ReplaceOriginalTitleSafely(string value, string originalTitle, string songTitle)
+        {
+            if (string.IsNullOrEmpty(value) ||
+                string.IsNullOrEmpty(originalTitle) ||
+                string.IsNullOrEmpty(songTitle) ||
+                string.Equals(originalTitle, songTitle, StringComparison.Ordinal))
+            {
+                return value;
+            }
+
+            if (songTitle.IndexOf(originalTitle, StringComparison.Ordinal) < 0)
+                return value.Replace(originalTitle, songTitle);
+
+            var sb = new System.Text.StringBuilder(value.Length + songTitle.Length);
+            int i = 0;
+            bool changed = false;
+            while (i < value.Length)
+            {
+                if (string.CompareOrdinal(value, i, songTitle, 0, songTitle.Length) == 0)
+                {
+                    sb.Append(songTitle);
+                    i += songTitle.Length;
+                }
+                else if (string.CompareOrdinal(value, i, originalTitle, 0, originalTitle.Length) == 0)
+                {
+                    sb.Append(songTitle);
+                    i += originalTitle.Length;
+                    changed = true;
+                }
+                else
+                {
+                    sb.Append(value[i]);
+                    i++;
+                }
+            }
+
+            return changed ? sb.ToString() : value;
+        }
+
         public static void SetTextPrefix(ref string value)
         {
             try
@@ -64,13 +119,14 @@ namespace GRC2.Harmony
                 if (!_isTextReplacementEnabled || !IsPlayOrLoadingScene()) return;
                 if (string.IsNullOrWhiteSpace(value)) return;
 
-                string currentOriginalTitle = AlbumManager.GetOriginalTitle(AlbumManager.GetCurrentMusicID());
-
                 var currentSongInfo = AlbumManager.GetCurrentSongInfo();
                 if (currentSongInfo == null) return;
 
                 string songTitle = currentSongInfo.Title;
                 if (string.IsNullOrEmpty(songTitle)) return;
+                if (string.Equals(value, songTitle, StringComparison.Ordinal)) return;
+
+                string currentOriginalTitle = ResolveCurrentOriginalTitle();
                 string oldValue = value;
 
                 // 원제목과 완전히 같은 문자열은 통째로 바꾸고, 원제목을 포함한 긴 문자열은 그 부분만 바꿉니다(D3).
@@ -79,9 +135,15 @@ namespace GRC2.Harmony
                 {
                     value = songTitle;
                 }
-                else if (!string.IsNullOrEmpty(currentOriginalTitle) && value.IndexOf(currentOriginalTitle, StringComparison.Ordinal) >= 0)
+                else if (!string.IsNullOrEmpty(currentOriginalTitle) &&
+                         !string.Equals(currentOriginalTitle, songTitle, StringComparison.Ordinal) &&
+                         value.IndexOf(currentOriginalTitle, StringComparison.Ordinal) >= 0)
                 {
-                    value = value.Replace(currentOriginalTitle, songTitle);
+                    string replaced = ReplaceOriginalTitleSafely(value, currentOriginalTitle, songTitle);
+                    if (string.Equals(replaced, value, StringComparison.Ordinal))
+                        return;
+
+                    value = replaced;
                 }
                 else
                 {

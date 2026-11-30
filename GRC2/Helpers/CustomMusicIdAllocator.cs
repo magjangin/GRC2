@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 
 namespace GRC2.Helpers
@@ -97,43 +96,6 @@ namespace GRC2.Helpers
             }
 
             return result;
-        }
-
-        /// <summary>"ID=앨범 키" 줄을 읽습니다. 키에 '='가 들어 있어도 첫 '='에서 나누므로 괜찮습니다.</summary>
-        public static Dictionary<string, int> Parse(IEnumerable<string> lines)
-        {
-            var map = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            if (lines == null)
-                return map;
-
-            foreach (var raw in lines)
-            {
-                var line = raw?.Trim();
-                if (string.IsNullOrEmpty(line) || line.StartsWith("#", StringComparison.Ordinal))
-                    continue;
-
-                int idx = line.IndexOf('=');
-                if (idx <= 0)
-                    continue;
-
-                if (!int.TryParse(line.Substring(0, idx).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int id))
-                    continue;
-
-                var key = line.Substring(idx + 1).Trim();
-                if (key.Length == 0 || map.ContainsKey(key))
-                    continue;
-
-                map[key] = id;
-            }
-            return map;
-        }
-
-        /// <summary>ID 순서로 "ID=키" 줄을 만듭니다.</summary>
-        public static List<string> Format(IDictionary<string, int> map)
-        {
-            return map.OrderBy(p => p.Value)
-                .Select(p => p.Value.ToString(CultureInfo.InvariantCulture) + "=" + p.Key)
-                .ToList();
         }
 
         /// <summary>

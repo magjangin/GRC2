@@ -68,8 +68,8 @@ cFairyModeNotesManager.createAllNote [prefix: NoteArrayHooks]
 - `#BPM 124`로 기본 BPM을 정합니다(없으면 120).
 - 노트 시간은 **시간(초) = tick × 240 / BPM**입니다(tick은 마디 단위, 1마디 = 4박).
   예: 124 BPM에서 5.5마디 = 5.5 × 240 / 124 ≈ 10.645초.
-- BPM 변속은 채널 03(16진수 직접 BPM)과 채널 08(`#BPMxx: 값` 또는 `#BPMxx 값` 표 참조)을 지원합니다(E1).
-  마디 길이(채널 02)와 STOP(채널 09)은 지원하지 않습니다([알려진_문제.md](../maintenance/알려진_문제.md) E1).
+- BPM 변속은 채널 03(16진수 직접 BPM)과 채널 08(`#BPMxx: 값` 또는 `#BPMxx 값` 표 참조)을 지원하며, 마디 길이 배율(채널 02 `#xxx02:factor`)도 지원합니다(E1).
+  STOP(채널 09)은 지원하지 않습니다([알려진_문제.md](../maintenance/알려진_문제.md) E1).
 
 ### 함께 넣을 파일
 

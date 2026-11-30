@@ -528,7 +528,7 @@ namespace GRC2.Core
         /// <summary>
         /// 특정 앨범 폴더 스캔
         /// </summary>
-        private static AlbumInfo ScanAlbumFolder(string albumFolderPath)
+        internal static AlbumInfo ScanAlbumFolder(string albumFolderPath)
         {
             try
             {
@@ -554,8 +554,8 @@ namespace GRC2.Core
                     albumInfo.SongInfo = SongInfoParser.ParseTxtFile(albumInfo.TxtFile);
                 }
 
-                // info.txt가 없거나 제목이 비어 있는 경우, BMS 헤더(#TITLE, #ARTIST) 또는 폴더 이름을 폴백으로 활용(F1)
-                if (albumInfo.SongInfo == null || string.IsNullOrWhiteSpace(albumInfo.SongInfo.Title))
+                // info.txt가 없거나 제목이 명시되지·비어 있는 경우, BMS 헤더(#TITLE, #ARTIST) 또는 폴더 이름을 폴백으로 활용(F1)
+                if (NeedsTitleFallback(albumInfo.SongInfo))
                 {
                     albumInfo.SongInfo = CreateFallbackSongInfo(albumInfo);
                 }
@@ -569,7 +569,12 @@ namespace GRC2.Core
             }
         }
 
-        private static SongInfo CreateFallbackSongInfo(AlbumInfo albumInfo)
+        internal static bool NeedsTitleFallback(SongInfo info)
+        {
+            return info == null || !info.HasExplicitTitle || string.IsNullOrWhiteSpace(info.Title);
+        }
+
+        internal static SongInfo CreateFallbackSongInfo(AlbumInfo albumInfo)
         {
             var info = albumInfo.SongInfo ?? new SongInfo();
 
@@ -581,7 +586,7 @@ namespace GRC2.Core
                     if (File.Exists(firstBms))
                     {
                         var (bmsTitle, bmsArtist) = BmsParser.ExtractHeaderMetadataFromFile(firstBms);
-                        if (!string.IsNullOrWhiteSpace(bmsTitle) && string.IsNullOrWhiteSpace(info.Title))
+                        if (!string.IsNullOrWhiteSpace(bmsTitle) && NeedsTitleFallback(info))
                             info.Title = bmsTitle;
                         if (!string.IsNullOrWhiteSpace(bmsArtist) && string.IsNullOrWhiteSpace(info.Artist))
                             info.Artist = bmsArtist;
@@ -593,7 +598,7 @@ namespace GRC2.Core
                 }
             }
 
-            if (string.IsNullOrWhiteSpace(info.Title))
+            if (NeedsTitleFallback(info) && !string.IsNullOrWhiteSpace(albumInfo.AlbumName))
             {
                 info.Title = albumInfo.AlbumName;
             }
