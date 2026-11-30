@@ -20,6 +20,8 @@ namespace GRC2.Harmony
 
         private static readonly Dictionary<string, AudioClip> ClipCache =
             new Dictionary<string, AudioClip>(StringComparer.OrdinalIgnoreCase);
+        private static readonly Dictionary<string, DateTime> ClipCacheWriteTimeUtc =
+            new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
         private static readonly Helpers.RecentKeys CacheOrder = new Helpers.RecentKeys(MaxCachedClips, StringComparer.OrdinalIgnoreCase);
 
         private static AudioSource _customBgmAudioSource;
@@ -69,9 +71,20 @@ namespace GRC2.Harmony
 
         private static IEnumerator DownloadAndPlayBgmCoroutine(string normalizedPath, int requestVersion)
         {
-            string fileUri = new Uri(normalizedPath).AbsoluteUri;
-            using (UnityWebRequest request =
-                UnityWebRequestMultimedia.GetAudioClip(fileUri, AudioType.UNKNOWN))
+            UnityWebRequest request = null;
+            try
+            {
+                string fileUri = new Uri(normalizedPath).AbsoluteUri;
+                request = UnityWebRequestMultimedia.GetAudioClip(fileUri, AudioType.UNKNOWN);
+            }
+            catch (Exception ex)
+            {
+                request?.Dispose();
+                MelonLogger.Warning($"[CustomBgmPlayer] 프리뷰 요청 생성 실패 ({Path.GetFileName(normalizedPath)}): {ex.Message}");
+                yield break;
+            }
+
+            using (request)
             {
                 _activeRequest = request;
                 DownloadHandlerAudioClip handler =
@@ -100,8 +113,9 @@ namespace GRC2.Harmony
                     yield break;
 
                 loadedClip.name = Path.GetFileNameWithoutExtension(normalizedPath);
-                AddToCache(normalizedPath, loadedClip);
-                PlayClip(normalizedPath, loadedClip);
+                loadedClip.hideFlags = HideFlags.DontUnloadUnusedAsset;
+                AudioClip clipToPlay = AddToCache(normalizedPath, loadedClip);
+                PlayClip(normalizedPath, clipToPlay);
             }
         }
 
@@ -197,16 +211,44 @@ namespace GRC2.Harmony
             _activeRequest = null;
         }
 
+        private static DateTime GetWriteTimeUtcOrMin(string path)
+        {
+            try { return File.GetLastWriteTimeUtc(path); }
+            catch { return DateTime.MinValue; }
+        }
+
+        private static bool IsClipCacheStale(string path)
+        {
+            return !ClipCacheWriteTimeUtc.TryGetValue(path, out var cachedAt) ||
+                   cachedAt != GetWriteTimeUtcOrMin(path);
+        }
+
+        private static void EvictCachedClip(string path)
+        {
+            CacheOrder.Remove(path);
+            ClipCacheWriteTimeUtc.Remove(path);
+            if (ClipCache.TryGetValue(path, out AudioClip staleClip))
+            {
+                ClipCache.Remove(path);
+                if (staleClip != null)
+                {
+                    if (_customBgmAudioSource != null && _customBgmAudioSource.clip == staleClip)
+                        _customBgmAudioSource.clip = null;
+                    UnityEngine.Object.Destroy(staleClip);
+                }
+            }
+        }
+
         private static bool TryGetCachedClip(string path, out AudioClip clip)
         {
-            if (ClipCache.TryGetValue(path, out clip) && clip != null)
+            if (ClipCache.TryGetValue(path, out clip) && clip != null && !IsClipCacheStale(path))
             {
                 CacheOrder.Touch(path); // 다시 고른 곡은 가장 최근으로(예전에는 먼저 넣은 순서로만 버림)
                 return true;
             }
 
-            // 클립이 밖에서 파괴됐으면 항목을 지웁니다. 순서 목록에는 남겨 두어도 다시 넣을 때 Touch가 위치만 옮깁니다.
-            ClipCache.Remove(path);
+            // 클립이 밖에서 파괴됐거나 파일이 수정됐으면 항목을 지웁니다.
+            EvictCachedClip(path);
             clip = null;
             return false;
         }
@@ -215,25 +257,46 @@ namespace GRC2.Harmony
         /// 예전 Queue 방식은 파괴된 클립을 다시 넣으면 경로가 큐에 두 번 들어가, 나중에 옛 항목을 꺼낼 때
         /// 방금 넣은 클립을 캐시에서 빼 버렸습니다(2026-11-26, 알려진_문제 P19). RecentKeys는 키당 한 칸만 씁니다.
         /// </summary>
-        private static void AddToCache(string path, AudioClip clip)
+        private static AudioClip AddToCache(string path, AudioClip clip)
         {
-            if (ClipCache.ContainsKey(path))
+            if (clip == null)
+                return null;
+
+            if (ClipCache.TryGetValue(path, out AudioClip existing))
             {
-                return;
+                if (existing != null && !IsClipCacheStale(path))
+                {
+                    if (!ReferenceEquals(existing, clip))
+                    {
+                        UnityEngine.Object.Destroy(clip);
+                    }
+                    CacheOrder.Touch(path);
+                    return existing;
+                }
+
+                EvictCachedClip(path);
             }
 
+            clip.hideFlags = HideFlags.DontUnloadUnusedAsset;
             ClipCache[path] = clip;
+            ClipCacheWriteTimeUtc[path] = GetWriteTimeUtcOrMin(path);
             string evictedPath = CacheOrder.Touch(path);
-            if (evictedPath == null || !ClipCache.TryGetValue(evictedPath, out AudioClip evictedClip))
+            if (evictedPath == null)
             {
-                return;
+                return clip;
             }
 
-            ClipCache.Remove(evictedPath);
-            if (evictedClip != null && evictedClip != clip)
+            ClipCacheWriteTimeUtc.Remove(evictedPath);
+            if (ClipCache.TryGetValue(evictedPath, out AudioClip evictedClip))
             {
-                UnityEngine.Object.Destroy(evictedClip);
+                ClipCache.Remove(evictedPath);
+                if (evictedClip != null && evictedClip != clip)
+                {
+                    UnityEngine.Object.Destroy(evictedClip);
+                }
             }
+
+            return clip;
         }
 
     }

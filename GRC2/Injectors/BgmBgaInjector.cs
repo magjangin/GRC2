@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using System.IO;
-using System.Linq;
 using MelonLoader;
 using GRC2.Helpers;
 using UnityEngine;
@@ -145,7 +144,7 @@ namespace GRC2.Injectors
 
                 // 할 일이 남지 않으면 종료. 파일이 없거나 최대 시도 횟수를 소진한 쪽도 끝난 것으로 봅니다.
                 // (예전에는 BGA 파일이 없거나 BGM이 10회 실패한 곡에서 영원히 재시도·로그를 찍었습니다.)
-                bool bgaDone = BgaInjector.IsInjected || BgaInjector.IsExhausted || string.IsNullOrEmpty(_bgaFilePath);
+                bool bgaDone = BgaInjector.IsInjected || BgaInjector.IsExhausted || string.IsNullOrEmpty(_bgaFilePath) || !_isPlayScene;
                 bool bgmDone = BgmInjector.IsInjected || BgmInjector.IsExhausted || string.IsNullOrEmpty(_bgmFilePath) || !_isPlayScene;
                 if (bgaDone && bgmDone)
                 {

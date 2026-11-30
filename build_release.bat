@@ -61,7 +61,7 @@ if "!MSBUILD_PATH!"=="" (
     echo [ERROR] MSBuild not found.
     echo [ERROR] Please check if Visual Studio is installed.
     echo [INFO] Closing automatically in 60 seconds...
-    timeout /t 60 /nobreak >nul
+    call :Wait60Seconds
     exit /b 1
 )
 
@@ -90,7 +90,7 @@ if errorlevel 1 (
     echo [ERROR] Build failed
     echo ========================================
     echo [INFO] Closing automatically in 60 seconds...
-    timeout /t 60 /nobreak >nul
+    call :Wait60Seconds
     exit /b 1
 )
 
@@ -104,7 +104,7 @@ echo.
 if not exist "!SOURCE_DLL!" (
     echo [ERROR] DLL file not found: !SOURCE_DLL!
     echo [INFO] Closing automatically in 60 seconds...
-    timeout /t 60 /nobreak >nul
+    call :Wait60Seconds
     exit /b 1
 )
 
@@ -121,7 +121,7 @@ echo.
 if !FILE_SIZE! LSS 1024 (
     echo [ERROR] DLL file size is too small: !FILE_SIZE! bytes
     echo [INFO] Closing automatically in 60 seconds...
-    timeout /t 60 /nobreak >nul
+    call :Wait60Seconds
     exit /b 1
 )
 
@@ -134,7 +134,7 @@ echo.
 if not exist "!GAME_PATH!" (
     echo [ERROR] Game directory not found: !GAME_PATH!
     echo [INFO] Closing automatically in 60 seconds...
-    timeout /t 60 /nobreak >nul
+    call :Wait60Seconds
     exit /b 1
 )
 
@@ -152,7 +152,7 @@ copy /Y "!SOURCE_DLL!" "!TARGET_DLL!" >nul
 if errorlevel 1 (
     echo [ERROR] File copy failed
     echo [INFO] Closing automatically in 60 seconds...
-    timeout /t 60 /nobreak >nul
+    call :Wait60Seconds
     exit /b 1
 )
 
@@ -164,7 +164,7 @@ if not "!FILE_SIZE!"=="!COPIED_SIZE!" (
     echo [ERROR] Source: !FILE_SIZE! bytes
     echo [ERROR] Copied: !COPIED_SIZE! bytes
     echo [INFO] Closing automatically in 60 seconds...
-    timeout /t 60 /nobreak >nul
+    call :Wait60Seconds
     exit /b 1
 )
 
@@ -178,5 +178,15 @@ echo [INFO]  File size: !COPIED_SIZE! bytes
 echo.
 
 echo [INFO] Closing automatically in 60 seconds...
-timeout /t 60 /nobreak >nul
+call :Wait60Seconds
 exit /b 0
+
+:Wait60Seconds
+where powershell >nul 2>&1
+if not errorlevel 1 (
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Sleep -Seconds 60" >nul 2>&1
+    goto :eof
+)
+
+ping 127.0.0.1 -n 61 >nul
+goto :eof

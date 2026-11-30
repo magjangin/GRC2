@@ -75,7 +75,9 @@ namespace GRC2.Core
 
                 scanned++;
                 text.ForceMeshUpdate();
-                MelonLogger.Msg($"{Prefix} 글자 칸 {PathOf(text.transform)}: '{s}' 폰트 {text.font?.name}, 머티리얼 {text.fontSharedMaterial?.name}");
+                var fontName = text.font != null ? text.font.name : null;
+                var matName = text.fontSharedMaterial != null ? text.fontSharedMaterial.name : null;
+                MelonLogger.Msg($"{Prefix} 글자 칸 {PathOf(text.transform)}: '{s}' 폰트 {fontName}, 머티리얼 {matName}");
 
                 var info = text.textInfo;
                 for (int i = 0; info != null && i < info.characterCount; i++)
@@ -93,7 +95,10 @@ namespace GRC2.Core
                 if (string.IsNullOrEmpty(legacy.text) || !HasNonAscii(legacy.text))
                     continue;
                 scanned++;
-                MelonLogger.Msg($"{Prefix} 일반 Text {PathOf(legacy.transform)}: '{legacy.text}' 폰트 {legacy.font?.name}(dynamic {legacy.font?.dynamic})");
+                var legacyFont = legacy.font;
+                var legacyFontName = legacyFont != null ? legacyFont.name : null;
+                var legacyDynamic = legacyFont != null ? legacyFont.dynamic.ToString() : "";
+                MelonLogger.Msg($"{Prefix} 일반 Text {PathOf(legacy.transform)}: '{legacy.text}' 폰트 {legacyFontName}(dynamic {legacyDynamic})");
             }
 
             MelonLogger.Msg($"{Prefix} 비ASCII 글자가 있는 활성 글자 칸 {scanned}개를 기록했습니다.");
@@ -123,7 +128,8 @@ namespace GRC2.Core
             if (mat != null)
             {
                 var tex = mat.HasProperty("_MainTex") ? mat.GetTexture("_MainTex") : null;
-                sb.Append(", 그린 머티리얼 ").Append(mat.name).Append(" 셰이더 ").Append(mat.shader?.name)
+                var shaderName = mat.shader != null ? mat.shader.name : null;
+                sb.Append(", 그린 머티리얼 ").Append(mat.name).Append(" 셰이더 ").Append(shaderName)
                   .Append(" _MainTex ").Append(tex != null ? $"{tex.name}#{tex.GetInstanceID()}" : "없음")
                   .Append(" _GradientScale ").Append(GetFloat(mat, "_GradientScale"))
                   .Append(" _UnderlayDilate ").Append(GetFloat(mat, "_UnderlayDilate"))

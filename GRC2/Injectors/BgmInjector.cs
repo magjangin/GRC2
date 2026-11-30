@@ -29,7 +29,7 @@ namespace GRC2.Injectors
             _bgmAttemptCount = 0;
             _bgmLogShown = false;
             _bgmBeatManagerInstance = null;
-            BgmLoader.ReleaseLoadedClip();
+            BgmLoader.Reset();
         }
 
         public static IEnumerator TryInjectBgmCoroutine(string bgmFilePath)

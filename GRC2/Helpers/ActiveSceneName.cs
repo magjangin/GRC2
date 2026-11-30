@@ -22,19 +22,26 @@ namespace GRC2.Helpers
         {
             get
             {
-                Scene scene = SceneManager.GetActiveScene();
-                if (!scene.IsValid())
-                    return string.Empty;
-
-                int handle = scene.handle;
-                if (!_hasCache || handle != _cachedHandle)
+                try
                 {
-                    _cachedName = scene.name ?? string.Empty;
-                    _cachedHandle = handle;
-                    _hasCache = true;
-                }
+                    Scene scene = SceneManager.GetActiveScene();
+                    if (!scene.IsValid())
+                        return string.Empty;
 
-                return _cachedName;
+                    int handle = scene.handle;
+                    if (!_hasCache || handle != _cachedHandle)
+                    {
+                        _cachedName = scene.name ?? string.Empty;
+                        _cachedHandle = handle;
+                        _hasCache = true;
+                    }
+
+                    return _cachedName;
+                }
+                catch
+                {
+                    return string.Empty;
+                }
             }
         }
 

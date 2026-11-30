@@ -4,6 +4,34 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.8.2] - 2026-11-30
+
+### 버그 수정 및 안정성 강화
+
+- **`AlbumManager.CreateFallbackSongInfo` 폴백 무력화(dead-code) 수정.** `SongInfo.Title` 기본값이 `"custom chart"`여서 `info.txt`가 제목을 생략하거나 빈 경우에도 `string.IsNullOrWhiteSpace(info.Title)`가 거짓이 되어 BMS `#TITLE`·폴더명 폴백이 실행되지 않던 문제를 해결했습니다. `SongInfo.HasExplicitTitle`로 명시 설정 여부를 추적해, `info.txt`에 `title: custom chart`를 직접 적은 경우는 그대로 유지하고 제목 미지정·빈 제목은 BMS `#TITLE` 및 폴더명 폴백이 정상 동작합니다.
+- **`TextPatch` 부분 제목 치환 조회 대상 수정 및 이중 치환 방지.** `AlbumManager.GetOriginalTitle`이 커스텀 `MusicID`를 조회해 부분 치환이 동작하지 않던 문제를 `MusicScrollViewHooks.TryGetTemplateSong` 기반 템플릿 매핑 조회로 바로잡고, `!string.Equals(value, songTitle, StringComparison.Ordinal)` 가드 및 커스텀 제목이 원제목을 포함할 때의 이중 치환 방지(`ReplaceOriginalTitleSafely`)를 적용했습니다.
+- **`AudioClipPatch.NoticeChangedMusicPrefix` 중복 호출 시 프리뷰 음소거 유지.** 이미 처리된 같은 커스텀 곡에 대해 `noticeChangedMusic`이 다시 불릴 때 `RestoreMutedAudioSources()`를 건너뛰어 음소거 모니터 코루틴이 끊기거나 원본 프리뷰 음소거가 풀리지 않게 수정했습니다.
+- **`CustomAssetManager.TryGetCustomArtwork` 전역 선택 부작용 제거.** 캐시 조회 함수가 `customArtworkSprite`를 즉시 덮어쓰던 부작용을 제거하고, 호출자(`LoadCustomArtwork`, `RequestCustomArtwork`, `LoadArtworkCoroutine`)에서 `requestedArtworkPath == imagePath` 검증 후에만 선택하도록 분리했습니다.
+- **`CustomBgmPlayer` 프리뷰 캐시·네트워크 요청 방어.** 캐시된 프리뷰 `AudioClip`에 `HideFlags.DontUnloadUnusedAsset`를 설정하고 `LastWriteTimeUtc` 기반 캐시 무효화를 추가했으며, `new Uri` / `GetAudioClip` 예외 방어 및 `AddToCache` 중복 키 삽입 시 새 클립 `Destroy` 처리를 적용했습니다.
+- **`BgmBgaInjector` 비플레이 씬 루프 종료 및 `BgmLoader` 진행 요청 중단.** `bgaDone` 조건에 `|| !_isPlayScene`을 추가해 일반 씬에서 쓸모없이 대기 루프를 돌지 않게 하고, `BgmLoader`가 `_activeRequest`를 추적해 `ReleaseLoadedClip`/`Reset` 시 `Abort()` + `Dispose()`로 즉시 정리합니다.
+
+### 업데이트 내성 및 정리
+
+- **`SceneDetector.OnUpdate` 일시정지 키 처리 예외 격리.** `HandlePauseKeyInput()` 호출부를 `try/catch`와 `_pauseInputDisabled` 플래그로 감싸 일시정지 멤버 JIT 실패가 `OnUpdate` 전체를 깨뜨리지 않게 보호했습니다.
+- **Unity `?.` 정리 및 경계 `try/catch` 보강.** `BgaBgmSyncManager`·`ResultScreenDiagnostics`의 `UnityEngine.Object`에 대한 `?.` 연산자를 명시적 null 검사로 교체하고, `ArtworkUpdater`(`PathHelper.GetFullPathOrNull`), `ActiveSceneName`, `RecordBlockPatch.RequestSavePatch`에 `try/catch`, `SteamApiHijacker.InitializePostfix`에 `__instance == null` 조기 반환을 추가했습니다.
+- **`GameCompatibilityTests` 계약 검증 강화.** `FieldContracts_CoverEveryNamedFieldRefInSource`가 단순 필드명이 아닌 `(Owner, Name)` 쌍을 검사하도록 강화하고, `gameEnums`에 `cRythmGamePauseMenuHud.State`를 추가했으며, `FieldContracts`와 중복되던 `NoteCreateData_KeyFieldsExistInGameAssembly`를 제거했습니다.
+- **데드코드 및 스크립트 정리.** 미사용 `CustomMusicIdAllocator.Parse`/`Format`과 관련 테스트를 제거하고, 불필요한 `using System.Linq;`·중복 XML 주석·빈 줄을 정리했으며, `build_release.bat`·`test_debug.bat`의 비대화형 대기(`Wait60Seconds`)와 `.gitignore`(`.claude/`, `/GRC2-outline/`)를 정비했습니다.
+
+### 성능 최적화
+
+- **홀드/페어리 끝 노트 검증 O(N)화 (`EndNoteTimeLookup`).** `BmsNoteConverter.CheckMissingEndNotes`와 `BmsSummaryPrinter.AllStartNotesHaveEnd`의 O(Starts × Ends) 이중 루프를 `(Lane, IsLeft, 10ms 시간 버킷)` 기반 O(N) 조회로 통합했습니다.
+- **`ApplyProximityFlags` 이분 탐색 전환.** 페어리 끝 샘플을 정렬된 리스트에 모아 `BinarySearch`로 O(Flick log Fairy)에 근접 플래그를 판정합니다.
+- **메모리·할당 절감.** `BmsNoteConverter.ConvertBmsNotesToNoteCreateData`의 `finally`에서 `NoteCreateDataBuilder.ClearCache()`를 호출해 변환 후 역매핑 캐시를 즉시 해제하고, `FairyNoteProcessor` 중복 조회 제거, `TextMarquee` 상태 미변경 시 보간 문자열 할당 제거, `BmsParser` 정적 개행 구분 배열 추출을 적용했습니다.
+
+### 검증
+
+- 게임 PC에서 빌드(경고 0)·단위 테스트 268개 통과(`AuditRound13Tests` 신규 8개 포함: `CreateFallbackSongInfo` BMS/폴더 폴백 및 명시 `"custom chart"` 유지, `TextPatch` 템플릿 매핑·이중 치환 방지, O(N) 끝 노트 버킷 경계/대규모 검증, 이분 탐색 근접 플래그 경계). **인게임 실행은 하지 않았습니다.**
+
 ## [0.8.1] - 2026-11-29
 
 ### 버그 및 리소스 누수 수정

@@ -107,7 +107,8 @@ namespace GRC2.Injectors
         {
             int score = 0;
             string name = audioSource.name ?? "";
-            string clipName = audioSource.clip?.name ?? "";
+            var clip = audioSource.clip;
+            string clipName = clip != null ? (clip.name ?? "") : "";
 
             if (ContainsOrdinalIgnoreCase(clipName, "SE_") ||
                 ContainsOrdinalIgnoreCase(clipName, "_SE") ||
@@ -151,7 +152,7 @@ namespace GRC2.Injectors
             try
             {
                 cBGMBeatManager manager = GetBgmBeatManager();
-                return manager?.getAudioSorce();
+                return manager != null ? manager.getAudioSorce() : null;
             }
             catch (Exception ex)
             {
