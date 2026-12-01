@@ -13,17 +13,11 @@ namespace GRC2.Parsers
         /// <summary>
         /// 파싱 결과 요약 출력
         /// </summary>
-        public static void PrintParseSummary(
-            List<BmsNote> notes,
-            string filePath,
-            string label = null,
-            bool printHeader = true,
-            bool printLeadingBlankLine = true,
-            bool printTrailingBlankLine = true)
+        public static void PrintParseSummary(List<BmsNote> notes, string filePath)
         {
             try
             {
-                string songTitle = ResolveSongTitle(filePath, label);
+                string songTitle = ResolveSongTitle(filePath);
 
                 int totalNotes = notes.Count;
                 int touchNotes = 0, holdNotes = 0, holdEndNotes = 0;
@@ -49,13 +43,9 @@ namespace GRC2.Parsers
                 bool allHoldNotesHaveEnd = AllStartNotesHaveEnd(holdStarts, holdEnds);
                 bool allFairyNotesHaveEnd = AllStartNotesHaveEnd(fairyStarts, fairyEnds);
 
-                if (printLeadingBlankLine)
-                    MelonLogger.Msg("");
-                if (printHeader)
-                {
-                    MelonLogger.Msg($"=== BMS 파일 파싱 결과 ===");
-                    MelonLogger.Msg("");
-                }
+                MelonLogger.Msg("");
+                MelonLogger.Msg("=== BMS 파일 파싱 결과 ===");
+                MelonLogger.Msg("");
 
                 MelonLogger.Msg($"[{songTitle}] {Path.GetFileName(filePath)}:");
                 MelonLogger.Msg($"  - 총 노트: {totalNotes}개");
@@ -66,8 +56,7 @@ namespace GRC2.Parsers
 
                 LogEndNoteValidation(holdNotes, holdEndNotes, allHoldNotesHaveEnd, fairyNotes, fairyEndNotes, allFairyNotesHaveEnd);
 
-                if (printTrailingBlankLine)
-                    MelonLogger.Msg("");
+                MelonLogger.Msg("");
             }
             catch (Exception ex)
             {
@@ -75,11 +64,8 @@ namespace GRC2.Parsers
             }
         }
 
-        private static string ResolveSongTitle(string filePath, string label)
+        private static string ResolveSongTitle(string filePath)
         {
-            if (!string.IsNullOrWhiteSpace(label))
-                return label;
-
             try
             {
                 var songInfo = Core.SceneDetector.SongInfo;
@@ -104,6 +90,8 @@ namespace GRC2.Parsers
             {
                 var start = starts[i];
                 if (start == null) continue;
+                if (start.Duration <= 0f)
+                    return false;
                 float expectedEnd = start.Time + start.Duration;
                 if (!lookup.HasMatch(expectedEnd, start.Lane, start.IsLeft))
                     return false;

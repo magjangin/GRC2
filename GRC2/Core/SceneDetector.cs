@@ -444,7 +444,16 @@ namespace GRC2.Core
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
             ulong signature = AlbumManager.ComputeFolderSignature(_hwaFolderPath);
-            if (signature == 0 || signature == _albumSignature)
+            if (signature == 0)
+            {
+                // 폴더가 실행 중 삭제된 경우에만 빈 상태로 재스캔해 잔존 앨범을 비웁니다.
+                if (Directory.Exists(_hwaFolderPath) || AlbumManager.GetAllAlbums().Count == 0)
+                {
+                    ModLog.Verbose($"[SceneDetector] hwa 변경 없음 (확인 {sw.ElapsedMilliseconds}ms)");
+                    return;
+                }
+            }
+            else if (signature == _albumSignature)
             {
                 ModLog.Verbose($"[SceneDetector] hwa 변경 없음 (확인 {sw.ElapsedMilliseconds}ms)");
                 return;
