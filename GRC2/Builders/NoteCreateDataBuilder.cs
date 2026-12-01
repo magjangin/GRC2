@@ -86,12 +86,19 @@ namespace GRC2.Builders
 
                 // 캐시에 없을 때만(종류가 맞지 않는 경우 등) 선형 탐색합니다. 예전과 같습니다.
                 float time = NoteSampleTime.ToSeconds(noteCreateData.perfectSample);
-                return bmsNotes.Find(n =>
-                    n != null &&
-                    Math.Abs(n.Time - time) < 0.001f &&
-                    n.Lane == lane &&
-                    n.IsLeft == isLeft &&
-                    (targetType == null || n.Type == targetType));
+                for (int i = 0; i < bmsNotes.Count; i++)
+                {
+                    var n = bmsNotes[i];
+                    if (n != null &&
+                        Math.Abs(n.Time - time) < 0.001f &&
+                        n.Lane == lane &&
+                        n.IsLeft == isLeft &&
+                        (targetType == null || n.Type == targetType))
+                    {
+                        return n;
+                    }
+                }
+                return null;
             }
             catch
             {

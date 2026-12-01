@@ -114,6 +114,8 @@ namespace GRC2.Helpers
             public readonly Dictionary<Type, string> BrokenTypes = new Dictionary<Type, string>();
             public readonly HashSet<(int Method, string Problem)> ReportedProblems = new HashSet<(int, string)>();
             public readonly Dictionary<int, MethodBase> MethodsByToken = new Dictionary<int, MethodBase>();
+            public readonly Dictionary<Type, List<MethodBase>> MethodsByType = new Dictionary<Type, List<MethodBase>>();
+            public readonly HashSet<int> CountedContextTokens = new HashSet<int>();
         }
 
         /// <param name="assembly">점검할 모드 어셈블리.</param>
@@ -131,12 +133,17 @@ namespace GRC2.Helpers
 
                 foreach (var type in types)
                 {
+                    InspectTypeMetadata(ctx, type);
+
+                    var declared = new List<MethodBase>();
                     foreach (var method in GetDeclaredMethods(type, ctx))
                     {
+                        declared.Add(method);
                         result.ScannedMethods++;
                         ctx.MethodsByToken[method.MetadataToken] = method;
                         ScanMethod(ctx, method);
                     }
+                    ctx.MethodsByType[type] = declared;
                 }
 
                 if (isPatchClass != null)
@@ -171,14 +178,50 @@ namespace GRC2.Helpers
                 }
                 if (result != null && ex.LoaderExceptions != null)
                 {
+                    var seenMessages = new HashSet<string>(StringComparer.Ordinal);
                     foreach (var loaderException in ex.LoaderExceptions)
                     {
-                        if (loaderException != null)
-                            result.Failures.Add(new Failure { Description = loaderException.Message });
+                        if (loaderException == null)
+                            continue;
+                        if (IsDefinitive(loaderException))
+                        {
+                            if (seenMessages.Add(loaderException.Message ?? string.Empty))
+                                result.Failures.Add(new Failure { Description = loaderException.Message });
+                        }
+                        else
+                        {
+                            result.UnknownErrors++;
+                        }
                     }
                 }
             }
             return list;
+        }
+
+        private static void InspectTypeMetadata(Context ctx, Type type)
+        {
+            try
+            {
+                _ = type.BaseType;
+                _ = type.GetInterfaces();
+                foreach (var field in type.GetFields(DeclaredMembers))
+                    _ = field.FieldType;
+            }
+            catch (Exception ex)
+            {
+                bool definitive = IsDefinitive(ex);
+                string problem = $"{type.Name}: {ex.Message}";
+                if (definitive)
+                {
+                    if (!ctx.BrokenTypes.ContainsKey(type))
+                        ctx.BrokenTypes[type] = problem;
+                    RecordProblem(ctx, null, problem, definitive: true);
+                }
+                else
+                {
+                    ctx.Result.UnknownErrors++;
+                }
+            }
         }
 
         private static IEnumerable<MethodBase> GetDeclaredMethods(Type type, Context ctx = null)
@@ -353,6 +396,7 @@ namespace GRC2.Helpers
             {
                 case MethodDefTable:
                     AddCallee(ctx, method, token);
+                    AddStateMachineMoveNextEdge(ctx, method, token, typeArgs, methodArgs);
                     return;
                 case FieldDefTable:
                     // 다른 모드 타입의 정적 필드를 건드리면 그 타입의 정적 생성자가 돕니다(예: 바깥 클래스의 LazyFieldRef 필드).
@@ -371,7 +415,7 @@ namespace GRC2.Helpers
             }
 
             bool hasContext = typeArgs != null || methodArgs != null;
-            bool firstTime = true;
+            bool firstTime;
             CacheEntry entry;
             if (!hasContext && ctx.TokenCache.TryGetValue(token, out entry))
             {
@@ -381,7 +425,14 @@ namespace GRC2.Helpers
             {
                 entry = Resolve(ctx, token, typeArgs, methodArgs);
                 if (!hasContext)
+                {
                     ctx.TokenCache[token] = entry;
+                    firstTime = true;
+                }
+                else
+                {
+                    firstTime = ctx.CountedContextTokens.Add(token);
+                }
             }
 
             if (entry.Member == null)
@@ -406,6 +457,36 @@ namespace GRC2.Helpers
             // 닫힌 제네릭 모드 타입(LazyFieldRef<게임타입, …>)의 메서드처럼 MemberRef로 가리킨 모드 메서드도 호출 관계에 넣습니다.
             if (entry.Member is MethodBase callee && callee.Module == ctx.Module)
                 AddCallee(ctx, method, callee.MetadataToken);
+            else if (entry.Member is FieldInfo staticField && staticField.IsStatic && staticField.Module == ctx.Module)
+            {
+                var cctor = staticField.DeclaringType?.TypeInitializer;
+                if (cctor != null)
+                    AddCallee(ctx, method, cctor.MetadataToken);
+            }
+        }
+
+        private static void AddStateMachineMoveNextEdge(Context ctx, MethodBase caller, int methodToken, Type[] typeArgs, Type[] methodArgs)
+        {
+            try
+            {
+                var callee = ctx.Module.ResolveMethod(methodToken, typeArgs, methodArgs);
+                if (!(callee is ConstructorInfo ctor) || ctor.DeclaringType == null)
+                    return;
+
+                var stateType = ctor.DeclaringType;
+                if (!typeof(System.Collections.IEnumerator).IsAssignableFrom(stateType) &&
+                    !typeof(System.Runtime.CompilerServices.IAsyncStateMachine).IsAssignableFrom(stateType))
+                {
+                    return;
+                }
+
+                var moveNext = stateType.GetMethod("MoveNext", DeclaredMembers);
+                if (moveNext != null)
+                    AddCallee(ctx, caller, moveNext.MetadataToken);
+            }
+            catch
+            {
+            }
         }
 
         private static CacheEntry Resolve(Context ctx, int token, Type[] typeArgs, Type[] methodArgs)
@@ -471,9 +552,10 @@ namespace GRC2.Helpers
                 if (cctor != null)
                     AddCallee(ctx, method, cctor.MetadataToken);
             }
-            catch
+            catch (Exception ex)
             {
-                // 모드 자신의 필드 정의는 늘 해석됩니다. 실패하면 간선만 빠집니다.
+                if (IsDefinitive(ex))
+                    RecordProblem(ctx, method, ex.Message, definitive: true);
             }
         }
 
@@ -523,6 +605,18 @@ namespace GRC2.Helpers
             if (ctx.BrokenMethods.Count == 0 && ctx.BrokenTypes.Count == 0)
                 return;
 
+            var typesByOutermost = new Dictionary<Type, List<Type>>();
+            foreach (var t in types)
+            {
+                var outer = Outermost(t);
+                if (!typesByOutermost.TryGetValue(outer, out var group))
+                {
+                    group = new List<Type>();
+                    typesByOutermost[outer] = group;
+                }
+                group.Add(t);
+            }
+
             foreach (var type in types)
             {
                 bool isPatch;
@@ -535,16 +629,22 @@ namespace GRC2.Helpers
                 var outermost = Outermost(type);
                 var visited = new HashSet<int>();
                 var queue = new Queue<int>();
-                foreach (var t in types)
+                if (typesByOutermost.TryGetValue(outermost, out var groupTypes))
                 {
-                    if (!IsSameOrNested(t, type))
-                        continue;
-                    if (reason == null && ctx.BrokenTypes.TryGetValue(t, out var typeProblem))
-                        reason = typeProblem;
-                    foreach (var m in GetDeclaredMethods(t))
+                    foreach (var t in groupTypes)
                     {
-                        if (visited.Add(m.MetadataToken))
-                            queue.Enqueue(m.MetadataToken);
+                        if (!IsSameOrNested(t, type))
+                            continue;
+                        if (reason == null && ctx.BrokenTypes.TryGetValue(t, out var typeProblem))
+                            reason = typeProblem;
+                        if (ctx.MethodsByType.TryGetValue(t, out var methods))
+                        {
+                            foreach (var m in methods)
+                            {
+                                if (visited.Add(m.MetadataToken))
+                                    queue.Enqueue(m.MetadataToken);
+                            }
+                        }
                     }
                 }
 

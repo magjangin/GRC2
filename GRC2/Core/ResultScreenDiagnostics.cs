@@ -28,7 +28,9 @@ namespace GRC2.Core
 
         public static void Run(TextMeshProUGUI title)
         {
-            if (_started) return;
+            // 일반 플레이에서는 불필요한 FindObjectsOfTypeAll·스크린샷·UserData/GRC2 생성을 피하기 위해
+            // VerboseLog=1일 때만 진단을 수행합니다(알려진_문제 L2 조사 시 활성화).
+            if (_started || !CustomKeySettings.VerboseLog) return;
             _started = true;
             MelonCoroutines.Start(RunCoroutine(title));
         }
@@ -40,8 +42,14 @@ namespace GRC2.Core
             do { yield return null; }
             while (title != null && !title.isActiveAndEnabled && Time.realtimeSinceStartup < deadline);
 
+            if (title == null)
+            {
+                _started = false;
+                yield break;
+            }
+
             float captureAt = Time.realtimeSinceStartup + 3f;
-            while (Time.realtimeSinceStartup < captureAt)
+            while (title != null && Time.realtimeSinceStartup < captureAt)
                 yield return null;
 
             if (title == null)
@@ -80,11 +88,15 @@ namespace GRC2.Core
                 MelonLogger.Msg($"{Prefix} 글자 칸 {PathOf(text.transform)}: '{s}' 폰트 {fontName}, 머티리얼 {matName}");
 
                 var info = text.textInfo;
-                for (int i = 0; info != null && i < info.characterCount; i++)
+                if (info != null && info.characterInfo != null)
                 {
-                    var ch = info.characterInfo[i];
-                    if (ch.character < 0x80) continue;
-                    MelonLogger.Msg($"{Prefix}   {DescribeChar(ch)}");
+                    int limit = Math.Min(info.characterCount, info.characterInfo.Length);
+                    for (int i = 0; i < limit; i++)
+                    {
+                        var ch = info.characterInfo[i];
+                        if (ch.character < 0x80) continue;
+                        MelonLogger.Msg($"{Prefix}   {DescribeChar(ch)}");
+                    }
                 }
             }
 

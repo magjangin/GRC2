@@ -2,7 +2,7 @@
 
 플레이 씬에서 커스텀 BGM(음악)과 BGA(배경 영상)를 넣고 서로 맞추는 방식을 설명합니다.
 곡 선택 화면의 프리뷰 BGM은 [커스텀_에셋_로딩_시스템.md](커스텀_에셋_로딩_시스템.md)를 봅니다.
-게임 쪽 설명은 `Decompiled/`의 원본 코드로 확인한 내용입니다. (2026-09-28 기준)
+게임 쪽 설명은 `Decompiled/`의 원본 코드로 확인한 내용입니다. (2026-12-01 v0.8.4 기준)
 
 ## 게임 원본: `cBGMBeatManager`
 
@@ -32,47 +32,49 @@
 |----|------|
 | `FairyModeScene`, `PlayMovieScene`, `RenderCutinScene` | `StartInjection(isPlayScene: true)` |
 | `RythmGameResultScene`, `MusicSelectScene*`, `SoundPlayerScene`, `MoviePlayer_MovieSelect` | `StopInjection()` + `ResetPlaySceneState()` |
-| 그 밖의 씬 | 플레이 씬 상태가 아니면 `StartInjection(isPlayScene: false)` |
+| 그 밖의 일반 씬 | 플레이 씬 상태면 재주입, 아니면 아무 코루틴도 돌리지 않음 |
 
 코루틴은 **2초마다**:
 
 1. `ShouldInjectCustomContent()`가 false면 건너뜁니다.
 2. 현재 앨범의 BGA/BGM 경로를 그대로 따라갑니다. 앨범에 해당 파일이 없으면 경로가 비어 그 주입은 건너뛰고 원본 BGA/BGM이
    나옵니다(2026-10-04 이전에는 직전 앨범의 파일이 남아 다른 곡에 들어갔습니다, 알려진 문제 C1).
-3. 플레이 씬이면 BGA 주입 → BGM 주입을 시도합니다.
-4. 둘 다 끝나면 멈춥니다(파일이 없는 쪽도 완료로 보므로 BGA가 없는 앨범에서도 BGM 주입이 끝나면 루프가 정상 종료됩니다, H7).
+3. 플레이 씬이면 **BGM 주입 → BGA 주입** 순서로 시도합니다(대용량 BGA 디코더 준비를 기다리느라 BGM 로딩·종료 시간 설정이 15초 타임아웃에 걸리지 않게 하기 위함, v0.8.3).
+4. 둘 다 끝나거나 최대 시도 횟수(`IsExhausted`)를 소진하거나 플레이 씬을 벗어나면(`!_isPlayScene`) 멈춥니다(H7, v0.8.1~v0.8.2).
 
 실제 로그(2026-08-03)에서는 `FairyModeScene` 로드 후 약 3초 뒤 BGA·BGM이 주입되고, 그 2초 뒤 종료 시간이 적용됐습니다.
 
 ## BGM 주입: `BgmInjector` → `BgmLoader`
 
 1. `cBGMBeatManager`를 찾습니다(`FindObjectOfType`). 곡당 최대 10번 시도합니다.
-2. `UnityWebRequestMultimedia.GetAudioClip("file://…", 확장자별 AudioType)`로 **전체를 메모리에** 읽습니다(스트리밍 아님).
+2. `new Uri(Path.GetFullPath(bgmFilePath)).AbsoluteUri`로 `#`/`%`/`?` 문자가 포함된 경로를 안전하게 인코딩해 `UnityWebRequestMultimedia.GetAudioClip(..., 확장자별 AudioType)`로 **전체를 메모리에** 읽습니다(스트리밍 아님, I1).
    타임아웃은 실제 시간 기준 기본 10초 + 10MB당 1초, 최대 60초입니다(F).
    50MB 이상이면 경고, 200MB 이상이면 오류 로그를 남깁니다.
-3. `setClip(clip, false)` → `requestPlayAudio()`로 교체·재생합니다.
-4. `BgmFinishTimeManager.SetFinishTime(clip.length)`로 곡 종료 시간을 정합니다([게임_종료_시간_조정_가이드.md](../maintenance/게임_종료_시간_조정_가이드.md)).
+3. `setClip(clip, false)`로 교체하고, 교체 전에 이미 재생 중(`wasPlaying`)이었을 때만 `requestPlayAudio()`로 이어 재생합니다(프리게임 화면 중 조기 재생 방지, v0.8.3).
+4. `BgmFinishTimeManager.SetFinishTime(clip.length, clip.samples)` + `BgmFinishTimePolicy.CalculateFadeSamples(...)`로 오디오 길이와 시작 오프셋 안쪽(`SafetyMarginSamples = 12000`)으로 곡 종료 페이드 샘플을 정합니다([게임_종료_시간_조정_가이드.md](../maintenance/게임_종료_시간_조정_가이드.md)).
 
 ## BGA 주입: `BgaInjector`
 
-1. 활성화된 모든 `VideoPlayer`를 찾습니다(없으면 조용히 종료 → 다음 루프에서 재시도).
-2. 모두에 `source = Url`, `url = "file://…"`, `isLooping = true`를 넣고 `Prepare()`합니다.
+1. 활성화된 모든 `VideoPlayer`를 찾습니다(없으면 조용히 종료 → 다음 루프에서 재시도, 최대 10회 `IsExhausted`).
+2. 모두에 `source = Url`, `url = new Uri(Path.GetFullPath(bgaFilePath)).AbsoluteUri`, `isLooping = true`를 넣고 `Prepare()`합니다.
 3. 준비될 때까지 기다립니다(실제 시간 기준 기본 5초 + 100MB당 1초, 최대 60초). 일부만 준비돼도 준비된 것부터 재생합니다.
 4. 0.5초 뒤 실제로 재생 중이면 주입 완료로 보고:
    - `BgaCrossfadePatch.TryStopSwapCoroutine()`: 원본의 BGA 자동 교체 코루틴(`coUpdateMovieInARow`)을 멈춥니다.
      멈추지 않으면 곡 끝 약 0.67초 전에 원본 영상으로 돌아갑니다.
    - `BgaBgmSyncManager.StartSync()`: BGM과 동기화를 시작합니다.
 
-## BGA-BGM 동기화: `BgaBgmSyncManager`
+## BGA-BGM 동기화: `BgaBgmSyncManager` + `BgaSyncPolicy`
 
-[BgaBgmSyncManager.cs](../../GRC2/Injectors/BgaBgmSyncManager.cs)
+[BgaBgmSyncManager.cs](../../GRC2/Injectors/BgaBgmSyncManager.cs) · [BgaSyncPolicy.cs](../../GRC2/Helpers/BgaSyncPolicy.cs)
 
 - BGM 소스: `cBGMBeatManager.getAudioSorce()` 우선, 없으면 이름/재생 상태로 점수를 매겨 가장 그럴듯한 `AudioSource`.
 - BGM 시간: `AudioSource.time`, 0이면 `getAudioSorceCurrentTime()`.
-- 맞추는 식: `videoPlayer.time = bgmTime % videoPlayer.length` (영상이 짧으면 반복).
-- 0.1초마다 확인합니다. BGM이 막 재생되기 시작하면 즉시 맞추고, 이후에는 차이가 0.1초를 넘고 마지막 동기화로부터
-  BGM 시간이 1초 이상 지났을 때만 다시 맞춥니다(탐색으로 인한 끊김 최소화).
-- 모드는 일시정지를 따로 처리하지 않습니다. 재개 후 차이가 생기면 다음 확인에서 맞춰집니다.
+- 0.1초마다 `BgaSyncPolicy.Decide(...)`로 판단합니다(루프 경계 오차는 `WrapDrift`로 접고 비유한 값은 `Hold`로 방어):
+  - **BGM 정지·일시정지·대기(`!bgmAdvancing`)**: `Hold` — 영상을 일시정지/대기해 플레이 시작 전이나 일시정지 중 영상이 앞서 나가지 않게 합니다(L1, 2026-11-25).
+  - **탐색 직후(`secondsSinceSeek < 1.0s`)**: `None` — 디코더 안정화 기간 동안 0.1초 반복 시크를 막습니다.
+  - **재생 미시작(`!videoPlaying`)**: `Seek` — 멈춰 둔 영상을 BGM 시각으로 맞추고 재생합니다.
+  - **작은 차이(`0.04s <= |drift| < 0.5s`, 배속 지원 시)**: `AdjustSpeed` — `0.9x ~ 1.1x` 배속 조절로 키프레임 시크 끊김 없이 따라잡습니다.
+  - **큰 차이(`|drift| >= 0.5s`, 배속 미지원 시 `>= 0.25s`)**: `Seek` — `videoPlayer.time`을 직접 이동합니다.
 - 로그 태그는 예전 이름(`[BGAPlayerHook]`, `[BGABGMSyncHook]`)을 그대로 씁니다.
 
 ## 파일 준비 요령

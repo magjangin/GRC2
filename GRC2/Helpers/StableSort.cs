@@ -55,20 +55,20 @@ namespace GRC2.Helpers
         /// <summary>같은 키면 원래 위치로 순서를 정하므로 전순서가 되어, 불안정한 Array.Sort로도 안정 정렬 결과가 나옵니다.</summary>
         private static T[] SortedCopy<T>(List<T> list, Comparison<T> comparison)
         {
-            var items = list.ToArray();
-            var order = new int[items.Length];
-            for (int i = 0; i < order.Length; i++)
+            int count = list.Count;
+            var order = new int[count];
+            for (int i = 0; i < count; i++)
                 order[i] = i;
 
             Array.Sort(order, (x, y) =>
             {
-                int c = comparison(items[x], items[y]);
+                int c = comparison(list[x], list[y]);
                 return c != 0 ? c : x.CompareTo(y);
             });
 
-            var result = new T[items.Length];
-            for (int i = 0; i < order.Length; i++)
-                result[i] = items[order[i]];
+            var result = new T[count];
+            for (int i = 0; i < count; i++)
+                result[i] = list[order[i]];
             return result;
         }
     }

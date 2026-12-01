@@ -30,6 +30,8 @@ namespace GRC2.Parsers
             ("원작 게임", CreditPattern(@"원작\s*게임|원작|게임|game\s*title|game|原作"), (info, value) => info.GameTitle = value)
         };
 
+        private static readonly char[] DifficultySeparators = { ',', '，', '|', ';' };
+
         private static readonly Regex TitleRegex =
             new Regex(@"^#?(곡\s*제목|곡명|제목|title|name)\s*[:=：\s]\s*(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         private static readonly Regex DifficultyRegex =
@@ -123,13 +125,20 @@ namespace GRC2.Parsers
 
             int commentIndex = trimmed.IndexOf("//", StringComparison.Ordinal);
             if (commentIndex >= 0)
-                trimmed = trimmed.Substring(0, commentIndex).Trim();
+            {
+                // 키=값 구분자(:, =, ：) 뒤의 값 영역에 등장하는 "//"(예: "Chronomia // Lime", URL)은 보존합니다.
+                int sepIndex = trimmed.IndexOfAny(new[] { ':', '=', '：' });
+                if (sepIndex < 0 || commentIndex < sepIndex)
+                    trimmed = trimmed.Substring(0, commentIndex).Trim();
+            }
 
             return trimmed;
         }
 
         private static void ApplyMetadataLine(string trimmedLine, SongInfo songInfo)
         {
+            trimmedLine = trimmedLine.Normalize(System.Text.NormalizationForm.FormC);
+
             var titleMatch = TitleRegex.Match(trimmedLine);
             if (titleMatch.Success)
             {
@@ -148,7 +157,7 @@ namespace GRC2.Parsers
             if (difficultyMatch.Success)
             {
                 var difficultyStr = difficultyMatch.Groups[2].Value.Trim();
-                songInfo.Difficulties = difficultyStr.Split(new[] { ',', '，', '|', ';' }, StringSplitOptions.RemoveEmptyEntries)
+                songInfo.Difficulties = difficultyStr.Split(DifficultySeparators, StringSplitOptions.RemoveEmptyEntries)
                     .Select(d => d.Trim())
                     .Where(d => !string.IsNullOrEmpty(d))
                     .ToList();
@@ -159,7 +168,7 @@ namespace GRC2.Parsers
             var characterMatch = CharacterRegex.Match(trimmedLine);
             if (characterMatch.Success)
             {
-                songInfo.Character = characterMatch.Groups[2].Value.Trim();
+                songInfo.Character = characterMatch.Groups[2].Value.Trim().Normalize(System.Text.NormalizationForm.FormC);
                 ModLog.Verbose($"[SongInfoParser] 캐릭터(ArtistID): {songInfo.Character}");
                 return;
             }

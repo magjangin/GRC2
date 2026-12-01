@@ -58,8 +58,10 @@ namespace GRC2.Core
             if (!isPlayScene)
             {
                 // 다음 곡에 이전 곡의 틱/라벨/경고가 남지 않도록 플레이 씬을 벗어나면 비웁니다.
-                ClearHits();
-                ClearWarning();
+                if (HitHistory.Count > 0 || _lastHitTime > -999f)
+                    ClearHits();
+                if (_warningText != null)
+                    ClearWarning();
                 return;
             }
 
@@ -113,9 +115,10 @@ namespace GRC2.Core
             if (showTick)
                 HitHistory.Add(new HitTick { OffsetMs = ms, TimeAdded = now, Color = color });
 
-            string sign = ms > 0f ? "+" : "";
+            float displayMs = Mathf.Abs(ms) < 0.05f ? 0f : ms;
+            string sign = displayMs > 0f ? "+" : "";
             string tag = ms > 0f ? " (FAST)" : (ms < 0f ? " (LATE)" : "");
-            SetLabel(sign + ms.ToString("F1") + " ms · " + JudgeNames[judgeIndex] + tag, color, now);
+            SetLabel(sign + displayMs.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + " ms · " + JudgeNames[judgeIndex] + tag, color, now);
         }
 
         /// <summary>MISS는 원본이 오차를 0으로 넘기므로 틱 없이 라벨만 띄웁니다.</summary>
@@ -182,11 +185,11 @@ namespace GRC2.Core
         private static void DrawJudgmentBar()
         {
             float now = Time.unscaledTime;
-            for (int i = HitHistory.Count - 1; i >= 0; i--)
-            {
-                if (now - HitHistory[i].TimeAdded > HitFadeSeconds)
-                    HitHistory.RemoveAt(i);
-            }
+            int expiredCount = 0;
+            while (expiredCount < HitHistory.Count && now - HitHistory[expiredCount].TimeAdded > HitFadeSeconds)
+                expiredCount++;
+            if (expiredCount > 0)
+                HitHistory.RemoveRange(0, expiredCount);
 
             bool vertical = CustomKeySettings.JudgmentBarVertical;
             bool capsule = CustomKeySettings.JudgmentBarCapsule;

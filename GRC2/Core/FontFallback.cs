@@ -233,7 +233,17 @@ namespace GRC2.Core
                 foreach (var cp in codePoints)
                 {
                     uint unicode = (uint)cp;
-                    string owner = gameFonts.FirstOrDefault(f => f.characterLookupTable != null && f.characterLookupTable.ContainsKey(unicode))?.name;
+                    TMP_FontAsset gameOwner = null;
+                    foreach (var f in gameFonts)
+                    {
+                        if (f != null && f.characterLookupTable != null && f.characterLookupTable.ContainsKey(unicode))
+                        {
+                            gameOwner = f;
+                            break;
+                        }
+                    }
+
+                    string owner = gameOwner != null ? gameOwner.name : null;
                     if (owner != null)
                         byGameFont++;
 
@@ -273,8 +283,12 @@ namespace GRC2.Core
                 return "확인 안 함(BMP 밖)";
 
             char ch = (char)codePoint;
-            return _fallbackFonts.FirstOrDefault(f => f.HasCharacter(ch, searchFallbacks: false, tryAddCharacter: true))?.name
-                ?? "없음(□)";
+            foreach (var f in _fallbackFonts)
+            {
+                if (f != null && f.HasCharacter(ch, searchFallbacks: false, tryAddCharacter: true))
+                    return f.name;
+            }
+            return "없음(□)";
         }
     }
 }

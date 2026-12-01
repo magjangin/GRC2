@@ -1,21 +1,25 @@
 # BMS 파서 내부 구조 분석
 
 BMS 파일을 `List<BmsNote>`로 만드는 [`BmsParser`](../../GRC2/Parsers/BmsParser.cs)와
-[`BmsNoteDataParser`](../../GRC2/Parsers/BmsNoteDataParser.cs)를 설명합니다. (2026-09-28 코드 기준)
+[`BmsNoteDataParser`](../../GRC2/Parsers/BmsNoteDataParser.cs)를 설명합니다. (2026-12-01 v0.8.4 기준)
 
 ## 파싱 순서
 
 ```csharp
 public static List<BmsNote> ParseBmsFile(string filePath, bool printSummary = true)
 {
-    var lines = File.ReadAllLines(filePath);                 // UTF-8
-    int noteValueWidth = DetectNoteDataValueWidth(lines);    // 2 또는 3
-    CollectBpmInfo(lines, ref baseBpm, ref baseFreq, bpmIndexTable);          // 1. #BPM, #BPMxx:
-    ParseNotes(lines, notes, baseBpm, baseFreq, bpmIndexTable, bpmChanges, noteValueWidth); // 2. 노트 + BPM 변화
-    HoldNoteProcessor.MatchHoldNotes(notes);                 // 3. 02-19 짝 (tick 기준)
-    FairyNoteProcessor.MatchFairyNotes(notes);               // 4. 11~18 - 1A/1B 1차 짝 (tick 기준)
-    CalculateNoteTimes(notes, baseBpm, baseFreq, bpmChanges); // 5. tick → 초, Duration도 초로
-    FairyNoteProcessor.ReconcileFairyNotes(notes);           // 6. 페어리 2차 보정 (초 기준)
+    byte[] bytes = File.ReadAllBytes(filePath);
+    string text = TextFileDecoder.Decode(bytes, out bool isValidUtf8); // UTF-8/UTF-16 BOM 자동 판별
+    // ... ParseBmsText(text, filePath, printSummary):
+    int noteValueWidth = DetectNoteDataValueWidth(lines);                // 2 또는 3
+    CollectBpmInfo(lines, ref baseBpm, ref baseFreq, bpmIndexTable);      // 1. #BPM, #BPMxx:
+    var measureLengths = CollectMeasureLengths(lines);                    // 1-1. 채널 02 마디 길이 배율
+    ParseNotes(lines, notes, baseBpm, bpmIndexTable, bpmChanges, noteValueWidth, measureLengths, measureStartTicks);
+    StableSort.SortInPlace(notes, CompareByTick);                         // Tick 안정 정렬
+    HoldNoteProcessor.MatchHoldNotes(notes);                              // 3. 02-19 짝 (tick 기준)
+    FairyNoteProcessor.MatchFairyNotes(notes);                            // 4. 11~18 - 1A/1B 1차 짝 (tick 기준)
+    CalculateNoteTimes(notes, baseFreq, bpmChanges);                      // 5. BpmTimeline O(log N)으로 tick → 초
+    FairyNoteProcessor.ReconcileFairyNotes(notes);                        // 6. 페어리 2차 보정 (초 기준)
     if (printSummary) BmsSummaryPrinter.PrintParseSummary(notes, filePath);
     return notes;
 }
@@ -45,9 +49,9 @@ public class BmsNote
 ## 정규식
 
 ```csharp
-BpmRegex      = ^#BPM\s+([0-9.]+)                              // #BPM 124 (대소문자 무시)
-BpmIndexRegex = ^#BPM([0-9A-Fa-f]{2})(?::|\s)\s*([0-9.]+)      // #BPM01: 140 또는 #BPM01 140 (E1)
-MeasureRegex  = ^#(\d{3})(\d{2}):                              // #00516:0001…
+BpmRegex      = ^#BPM(?::|\s)\s*(\S+)                          // #BPM 124 / #BPM: 140 (대소문자 무시)
+BpmIndexRegex = ^#BPM([0-9A-Fa-f]{2})(?::|\s)\s*(\S+)          // #BPM01: 140 또는 #BPM01 140 (E1)
+MeasureRegex  = ^#([0-9]{3})([0-9]{2}):                        // #00516:0001… (유니코드 숫자 제외)
 WavKeyRegex   = ^#WAV([0-9A-Za-z]{2,3})(?:\s|:)                // WAV 키 폭 감지
 ```
 
@@ -84,22 +88,24 @@ ChannelToLaneMap = {
 
 ## BPM
 
-- `#BPM n`: 기본 BPM (없으면 120). `baseFreq = 60 / BPM` (1박 길이).
+- `#BPM n` / `#BPM: n`: 기본 BPM (없으면 120). `baseFreq = 60 / BPM` (1박 길이).
 - `#BPMxx: n` 또는 `#BPMxx n`: 인덱스 표(`bpmIndexTable[xx] = n`).
-- 채널 03은 16진수 값 자체를 BPM으로 쓰고, 채널 08은 `#BPMxx` 표 인덱스로 참조해 `BpmChange { Tick, Bpm, Freq }`를 추가합니다(표에 없는 인덱스면 기본 BPM). 채널 04~07(BGA 채널)은 BPM 변화로 읽지 않습니다(E1).
+- 채널 03은 16진수 값 자체를 BPM으로 쓰고, 채널 08은 `#BPMxx` 표 인덱스로 참조해 `BpmChange { Tick, Bpm, Freq }`를 추가합니다(표에 없는 인덱스면 경고를 남기고 건너뜁니다). 채널 04~07(BGA 채널)은 BPM 변화로 읽지 않습니다(E1).
 - 숫자는 `BmsParser.TryParseBpm`으로 읽습니다. 소수점은 시스템 문화권과 무관하게 항상 `.`이고, 숫자가 아니거나(`1.2.3`)
   0 이하·무한대인 값은 그 줄만 경고(`BPM 값을 읽지 못해 이 줄을 무시합니다`)하고 건너뜁니다.
-
-채널 02(마디 길이)와 09(STOP) 미지원은 [알려진_문제.md](../maintenance/알려진_문제.md) E1에 있습니다.
+- **채널 02(마디 길이 배율)**는 `CollectMeasureLengths` + `BuildMeasureStartTicks`로 완전 지원됩니다(v0.7.8). 채널 09(STOP) 미지원은 [알려진_문제.md](../maintenance/알려진_문제.md) E1에 있습니다.
 
 ## 시간 계산
 
 1마디 = 4박이므로 **초 = tick × 4 × (60 / BPM) = tick × 240 / BPM**입니다.
+실제 파싱(`CalculateNoteTimes`)은 `BpmTimeline`을 통해 변속 구간 누적 시간을 미리 구해 $O(\log M)$ 이분 탐색으로 계산하며, `BmsParser.CalculateTime`은 테스트용 기준 구현입니다.
 
 ```csharp
 public static float CalculateTime(float tick, float baseBpm, float baseFreq, List<BpmChange> sortedBpmChanges)
 {
-    if (sortedBpmChanges.Count == 0)
+    if (float.IsNaN(tick))
+        return 0f;
+    if (sortedBpmChanges == null || sortedBpmChanges.Count == 0)
         return tick * 4f * baseFreq;
 
     float time = 0f, lastTick = 0f, lastFreq = baseFreq;
@@ -119,8 +125,8 @@ public static float CalculateTime(float tick, float baseBpm, float baseFreq, Lis
 }
 ```
 
-- BPM 변화 목록은 한 번만 정렬합니다.
-- 홀드/페어리의 `Duration`(tick)은 `CalculateTime(시작 + Duration) - CalculateTime(시작)`으로 초로 바꿉니다.
+- BPM 변화 목록은 `StableSort`로 한 번만 안정 정렬합니다.
+- 홀드/페어리의 `Duration`은 `EndNote`가 있으면 `EndNote.Tick`의 시간과 시작 시간의 차로 계산합니다.
 
 예: 124 BPM에서 `#00516:00000100` → 2자리씩 슬롯 4개 중 3번째(i = 2)가 `01` → tick = 5 + 2/4 = 5.5 →
 5.5 × 240 / 124 ≈ 10.645초.
