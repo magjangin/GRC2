@@ -152,18 +152,24 @@ namespace GRC2.Injectors
                     MelonLogger.Error($"[BgmLoader] ⚠ BGM 샘플레이트가 {audioClip.frequency}Hz입니다. 노트 타이밍이 맞으려면 48000Hz로 다시 저장해야 합니다.");
                 }
 
+                AudioSource beatAudioSource = bgmBeatManager.getAudioSorce();
+                bool wasPlaying = beatAudioSource != null && beatAudioSource.isPlaying;
+
                 ReleaseLoadedClip();
                 bgmBeatManager.setClip(audioClip, false);
                 _loadedCustomClip = audioClip;
                 attached = true;
 
                 VerifyInjection(bgmBeatManager, audioClip, fileName);
-                bgmBeatManager.requestPlayAudio();
+                // 프리게임 화면(mPreGameStartScreen) 동안에는 아직 곡이 시작되지 않았으므로,
+                // 이미 재생 중이던 경우에만 setClip으로 끊긴 재생을 다시 이어 줍니다.
+                if (wasPlaying)
+                    bgmBeatManager.requestPlayAudio();
 
                 MelonLogger.Msg("[BgmLoader] BGM 주입 성공");
 
-                // 주입된 BGM 길이로 게임 종료 시간 설정
-                BgmFinishTimeManager.SetFinishTime(audioClip.length);
+                // 주입된 BGM 길이와 샘플 수로 게임 종료 시간 설정
+                BgmFinishTimeManager.SetFinishTime(audioClip.length, audioClip.samples);
 
                 setInjectedCallback?.Invoke(true);
             }

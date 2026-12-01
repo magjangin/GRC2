@@ -1,5 +1,6 @@
 using GRC2.Helpers;
 using System;
+using System.Collections;
 using GRC2.Core;
 using GRC2.Injectors;
 using HarmonyLib;
@@ -20,6 +21,23 @@ namespace GRC2.Harmony
 
         /// <summary>cMusicSelectSceneUIUpdater.initializePreDataLoad가 실행되는 동안에만 true입니다.</summary>
         private static bool _inMusicSelectPreDataLoad;
+
+        /// <summary>시작 확인 팝업에서 실제 게임 시작을 눌렀을 때만 true입니다(취소 시 템플릿 ID를 되돌릴지 판단).</summary>
+        private static bool _startedRhythmGameFromPopup;
+
+        public sealed class PopupMusicIdState
+        {
+            public readonly soRythmGameMusicDataMap.MusicID OriginalId;
+            public readonly soRythmGameMusicDataMap.MusicID TemplateId;
+
+            public PopupMusicIdState(
+                soRythmGameMusicDataMap.MusicID originalId,
+                soRythmGameMusicDataMap.MusicID templateId)
+            {
+                OriginalId = originalId;
+                TemplateId = templateId;
+            }
+        }
 
         public static void InitializePreDataLoadPrefix()
         {
@@ -53,6 +71,7 @@ namespace GRC2.Harmony
         {
             try
             {
+                _startedRhythmGameFromPopup = true;
                 CustomBgmPlayer.Cleanup();
                 PreviewAudioManager.DiscardMutedSourceState();
 
@@ -69,8 +88,12 @@ namespace GRC2.Harmony
         /// 원본 팝업은 MusicDataMap에 존재하는 MusicID가 필요합니다.
         /// 커스텀 선택일 때만 같은 캐릭터의 실제 첫 곡 ID로 임시 치환합니다.
         /// </summary>
-        public static void CoOpenPreMusicStartWindowPrefix(cMusicSelectSceneUIUpdater __instance)
+        public static void CoOpenPreMusicStartWindowPrefix(
+            cMusicSelectSceneUIUpdater __instance,
+            out PopupMusicIdState __state)
         {
+            __state = null;
+            _startedRhythmGameFromPopup = false;
             try
             {
                 if (__instance == null || !CustomAssetManager.ShouldInjectCustomContent())
@@ -107,7 +130,10 @@ namespace GRC2.Harmony
                 }
 
                 if (previousMusicId != firstMusicId.Value)
+                {
                     __instance.mCurentMusicId = firstMusicId.Value;
+                    __state = new PopupMusicIdState(previousMusicId, firstMusicId.Value);
+                }
 
                 AlbumManager.RegisterOriginalTitle(firstMusicId.Value, firstTitle);
             }
@@ -115,6 +141,43 @@ namespace GRC2.Harmony
             {
                 MelonLogger.Warning(
                     $"[GameFlowHooks] coOpenPreMusicStartWindow MusicID 보정 오류: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// 시작 확인 팝업을 취소하고 곡 선택으로 돌아온 경우 임시 치환했던 mCurentMusicId를
+        /// 원래 커스텀 곡 ID로 복원합니다. (복원하지 않으면 그 템플릿 곡으로 이동 시 프리뷰가 멈춥니다.)
+        /// </summary>
+        public static void CoOpenPreMusicStartWindowPostfix(
+            cMusicSelectSceneUIUpdater __instance,
+            ref IEnumerator __result,
+            PopupMusicIdState __state)
+        {
+            if (__state == null || __result == null)
+                return;
+
+            __result = RestoreMusicIdAfterPopupCoroutine(__instance, __result, __state);
+        }
+
+        private static IEnumerator RestoreMusicIdAfterPopupCoroutine(
+            cMusicSelectSceneUIUpdater updater,
+            IEnumerator original,
+            PopupMusicIdState state)
+        {
+            try
+            {
+                while (original.MoveNext())
+                    yield return original.Current;
+            }
+            finally
+            {
+                (original as IDisposable)?.Dispose();
+                if (!_startedRhythmGameFromPopup &&
+                    updater != null &&
+                    updater.mCurentMusicId == state.TemplateId)
+                {
+                    updater.mCurentMusicId = state.OriginalId;
+                }
             }
         }
 
@@ -227,7 +290,10 @@ namespace GRC2.Harmony
                     return;
                 }
 
-                string requestedImage = System.IO.Path.GetFullPath(imageFile);
+                string requestedImage = PathHelper.GetFullPathOrNull(imageFile);
+                if (string.IsNullOrEmpty(requestedImage))
+                    return;
+
                 CustomAssetManager.RequestCustomArtwork(
                     requestedImage,
                     loadedSprite =>
@@ -273,9 +339,20 @@ namespace GRC2.Harmony
         private static class OpenPreMusicStartWindowPatch
         {
             [HarmonyPrefix]
-            private static void Prefix(cMusicSelectSceneUIUpdater __instance)
+            private static void Prefix(
+                cMusicSelectSceneUIUpdater __instance,
+                out PopupMusicIdState __state)
             {
-                CoOpenPreMusicStartWindowPrefix(__instance);
+                CoOpenPreMusicStartWindowPrefix(__instance, out __state);
+            }
+
+            [HarmonyPostfix]
+            private static void Postfix(
+                cMusicSelectSceneUIUpdater __instance,
+                ref IEnumerator __result,
+                PopupMusicIdState __state)
+            {
+                CoOpenPreMusicStartWindowPostfix(__instance, ref __result, __state);
             }
         }
 

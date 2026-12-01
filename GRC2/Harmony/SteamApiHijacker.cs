@@ -245,8 +245,10 @@ namespace GRC2.Harmony
             [HarmonyPrefix]
             private static bool Prefix(ref string __result)
             {
-                // Init이 아직 호출되지 않았다면(null) 원본을 그대로 씁니다.
-                if (SteamInitResult != false)
+                // Init이 성공한 경우에만 원본 Steamworks 호출을 유지합니다.
+                // SteamAPI.Init이 실패했거나(false) DllNotFoundException 등으로 완료되지 못했을 때(null)는
+                // 미초기화 Steamworks 호출 예외를 막기 위해 OS 언어로 폴백합니다.
+                if (SteamInitResult == true)
                     return true;
 
                 __result = FallbackGameLanguage();

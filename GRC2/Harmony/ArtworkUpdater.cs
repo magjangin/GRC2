@@ -1,10 +1,8 @@
 using GRC2.Helpers;
 using GRC2.Core;
-using HarmonyLib;
 using IntiCreates;
 using MelonLoader;
 using System;
-using System.IO;
 using UnityEngine;
 
 namespace GRC2.Harmony

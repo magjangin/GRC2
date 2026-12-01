@@ -40,8 +40,11 @@ namespace GRC2.Harmony
         /// 결과가 엉뚱한 실제 곡의 저장 슬롯을 덮어씁니다.
         /// </summary>
         [HarmonyPrefix]
-        public static void InitializePreFadePrefix(cRythmGameResultSceneManageObject.InitializeParam sceneInitParam)
+        public static void InitializePreFadePrefix(
+            cRythmGameResultSceneManageObject.InitializeParam sceneInitParam,
+            out soRythmGameMusicDataMap.MusicID? __state)
         {
+            __state = null;
             try
             {
                 if (sceneInitParam == null || !CustomAssetManager.IsCustomChartSelected())
@@ -51,6 +54,9 @@ namespace GRC2.Harmony
                 if (customMusicId == null)
                     return;
 
+                // 결과 화면 Retry 시 mSceneInitializeParam.musicData를 그대로 FairyModeScene으로
+                // 넘기므로, 세이브 갱신이 끝난 뒤 Postfix에서 템플릿 원본 ID로 되돌릴 수 있게 기억해 둡니다.
+                __state = sceneInitParam.musicData.id;
                 sceneInitParam.musicData.id = customMusicId.Value;
             }
             catch (Exception ex)
@@ -60,7 +66,9 @@ namespace GRC2.Harmony
         }
 
         [HarmonyPostfix]
-        public static void InitializePreFadePostfix(cRythmGameResultSceneUpdater __instance)
+        public static void InitializePreFadePostfix(
+            cRythmGameResultSceneUpdater __instance,
+            soRythmGameMusicDataMap.MusicID? __state)
         {
             try
             {
@@ -76,6 +84,29 @@ namespace GRC2.Harmony
             catch (Exception ex)
             {
                 ErrorLogger.LogException(ex, "[ResultSceneUpdaterPatch]", "InitializePreFadePostfix 오류");
+            }
+            finally
+            {
+                RestoreTemplateMusicId(__instance, __state);
+            }
+        }
+
+        private static void RestoreTemplateMusicId(
+            cRythmGameResultSceneUpdater updater,
+            soRythmGameMusicDataMap.MusicID? originalTemplateId)
+        {
+            if (updater == null || !originalTemplateId.HasValue || !SceneInitParamRef.IsAvailable)
+                return;
+
+            try
+            {
+                var sceneInitParam = SceneInitParamRef[updater];
+                if (sceneInitParam != null)
+                    sceneInitParam.musicData.id = originalTemplateId.Value;
+            }
+            catch (Exception ex)
+            {
+                ErrorLogger.LogWarning(ex, "[ResultSceneUpdaterPatch]", "템플릿 MusicID 복원 오류");
             }
         }
 
@@ -147,7 +178,10 @@ namespace GRC2.Harmony
             if (string.IsNullOrEmpty(imageFile) || !File.Exists(imageFile))
                 return;
 
-            string requestedPath = Path.GetFullPath(imageFile);
+            string requestedPath = PathHelper.GetFullPathOrNull(imageFile);
+            if (string.IsNullOrEmpty(requestedPath))
+                return;
+
             if (CustomAssetManager.TryGetCustomArtwork(
                 requestedPath,
                 out Sprite cachedSprite))
@@ -187,8 +221,16 @@ namespace GRC2.Harmony
                 if (updater == null || !updater)
                     yield break;
 
-                if (updater.isAbleFadeOpenOnSceneStart())
-                    break;
+                try
+                {
+                    if (updater.isAbleFadeOpenOnSceneStart())
+                        break;
+                }
+                catch (Exception ex)
+                {
+                    ModLog.WarningThrottled("result-fade-check", $"[ResultSceneUpdaterPatch] 페이드 준비 확인 오류: {ex.Message}");
+                    yield break;
+                }
 
                 // 실제 시간으로 셉니다. 게임이 timeScale을 0으로 두는 구간이 있으면 deltaTime으로는 10초가 끝나지 않습니다.
                 timeout -= Time.unscaledDeltaTime;
@@ -198,15 +240,22 @@ namespace GRC2.Harmony
             if (updater == null || !updater || customSprite == null || !ArtworkImageRef.IsAvailable)
                 yield break;
 
-            var image = ArtworkImageRef[updater];
-            if (image != null)
+            try
             {
-                image.sprite = customSprite;
-                MelonLogger.Msg("[ResultSceneUpdaterPatch] ✅ 아트워크 직접 적용 (initializePreFade 후킹 경로)");
+                var image = ArtworkImageRef[updater];
+                if (image != null)
+                {
+                    image.sprite = customSprite;
+                    MelonLogger.Msg("[ResultSceneUpdaterPatch] ✅ 아트워크 직접 적용 (initializePreFade 후킹 경로)");
+                }
+                else
+                {
+                    MelonLogger.Warning("[ResultSceneUpdaterPatch] mArtWorkImage가 설정되어 있지 않습니다.");
+                }
             }
-            else
+            catch (Exception ex)
             {
-                MelonLogger.Warning("[ResultSceneUpdaterPatch] mArtWorkImage가 설정되어 있지 않습니다.");
+                ModLog.WarningThrottled("result-artwork-apply", $"[ResultSceneUpdaterPatch] 아트워크 적용 오류: {ex.Message}");
             }
         }
     }

@@ -1,5 +1,4 @@
 using GRC2.Helpers;
-using HarmonyLib;
 using IntiCreates;
 using MelonLoader;
 using System;
@@ -86,6 +85,13 @@ namespace GRC2.Harmony
                         continue;
                     }
 
+                    // 뮤트 중에 풀링된 AudioSource 슬롯을 다른 사운드(커서 효과음 등)가 재사용했다면
+                    // 해당 재생을 덮어쓰지 않고 건너뜁니다.
+                    if (source.clip != null && source.clip != entry.Value.Clip)
+                    {
+                        continue;
+                    }
+
                     // 뮤트 시 반납했던 clip을 되돌려야 재생이 재개될 수 있습니다.
                     source.clip = entry.Value.Clip;
                     source.mute = false;
@@ -121,28 +127,36 @@ namespace GRC2.Harmony
                    elapsed < duration &&
                    Core.CustomAssetManager.IsCustomChartSelected())
             {
-                GetUpdaterSources(updater, out AudioSource preview, out AudioSource ambient);
-                MuteSource(preview);
-                if (ambient != preview)
-                    MuteSource(ambient);
-
-                foreach (KeyValuePair<AudioSource, MutedAudioState> entry in MutedSources)
+                try
                 {
-                    AudioSource source = entry.Key;
-                    if (source == null)
-                    {
-                        continue;
-                    }
+                    GetUpdaterSources(updater, out AudioSource preview, out AudioSource ambient);
+                    MuteSource(preview);
+                    if (ambient != preview)
+                        MuteSource(ambient);
 
-                    // clip을 비운 뒤로 이 슬롯을 sSoundManager2D 풀의 다른 사운드가
-                    // 가져갔을 수 있습니다(clip이 우리가 비운 null이 아닌 값으로 바뀜).
-                    // 그런 경우 계속 건드리면 그 무관한 사운드를 우리가 끊어버리게 됩니다.
-                    if (source.clip != null && source.clip != entry.Value.Clip)
+                    foreach (KeyValuePair<AudioSource, MutedAudioState> entry in MutedSources)
                     {
-                        continue;
-                    }
+                        AudioSource source = entry.Key;
+                        if (source == null)
+                        {
+                            continue;
+                        }
 
-                    MuteSourceWithoutRecording(source);
+                        // clip을 비운 뒤로 이 슬롯을 sSoundManager2D 풀의 다른 사운드가
+                        // 가져갔을 수 있습니다(clip이 우리가 비운 null이 아닌 값으로 바뀜).
+                        // 그런 경우 계속 건드리면 그 무관한 사운드를 우리가 끊어버리게 됩니다.
+                        if (source.clip != null && source.clip != entry.Value.Clip)
+                        {
+                            continue;
+                        }
+
+                        MuteSourceWithoutRecording(source);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    ModLog.WarningThrottled("preview-keep-muted", $"[PreviewAudioManager] 프리뷰 음소거 유지 오류: {ex.Message}");
+                    yield break;
                 }
 
                 yield return MonitorIntervalWait;
