@@ -1,15 +1,15 @@
 # GRC2 — 인수인계 허브 (AGENTS.md)
 
-> GUNVOLT RECORDS Cychronicle 커스텀 차트 모드(현재 v0.8.2, 2026-11-30).  
-> 버전별 상세 감사 요약(v0.7.0~v0.8.2)과 다음 작업자 메모는 [docs/handover/session-notes.md](docs/handover/session-notes.md)에 보존되어 있습니다.
+> GUNVOLT RECORDS Cychronicle 커스텀 차트 모드(현재 v0.8.3, 2026-12-01).  
+> 버전별 상세 감사 요약(v0.7.0~v0.8.3)과 다음 작업자 메모는 [docs/handover/session-notes.md](docs/handover/session-notes.md)에 보존되어 있습니다.
 
 ---
 
 ## 0. 프로젝트 개요
 
-- **무엇인가:** GUNVOLT RECORDS Cychronicle 커스텀 차트 모드(v0.8.2, 2026-11-30 GitHub 릴리즈 게시. v0.8.1·v0.8.0은 2026-11-29, v0.7.9·v0.7.8은 2026-11-28, v0.7.7·v0.7.6은 2026-11-27, v0.7.5·v0.7.4는 2026-11-26, v0.7.3·v0.7.2는 2026-11-25, v0.7.1은 2026-11-24, v0.7.0은 2026-11-23). BMS 차트·BGM·BGA·아트워크·메타데이터를 주입하고, 스팀/DLC 체크(`SteamAPI.Init`, `SteamApps.BIsDlcInstalled`, `IntiCreates.Application.isDLCEnable`)를 우회. 테스트 프로젝트 `GRC2.Tests`, 심볼 도구 `tools/CsSymbolTool`.
+- **무엇인가:** GUNVOLT RECORDS Cychronicle 커스텀 차트 모드(v0.8.3, 2026-12-01 GitHub 릴리즈 게시. v0.8.2는 2026-11-30, v0.8.1·v0.8.0은 2026-11-29, v0.7.9·v0.7.8은 2026-11-28, v0.7.7·v0.7.6은 2026-11-27, v0.7.5·v0.7.4는 2026-11-26, v0.7.3·v0.7.2는 2026-11-25, v0.7.1은 2026-11-24, v0.7.0은 2026-11-23). BMS 차트·BGM·BGA·아트워크·메타데이터를 주입하고, 스팀/DLC 체크(`SteamAPI.Init`, `SteamApps.BIsDlcInstalled`, `IntiCreates.Application.isDLCEnable`)를 우회. 테스트 프로젝트 `GRC2.Tests`, 심볼 도구 `tools/CsSymbolTool`.
 - **종류:** 게임 모드
-- **최근 수정일(파일 기준):** 2026-11-30
+- **최근 수정일(파일 기준):** 2026-12-01
 - **git 원격:** `origin`(GitHub magjangin/GRC2), `local`(`H:\local-repos\GRC2.git`) — 둘 다 main을 밀어 둔다
 - **최근 커밋:** `git log --oneline -8`로 본다(여기 복사해 두면 금방 낡는다). 2026-11-18 작업은 `feat/font-fallback-and-cleanup` 브랜치를 main에 병합한 것이다.
 - **먼저 읽을 기존 문서:**
@@ -56,8 +56,8 @@
 
 ## 4. 핵심 훅 시그니처와 주입 파이프라인
 
-- **Melon 특성:** `[assembly: MelonInfo(typeof(GRC2.Core.SceneDetector), "GUNVOLT RECORDS Cychronicle", "0.8.2", "화영왕")]`, `[assembly: MelonLoader.HarmonyDontPatchAll]`, `MelonGame("INTI CREATES", "GUNVOLT RECORDS Cychronicle")`
-- **시작 순서(`SceneDetector.OnInitializeMelon`):** 모드 IL 참조 점검(`ModReferenceScanner.Scan`, 결과는 `GameCompatibility.ModReferenceScan`) → Harmony 패치 적용(격리할 클래스가 없으면 `PatchAll` 한 번, 있으면 `PatchTypesOneByOne(skip)`. 격리·실패 클래스는 `RecordHookFailure`) → 게임 폴더 계산 → `GameCompatibility.LogStartupReport`(훅 실패·빌드·MelonLoader·Unity·MVID·필드·상수·씬·모드 참조) → `CustomKeySettings.Initialize`(VerboseLog 결정) → `CustomMusicIdRegistry.Initialize` → 앨범 스캔(+hwa 지문) → 곡 정보 → 아트워크 → 현재 곡 BMS만 파싱 → `NoteArrayHooks.UpdateBmsNotes`. 끝에 단계별 ms를 한 줄로 남긴다.
+- **Melon 특성:** `[assembly: MelonInfo(typeof(GRC2.Core.SceneDetector), "GUNVOLT RECORDS Cychronicle", "0.8.3", "화영왕")]`, `[assembly: MelonLoader.HarmonyDontPatchAll]`, `MelonGame("INTI CREATES", "GUNVOLT RECORDS Cychronicle")`
+- **시작 순서(`SceneDetector.OnInitializeMelon`):** 게임 폴더 계산 → `CustomKeySettings.Initialize`(VerboseLog 결정) → 모드 IL 참조 점검(`ModReferenceScanner.Scan`, 결과는 `GameCompatibility.ModReferenceScan`) → Harmony 패치 적용(격리할 클래스가 없으면 `PatchAll` 한 번, 있으면 `PatchTypesOneByOne(skip)`. 격리·실패 클래스는 `RecordHookFailure`) → `GameCompatibility.LogStartupReport`(훅 실패·빌드·MelonLoader·Unity·MVID·필드·상수·씬·모드 참조) → `CustomMusicIdRegistry.Initialize` → 앨범 스캔(+hwa 지문) → 곡 정보 → 아트워크 → 현재 곡 BMS만 파싱 → `NoteArrayHooks.UpdateBmsNotes`. 끝에 단계별 ms를 한 줄로 남긴다.
 - **씬 로드마다:** `FontFallback.EnsureInstalled`(첫 회에 폰트 생성). 곡 선택 씬이면 `RescanAlbumsIfChanged` → (약 200ms 뒤) 곡 목록 postfix가 ID 배정·세이브 칸 확장·주입.
 - **노트 주입:** `cFairyModeNotesManager.createAllNote` 훅(`NoteArrayHooks`)이 `mFairyNoteCreateDataArray`를 `BmsNoteConverter` 결과로 교체한다. 곡 선택 씬에서는 주입하지 않는다(H1).
 - **BGM/BGA:** `BgmBgaInjector`가 현재 앨범 경로를 매 틱 읽어 주입한다. 커스텀 곡 종료는 `BgmGameEndMonitor`가 감시한다.

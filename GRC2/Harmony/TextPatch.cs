@@ -1,6 +1,4 @@
-using MelonLoader;
 using System;
-using UnityEngine;
 using GRC2.Core;
 using GRC2.Injectors;
 using HarmonyLib;
@@ -18,11 +16,26 @@ namespace GRC2.Harmony
         /// </summary>
         private static bool _isTextReplacementEnabled = false;
 
+        private static bool _hasCachedOriginalTitle;
+        private static string _cachedAlbumKey;
+        private static IntiCreates.soRythmGameMusicDataMap.MusicID? _cachedMusicId;
+        private static string _cachedOriginalTitle;
+
+        internal static void InvalidateOriginalTitleCache()
+        {
+            _hasCachedOriginalTitle = false;
+            _cachedAlbumKey = null;
+            _cachedMusicId = null;
+            _cachedOriginalTitle = null;
+        }
+
         /// <summary>
         /// 텍스트 교체 활성화/비활성화
         /// </summary>
         public static void EnableTextReplacement(bool enable)
         {
+            InvalidateOriginalTitleCache();
+
             // 곡 선택 커서가 움직일 때마다 불리므로, 상태가 바뀔 때만 남깁니다(같은 OFF가 수십 번 찍히던 스팸).
             if (_isTextReplacementEnabled == enable)
                 return;
@@ -40,6 +53,7 @@ namespace GRC2.Harmony
         /// </summary>
         public static void OnSceneLoaded(string sceneName)
         {
+            InvalidateOriginalTitleCache();
             _isReplacementSceneByName =
                 sceneName == GameSceneNames.FairyMode ||
                 sceneName == GameSceneNames.PlayMovie ||
@@ -59,13 +73,30 @@ namespace GRC2.Harmony
             if (currentMusicId == null)
                 return null;
 
+            string currentAlbumKey = AlbumManager.GetCurrentAlbum()?.AlbumFolderPath;
+            if (_hasCachedOriginalTitle &&
+                _cachedMusicId == currentMusicId &&
+                string.Equals(_cachedAlbumKey, currentAlbumKey, StringComparison.Ordinal))
+            {
+                return _cachedOriginalTitle;
+            }
+
+            string resolved;
             if (MusicScrollViewHooks.TryGetTemplateSong(currentMusicId.Value, out var templateMusicId, out var templateTitle))
             {
                 string mapped = AlbumManager.GetOriginalTitle(templateMusicId);
-                return !string.IsNullOrEmpty(mapped) ? mapped : templateTitle;
+                resolved = !string.IsNullOrEmpty(mapped) ? mapped : templateTitle;
+            }
+            else
+            {
+                resolved = AlbumManager.GetOriginalTitle(currentMusicId);
             }
 
-            return AlbumManager.GetOriginalTitle(currentMusicId);
+            _cachedMusicId = currentMusicId;
+            _cachedAlbumKey = currentAlbumKey;
+            _cachedOriginalTitle = resolved;
+            _hasCachedOriginalTitle = true;
+            return resolved;
         }
 
         /// <summary>
@@ -126,7 +157,6 @@ namespace GRC2.Harmony
                 if (string.IsNullOrEmpty(songTitle)) return;
                 if (string.Equals(value, songTitle, StringComparison.Ordinal)) return;
 
-                string currentOriginalTitle = ResolveCurrentOriginalTitle();
                 string oldValue = value;
 
                 // 원제목과 완전히 같은 문자열은 통째로 바꾸고, 원제목을 포함한 긴 문자열은 그 부분만 바꿉니다(D3).
@@ -135,19 +165,22 @@ namespace GRC2.Harmony
                 {
                     value = songTitle;
                 }
-                else if (!string.IsNullOrEmpty(currentOriginalTitle) &&
-                         !string.Equals(currentOriginalTitle, songTitle, StringComparison.Ordinal) &&
-                         value.IndexOf(currentOriginalTitle, StringComparison.Ordinal) >= 0)
+                else
                 {
+                    string currentOriginalTitle = ResolveCurrentOriginalTitle();
+                    if (string.IsNullOrEmpty(currentOriginalTitle) ||
+                        value.Length < currentOriginalTitle.Length ||
+                        string.Equals(currentOriginalTitle, songTitle, StringComparison.Ordinal) ||
+                        value.IndexOf(currentOriginalTitle, StringComparison.Ordinal) < 0)
+                    {
+                        return;
+                    }
+
                     string replaced = ReplaceOriginalTitleSafely(value, currentOriginalTitle, songTitle);
                     if (string.Equals(replaced, value, StringComparison.Ordinal))
                         return;
 
                     value = replaced;
-                }
-                else
-                {
-                    return;
                 }
 
                 Helpers.ModLog.Verbose($"[TextPatch] ✅ 텍스트 교체: '{oldValue}' -> '{value}'");

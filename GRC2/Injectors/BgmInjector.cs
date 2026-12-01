@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using IntiCreates;
 using MelonLoader;
-using UnityEngine;
 using GRC2.Helpers;
 
 namespace GRC2.Injectors

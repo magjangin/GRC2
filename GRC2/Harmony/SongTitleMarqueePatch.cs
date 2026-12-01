@@ -3,7 +3,6 @@ using System;
 using GRC2.Core;
 using HarmonyLib;
 using IntiCreates;
-using MelonLoader;
 using TMPro;
 
 namespace GRC2.Harmony
@@ -19,6 +18,7 @@ namespace GRC2.Harmony
         private static readonly LazyFieldRef<cMusicSelectSceneSelectingMusicUI, TextMeshProUGUI> MusicNameText =
             new LazyFieldRef<cMusicSelectSceneSelectingMusicUI, TextMeshProUGUI>("mMusicNameText");
 
+        [HarmonyPostfix]
         private static void Postfix(cMusicSelectSceneSelectingMusicUI __instance)
         {
             // 곡 선택 커서가 움직일 때마다 불리므로 필드가 없으면 경고를 반복하지 않고 조용히 넘어갑니다(경고는 LazyFieldRef가 한 번).

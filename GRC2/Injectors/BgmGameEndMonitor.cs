@@ -19,18 +19,31 @@ namespace GRC2.Injectors
             new LazyFieldRef<cFairyModeNotesManager, FairyNoteEditorLoader.NoteCreateData[]>("mFairyNoteCreateDataArray");
 
         private static float _targetFinishTime = 0f;
+        private static float _bgmLength = 0f;
+        private static int _clipSamples = 0;
+        private static float _lastNoteTime = 0f;
 
         public static float GetTargetFinishTime()
         {
             return _targetFinishTime;
         }
 
+        public static void GetFinishDetails(out float bgmLength, out int clipSamples, out float lastNoteTime)
+        {
+            bgmLength = _bgmLength;
+            clipSamples = _clipSamples;
+            lastNoteTime = _lastNoteTime;
+        }
+
         public static void Reset()
         {
             _targetFinishTime = 0f;
+            _bgmLength = 0f;
+            _clipSamples = 0;
+            _lastNoteTime = 0f;
         }
 
-        public static void SetFinishTime(float newBgmLength)
+        public static void SetFinishTime(float newBgmLength, int clipSamples = 0)
         {
             try
             {
@@ -38,6 +51,9 @@ namespace GRC2.Injectors
 
                 // 종료 시간은 BGM 길이와 마지막 노트 시간 중 더 큰 값 사용
                 float finishTime = Math.Max(newBgmLength, lastNoteTime);
+                _bgmLength = newBgmLength;
+                _clipSamples = clipSamples;
+                _lastNoteTime = lastNoteTime;
                 _targetFinishTime = finishTime;
 
                 MelonLogger.Msg($"[BgmFinishTimeManager] 게임 종료 시간 설정: {finishTime:F3}초 (BGM: {newBgmLength:F3}초, 마지막 노트: {lastNoteTime:F3}초)");
@@ -115,7 +131,14 @@ namespace GRC2.Injectors
         /// </summary>
         public static void AdjustMusicDataOnSceneLoad()
         {
-            BgmFinishTimeManager.Reset();
+            try
+            {
+                BgmFinishTimeManager.Reset();
+            }
+            catch (Exception ex)
+            {
+                ModLog.WarningThrottled("bgm-end-reset", $"[BgmGameEndMonitor] 종료 시간 초기화 오류: {ex.Message}");
+            }
         }
 
         /// <summary>
@@ -124,15 +147,22 @@ namespace GRC2.Injectors
         [HarmonyPostfix]
         public static void MonitorGameEndPostfix(cRythmGameManager __instance, ref IEnumerator __result)
         {
-            if (__instance == null ||
-                __result == null ||
-                !CustomAssetManager.ShouldInjectCustomContent() ||
-                !HasCurrentBgmFile())
+            try
             {
-                return;
-            }
+                if (__instance == null ||
+                    __result == null ||
+                    !CustomAssetManager.ShouldInjectCustomContent() ||
+                    !HasCurrentBgmFile())
+                {
+                    return;
+                }
 
-            __result = WaitForTimingAndRunOriginal(__instance, __result);
+                __result = WaitForTimingAndRunOriginal(__instance, __result);
+            }
+            catch (Exception ex)
+            {
+                ErrorLogger.LogWarning(ex, "[BgmGameEndMonitor]", "coMonitorGameEnd 후킹 오류");
+            }
         }
 
         /// <summary>
@@ -144,19 +174,32 @@ namespace GRC2.Injectors
             return !string.IsNullOrEmpty(bgmFile) && File.Exists(bgmFile);
         }
 
+        private static float SafeGetTargetFinishTime()
+        {
+            try
+            {
+                return BgmFinishTimeManager.GetTargetFinishTime();
+            }
+            catch (Exception ex)
+            {
+                ModLog.WarningThrottled("bgm-end-read", $"[BgmGameEndMonitor] 종료 시간 조회 오류: {ex.Message}");
+                return 0f;
+            }
+        }
+
         private static IEnumerator WaitForTimingAndRunOriginal(cRythmGameManager manager, IEnumerator original)
         {
             float remaining = TimingWaitTimeout;
             while (remaining > 0f &&
                    CustomAssetManager.ShouldInjectCustomContent() &&
-                   BgmFinishTimeManager.GetTargetFinishTime() <= 0f)
+                   SafeGetTargetFinishTime() <= 0f)
             {
                 float delta = Time.unscaledDeltaTime;
                 remaining -= delta > 0f ? delta : 0.02f;
                 yield return null;
             }
 
-            float targetTime = BgmFinishTimeManager.GetTargetFinishTime();
+            float targetTime = SafeGetTargetFinishTime();
             if (targetTime > 0f)
             {
                 ApplyTargetTime(manager, targetTime);
@@ -191,29 +234,36 @@ namespace GRC2.Injectors
                 if (musicData == null)
                     return;
 
-                int endSample = ToSample(targetTime);
+                BgmFinishTimeManager.GetFinishDetails(out float bgmLength, out int clipSamples, out float lastNoteTime);
+                if (bgmLength <= 0f)
+                    bgmLength = targetTime;
 
-                musicData.musicFadeOutStartSample = ToSample(Math.Max(0f, targetTime - 1f));
-                musicData.musicFadeOutEndSample = endSample;
-                musicData.screenFadeOutStartSample = ToSample(Math.Max(0f, targetTime - 1.5f));
-                musicData.screenFadeOutEndSample = endSample;
+                var notesManager = UnityEngine.Object.FindObjectOfType<cFairyModeNotesManager>();
+                int startSampleOffset = notesManager != null
+                    ? notesManager.getRhythmGameStartSample()
+                    : musicData.offset;
+
+                var window = BgmFinishTimePolicy.CalculateFadeSamples(
+                    bgmLength,
+                    clipSamples,
+                    lastNoteTime,
+                    startSampleOffset);
+
+                if (window.ClampedToAudioLength)
+                {
+                    MelonLogger.Warning(
+                        $"[BgmGameEndMonitor] 마지막 노트({lastNoteTime:F3}초)가 오디오 종료 도달 한계를 넘어 페이드 종료 샘플을 오디오 길이 안쪽({NoteSampleTime.ToSeconds(window.ScreenFadeEnd):F3}초)으로 보정했습니다.");
+                }
+
+                musicData.musicFadeOutStartSample = window.MusicFadeStart;
+                musicData.musicFadeOutEndSample = window.MusicFadeEnd;
+                musicData.screenFadeOutStartSample = window.ScreenFadeStart;
+                musicData.screenFadeOutEndSample = window.ScreenFadeEnd;
             }
             catch (Exception ex)
             {
                 MelonLogger.Warning($"[BgmGameEndMonitor] 종료 샘플 적용 실패: {ex.Message}");
             }
-        }
-
-        private static int ToSample(float seconds)
-        {
-            if (float.IsNaN(seconds) || seconds <= 0f)
-                return 0;
-
-            // 비정상적으로 긴 BGM에서 int 오버플로 대신 상한으로 잘라냅니다.
-            if (seconds >= int.MaxValue / (double)NoteSampleTime.SampleRate)
-                return int.MaxValue;
-
-            return NoteSampleTime.ToSamples(seconds);
         }
     }
 }

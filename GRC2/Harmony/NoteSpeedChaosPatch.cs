@@ -62,12 +62,18 @@ namespace GRC2.Harmony
             [HarmonyPrefix]
             private static void Prefix()
             {
-                // 기능이 꺼진 뒤에도 이전 곡의 NoteCreateData 참조가 남지 않게 항상 비웁니다.
-                if (NoteMultipliers.Count > 0)
-                    NoteMultipliers.Clear();
-                if (LaneMultipliers.Count > 0)
-                    LaneMultipliers.Clear();
+                ClearSceneCache();
             }
+        }
+
+        /// <summary>플레이 씬 이탈 또는 새 곡 시작 시 파괴된 NoteCreateData 참조를 비웁니다.</summary>
+        public static void ClearSceneCache()
+        {
+            // 기능이 꺼진 뒤에도 이전 곡의 NoteCreateData 참조가 남지 않게 항상 비웁니다.
+            if (NoteMultipliers.Count > 0)
+                NoteMultipliers.Clear();
+            if (LaneMultipliers.Count > 0)
+                LaneMultipliers.Clear();
         }
 
         private static float GetLaneMultiplier(NoteLaneLeftRight lane, NoteSubLaneType subLane)

@@ -4,6 +4,29 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.8.3] - 2026-12-01
+
+### 버그 수정 및 안정성 강화
+
+- **결과 화면 리트라이(Retry) 시 Addressables 크래시 해결 (`ResultSceneUpdaterPatch`).** `initializePreFade` 진입 시 커스텀 `MusicID`를 세이브 갱신에만 쓴 뒤 `Postfix`에서 원본 템플릿 `MusicID`로 복원해, 리트라이 시 `FairyModeScene`이 존재하지 않는 `"PCD_RHYTHM_54"` Addressable 키를 조회하며 멈추던 문제를 해결했습니다. 또한 `PathHelper.GetFullPathOrNull` 적용 및 코루틴 내 아트워크 대기/적용 구간 `try/catch` 격리를 추가했습니다.
+- **곡 종료 무한 대기(`coMonitorGameEnd`)·BGM 조기 재생·BGA 준비 중 BGM 타임아웃 해결 (`BgmFinishTimePolicy`, `BgmGameEndMonitor`, `BgmLoader`, `BgmBgaInjector`).** 마지막 노트가 BGM 길이를 넘거나 오프셋이 음수일 때도 오디오 종료 샘플 안전 여유(`SafetyMarginSamples = 12000`) 안쪽에서 `currentJudgeSample > screenFadeEndSample`이 반드시 성립하도록 클램프하고 1.5초 미만 곡의 0-나눗셈을 방지했습니다. 또한 `BgmLoader`가 프리게임 화면 중 조기 재생하지 않도록 `wasPlaying`일 때만 재개하며, `BgmBgaInjector`가 BGM 주입을 BGA 디코더 준비 대기보다 먼저 실행하도록 순서를 바로잡았습니다.
+- **플레이 씬 아트워크 캐시 히트 불일치·무이미지 앨범 누수·CPU RAM 점유 수정 (`CustomAssetManager`, `PlaySceneArtworkInjector`).** `GetCurrentAlbumArtwork()`를 도입해 캐시 히트 시에도 선택 참조를 갱신하고, 이미지가 없는 앨범은 이전 곡 아트워크를 비우며, 80ms 디바운스 전 빠른 진입 시 즉시 로드합니다. `LoadCustomArtwork`에 `LoadImage(..., true)`(`markNonReadable`)를 적용해 CPU 측 비압축 픽셀 버퍼를 즉시 해제했습니다.
+- **곡 선택 프리뷰·팝업 취소·씬 전환 정적 참조 누수 수정 (`AudioClipPatch`, `PreviewAudioManager`, `GameFlowHooks`, `JudgmentBarPatch`, `NoteSpeedChaosPatch`, `SceneDetector`).** BGM 없는 커스텀 곡 선택 시 `CustomBgmPlayer.Cleanup()` 호출, `RestoreMutedAudioSources()`의 재사용 풀 `AudioSource` 덮어쓰기 가드, 시작 확인 팝업 취소 시 `mCurentMusicId` 원복 코루틴 래퍼를 적용했습니다. 플레이 씬 이탈 시 `JudgmentBarPatch`/`NoteSpeedChaosPatch`의 씬 객체 참조를 비우고, `MelonColor` ARGB 인자 순서를 `(255, 0, 255, 255)`(불투명 Cyan)로 바로잡았습니다.
+
+### 업데이트 내성 강화
+
+- **`GameCompatibility` 정적 생성자(`.cctor`) 연쇄 마비 격리 및 `SceneDetector` 진입점 분리.** `ConstantContracts`/`FieldContracts`를 `Lazy` 지연 생성으로 전환하고 `LogStartupReport` 각 단계를 개별 `try/catch`로 격리해 게임 타입 하나가 삭제돼도 `SetModReferenceScan`·`RecordHookFailure`·나머지 진단이 마비되지 않게 했습니다. `PauseInputHelper`를 `SceneDetector` 밖으로 분리해 `MelonMod` 진입점의 게임 타입 결합을 제거하고, `FairyNoteEditorLoader.MusicData` 5개 필드를 `FieldContracts`(총 51개)에 등록했습니다.
+- **초기화 로그 순서 및 훅 방어 보강.** `CustomKeySettings.Initialize`를 `InitializeHarmony()` 앞으로 옮겨 `VerboseLog=1`이 Harmony·호환성 스캔 로그에도 적용되게 했고, `FontFallback.EnsureInstalled`를 `_isInitialized` 이후로 이동했습니다. `SteamApiHijacker.GetCurrentGameLanguagePatch`가 `SteamInitResult == null`에서도 OS 언어로 폴백하게 수정하고, `AutoPlayPatch`/`RecordBlockPatch`/`SongTitleMarqueePatch` 예외 방어를 보강했습니다.
+
+### 성능 최적화 및 정리
+
+- **`TextPatch` 원제목 조회 캐싱 및 단축 검사.** 앨범/ID별 원제목을 캐시해 점수·콤보 갱신마다 반복되던 딕셔너리 3회 조회와 짧은 문자열 부분 검색을 제거했습니다.
+- **`SceneDetector.OnUpdate` 폴링 경량화.** 플레이 씬 중 `CustomKeySettings.PollFileChange()`를 건너뛰고 단일 `GetLastWriteTimeUtc` 호출로 이중 파일 stat을 줄였으며, `ParseBool` 중복 파싱·일반 씬 `BgmBgaInjector` 무의미 코루틴 시작·미사용 `using` 지시문을 정리했습니다.
+
+### 검증
+
+- 게임 PC에서 빌드(경고 0)·단위 테스트 276개 통과(`AuditRound14Tests` 신규 8개 포함: `BgmFinishTimePolicy` 클램프/오프셋/짧은 곡/NaN, `SteamApiHijacker` null/false/true 폴백, `TextPatch` 캐시 무효화, `MusicData` 5개 필드 계약, `MelonColor` ARGB). **인게임 실행은 하지 않았습니다.**
+
 ## [0.8.2] - 2026-11-30
 
 ### 버그 수정 및 안정성 강화

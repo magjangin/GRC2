@@ -4,7 +4,6 @@ using HarmonyLib;
 using IntiCreates;
 using IntiCreates.RythmGame;
 using IntiCreates.RythmGame.FairyMode;
-using MelonLoader;
 
 namespace GRC2.Harmony
 {
@@ -40,6 +39,12 @@ namespace GRC2.Harmony
             new LazyFieldRef<cFairyModeNotesManager, int>("tap_badJudgeRange");
 
         private static cFairyModeNotesManager _rangeSource;
+
+        /// <summary>플레이 씬 이탈 시 파괴된 매니저 객체 참조를 비웁니다.</summary>
+        public static void ClearSceneReferences()
+        {
+            _rangeSource = null;
+        }
 
         /// <summary>AllPerfect(JudgePerfectPatch)가 등급을 PERFECT로 바꾸기 전에 실제 등급을 잡아 둡니다.</summary>
         [HarmonyPrefix]
