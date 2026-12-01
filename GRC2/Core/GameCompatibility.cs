@@ -101,11 +101,18 @@ namespace GRC2.Core
         private static ConstantContract ConstContract(Type owner, string fieldName, int expected)
             => new ConstantContract(owner.Name, fieldName, expected, () => RuntimeConstValue(owner, fieldName));
 
+        private static readonly Lazy<ConstantContract[]> _constantContracts =
+            new Lazy<ConstantContract[]>(BuildConstantContracts, System.Threading.LazyThreadSafetyMode.PublicationOnly);
+
         /// <summary>
         /// 모드 코드가 이름으로 쓰는 게임 enum 멤버·const 전부. 소스에서 새 게임 enum 멤버를 쓰면
         /// <c>ConstantContracts_CoverEveryGameEnumMemberInSource</c> 테스트가 여기 한 줄 넣으라고 실패합니다.
+        /// 정적 생성자(.cctor)에서 typeof(게임타입)을 평가하면 타입 하나가 사라졌을 때 SetModReferenceScan·RecordHookFailure까지
+        /// TypeInitializationException으로 마비되므로 지연 생성합니다.
         /// </summary>
-        public static readonly ConstantContract[] ConstantContracts =
+        public static ConstantContract[] ConstantContracts => _constantContracts.Value;
+
+        private static ConstantContract[] BuildConstantContracts() => new[]
         {
             // MusicID 범위(CustomMusicIdRegistry): 512 = 세이브 경계, 8000 이상 = 튜토리얼·미리보기 전용.
             EnumContract<soRythmGameMusicDataMap.MusicID>("SAVEABLE_ID_END", 512),
@@ -187,7 +194,19 @@ namespace GRC2.Core
         /// <summary>상수 계약 중 깨진 것을 설명 문자열로 돌려줍니다.</summary>
         public static List<string> FindBrokenConstantContracts()
         {
-            return ConstantContracts.Where(c => c.IsBroken).Select(c => c.ToString()).ToList();
+            var broken = new List<string>();
+            foreach (var contract in ConstantContracts)
+            {
+                int? actual = contract.Actual;
+                if (actual != contract.Expected)
+                {
+                    broken.Add(actual.HasValue
+                        ? $"{contract.Description}: 기대 {contract.Expected}, 현재 {actual.Value}"
+                        : $"{contract.Description}: 기대 {contract.Expected}, 현재 없음(이름이 바뀌었거나 삭제됨)");
+                }
+            }
+
+            return broken;
         }
         public struct FieldContract
         {
@@ -205,7 +224,12 @@ namespace GRC2.Core
             public override string ToString() => $"{Owner.Name}.{Name} ({FieldType.Name})";
         }
 
-        public static readonly FieldContract[] FieldContracts =
+        private static readonly Lazy<FieldContract[]> _fieldContracts =
+            new Lazy<FieldContract[]>(BuildFieldContracts, System.Threading.LazyThreadSafetyMode.PublicationOnly);
+
+        public static FieldContract[] FieldContracts => _fieldContracts.Value;
+
+        private static FieldContract[] BuildFieldContracts() => new[]
         {
             new FieldContract(typeof(cRythmGameManager), "mPauseMenuWork", typeof(cRythmGamePauseMenuHud)),
             new FieldContract(typeof(cRythmGameManager), "mRythmGameMusicData", typeof(FairyNoteEditorLoader.MusicData)),
@@ -240,6 +264,12 @@ namespace GRC2.Core
             new FieldContract(typeof(soRythmGameMusicDataMap.MusicData), "id", typeof(soRythmGameMusicDataMap.MusicID)),
             new FieldContract(typeof(soRythmGameMusicDataMap.MusicData), "charactorID", typeof(IntiCreates.PCD.MainCharactor)),
             new FieldContract(typeof(soRythmGameMusicDataMap.MusicData), "movieClipFileName", typeof(string)),
+            // 곡 종료·페이드 샘플 데이터(FairyNoteEditorLoader.MusicData): BgmGameEndMonitor가 직접 쓰는 필드 보호 (14차 감사)
+            new FieldContract(typeof(FairyNoteEditorLoader.MusicData), "musicFadeOutStartSample", typeof(int)),
+            new FieldContract(typeof(FairyNoteEditorLoader.MusicData), "musicFadeOutEndSample", typeof(int)),
+            new FieldContract(typeof(FairyNoteEditorLoader.MusicData), "screenFadeOutStartSample", typeof(int)),
+            new FieldContract(typeof(FairyNoteEditorLoader.MusicData), "screenFadeOutEndSample", typeof(int)),
+            new FieldContract(typeof(FairyNoteEditorLoader.MusicData), "offset", typeof(int)),
             // 게임 노트 데이터(FairyNoteEditorLoader.NoteCreateData): 노트 생성·주입 핵심 필드 보호 (R11·R16)
             new FieldContract(typeof(FairyNoteEditorLoader.NoteCreateData), "perfectSample", typeof(int)),
             new FieldContract(typeof(FairyNoteEditorLoader.NoteCreateData), "laneLeftRightID", typeof(NoteLaneLeftRight)),
@@ -362,16 +392,29 @@ namespace GRC2.Core
         /// <summary>시작 점검 결과를 로그로 남깁니다. 어떤 예외도 밖으로 내보내지 않습니다.</summary>
         public static void LogStartupReport(string gameFolder)
         {
-            try
-            {
-                int problems = 0;
+            int problems = 0;
 
+            void RunStep(string label, Action step)
+            {
+                try { step(); }
+                catch (Exception ex)
+                {
+                    problems++;
+                    MelonLogger.Warning($"[호환성] {label} 점검 중 예외(무시하고 계속): {ex.Message}");
+                }
+            }
+
+            RunStep("훅 실패 목록", () =>
+            {
                 foreach (var failure in _hookFailures)
                 {
                     problems++;
                     MelonLogger.Error($"[호환성] 훅 적용 실패: {failure} - 이 기능이 꺼졌습니다(대상 메서드 이름·시그니처 변경 의심, HOOK_MAP.md).");
                 }
+            });
 
+            RunStep("Steam Build ID", () =>
+            {
                 var buildId = SteamBuildInfo.ReadInstalledBuildId(gameFolder);
                 if (buildId == null)
                 {
@@ -386,7 +429,10 @@ namespace GRC2.Core
                 {
                     MelonLogger.Msg($"[호환성] Steam Build ID {buildId} - 검증된 빌드와 같습니다.");
                 }
+            });
 
+            RunStep("MelonLoader/Unity 버전", () =>
+            {
                 // 게임 파일이 그대로여도 MelonLoader·Unity가 바뀌면 훅·TMP·영상 동작이 달라질 수 있습니다(2026-11-24).
                 string melonVersion = RuntimeMelonLoaderVersion();
                 if (melonVersion != null && melonVersion != TestedMelonLoaderVersion)
@@ -401,28 +447,44 @@ namespace GRC2.Core
                     problems++;
                     MelonLogger.Warning($"[호환성] Unity {unityVersion}가 검증 버전 {TestedUnityVersion}과 다릅니다(게임 엔진 업데이트).");
                 }
+            });
 
+            RunStep("어셈블리 MVID", () =>
+            {
                 var mvid = typeof(cRythmGameManager).Assembly.ManifestModule.ModuleVersionId.ToString();
                 if (!string.Equals(mvid, TestedAssemblyMvid, StringComparison.OrdinalIgnoreCase))
                 {
                     problems++;
                     MelonLogger.Warning($"[호환성] Assembly-CSharp가 검증본과 다릅니다: MVID {mvid} (검증 {TestedAssemblyMvid}).");
                 }
+            });
 
+            int fieldCount = 0;
+            RunStep("필드 계약", () =>
+            {
+                fieldCount = FieldContracts.Length;
                 var broken = FindBrokenFieldContracts();
                 foreach (var message in broken)
                 {
                     problems++;
                     MelonLogger.Error($"[호환성] 게임 필드 불일치: {message}");
                 }
+            });
 
+            int constantCount = 0;
+            RunStep("상수 계약", () =>
+            {
+                constantCount = ConstantContracts.Length;
                 var brokenConstants = FindBrokenConstantContracts();
                 foreach (var message in brokenConstants)
                 {
                     problems++;
                     MelonLogger.Error($"[호환성] 게임 상수 불일치: {message}");
                 }
+            });
 
+            RunStep("커스텀 MusicID 시작 번호", () =>
+            {
                 // 커스텀 ID 시작 번호는 원본 곡 수에 따라 런타임에 정해집니다. 게임에 곡이 추가되면 모든 커스텀 곡 ID가 밀리고,
                 // 예전 커스텀 곡 기록(BlockSave=0)이 남은 세이브 칸을 새 원본 곡이 물려받습니다(알려진_문제 C4 남은 한계).
                 int customStart = CustomMusicIdRegistry.Start;
@@ -432,7 +494,10 @@ namespace GRC2.Core
                     MelonLogger.Warning($"[호환성] 커스텀 MusicID 시작 번호가 {TestedCustomMusicIdStart} → {customStart}로 바뀌었습니다(원본 곡 추가). " +
                         $"세이브 칸 {TestedCustomMusicIdStart}~{customStart - 1}에 예전 커스텀 곡 기록이 남아 있으면 새 원본 곡 기록처럼 보일 수 있습니다.");
                 }
+            });
 
+            RunStep("씬 이름", () =>
+            {
                 // 씬 이름은 분기 조건이라 바뀌면 BGM/BGA 주입·기록 차단·제목 치환이 조용히 꺼집니다(2026-11-25, R6).
                 var buildScenes = ReadBuildSceneNames();
                 if (buildScenes.Count == 0)
@@ -447,23 +512,31 @@ namespace GRC2.Core
                         MelonLogger.Error($"[호환성] 게임 씬 '{missing}'이(가) 없습니다(이름 변경 의심). 이 씬에 걸린 분기가 꺼집니다. 현재 씬: {string.Join(", ", buildScenes)}");
                     }
                 }
+            });
 
+            RunStep("모드 참조", () =>
+            {
                 // 코드로 직접 쓴 게임 멤버(필드 계약 밖)가 아직 있는지(2026-11-29, R12).
                 problems += LogModReferenceScan();
+            });
 
+            try
+            {
                 if (problems == 0)
                 {
                     var scan = ModReferenceScan;
                     string references = scan == null ? "" : $", 게임 참조 {scan.GameReferences}개";
-                    MelonLogger.Msg($"[호환성] 점검 통과 (필드 {FieldContracts.Length}개, 상수 {ConstantContracts.Length}개, 씬 {GameSceneNames.ExactNames.Length + 1}개{references}, 훅 클래스 전부 적용).");
+                    MelonLogger.Msg($"[호환성] 점검 통과 (필드 {fieldCount}개, 상수 {constantCount}개, 씬 {GameSceneNames.ExactNames.Length + 1}개{references}, 훅 클래스 전부 적용).");
                 }
                 else
+                {
                     MelonLogger.Warning($"[호환성] 문제 {problems}건. 곡 선택·결과 화면 등 일부 기능이 동작하지 않을 수 있습니다. " +
                         "HOOK_MAP.md와 AGENTS.md의 '업데이트 대응 절차'를 따라 훅 시그니처부터 다시 확인하세요.");
+                }
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[호환성] 점검 중 예외(무시하고 계속): {ex.Message}");
+                MelonLogger.Warning($"[호환성] 요약 로그 작성 중 예외(무시하고 계속): {ex.Message}");
             }
         }
     }

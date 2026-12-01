@@ -15,6 +15,7 @@ namespace GRC2.Core
         private static UnityEngine.UI.Image _cachedArtWorkImage = null;
         private static int _lastSceneHash = 0;
         private static object _artworkInjectionCoroutine = null; // 아트워크 주입 코루틴 참조
+        private static int _injectionGeneration = 0;
 
         /// <summary>
         /// 아트워크 주입 코루틴 시작 (중복 방지)
@@ -35,7 +36,8 @@ namespace GRC2.Core
                 _artworkInjectionCoroutine = null;
             }
 
-            _artworkInjectionCoroutine = MelonLoader.MelonCoroutines.Start(InjectArtworkInPlaySceneCoroutine());
+            int generation = ++_injectionGeneration;
+            _artworkInjectionCoroutine = MelonLoader.MelonCoroutines.Start(InjectArtworkInPlaySceneCoroutine(generation));
         }
 
         /// <summary>
@@ -55,10 +57,10 @@ namespace GRC2.Core
         {
             try
             {
-                if (CustomAssetManager.IsSceneWhereInjectionDisallowed())
+                if (!CustomAssetManager.ShouldInjectCustomContent())
                     return;
 
-                Sprite customSprite = CustomAssetManager.GetCustomArtwork();
+                Sprite customSprite = CustomAssetManager.GetCurrentAlbumArtwork();
                 if (customSprite == null)
                 {
                     return;
@@ -94,7 +96,7 @@ namespace GRC2.Core
         /// <summary>
         /// 플레이 씬에서 커스텀 아트워크 주입 코루틴 (최적화 버전)
         /// </summary>
-        private static IEnumerator InjectArtworkInPlaySceneCoroutine()
+        private static IEnumerator InjectArtworkInPlaySceneCoroutine(int generation)
         {
             try
             {
@@ -105,7 +107,7 @@ namespace GRC2.Core
 
                 try
                 {
-                    Sprite customSprite = CustomAssetManager.GetCustomArtwork();
+                    Sprite customSprite = CustomAssetManager.GetCurrentAlbumArtwork();
                     if (customSprite == null)
                     {
                         yield break;
@@ -143,8 +145,9 @@ namespace GRC2.Core
             }
             finally
             {
-                // 코루틴 참조 해제
-                _artworkInjectionCoroutine = null;
+                // 새 코루틴이 이미 시작된 경우에는 자기 참조일 때만 해제합니다.
+                if (generation == _injectionGeneration)
+                    _artworkInjectionCoroutine = null;
             }
         }
     }

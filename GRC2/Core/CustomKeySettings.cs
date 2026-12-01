@@ -165,6 +165,9 @@ namespace GRC2.Core
             }
         }
 
+        // 미존재 파일에 대해 File.GetLastWriteTimeUtc는 1601-01-01T00:00:00Z를 반환합니다.
+        private static readonly DateTime MissingFileWriteTimeUtc = new DateTime(1601, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
         /// <summary>
         /// 설정 파일이 수정됐는지 확인해 한 번만 알립니다. 값은 건드리지 않습니다.
         /// 실제 반영은 다음 플레이 씬에 진입할 때 <see cref="Reload"/>에서 이뤄집니다.
@@ -176,12 +179,14 @@ namespace GRC2.Core
 
             try
             {
-                if (!File.Exists(_filePath))
-                    return;
-
                 var writeTimeUtc = GetWriteTimeUtcOrDefault(_filePath);
-                if (writeTimeUtc == _loadedWriteTimeUtc || writeTimeUtc == _announcedWriteTimeUtc)
+                if (writeTimeUtc == DateTime.MinValue ||
+                    writeTimeUtc == MissingFileWriteTimeUtc ||
+                    writeTimeUtc == _loadedWriteTimeUtc ||
+                    writeTimeUtc == _announcedWriteTimeUtc)
+                {
                     return;
+                }
 
                 _announcedWriteTimeUtc = writeTimeUtc;
                 MelonLogger.Msg("[CustomKeySettings] 설정 파일 변경 감지 - 다음 플레이부터 적용됩니다.");
@@ -353,10 +358,13 @@ namespace GRC2.Core
             if (!values.TryGetValue(key, out var raw))
                 return fallback;
 
-            if (!string.IsNullOrWhiteSpace(raw) && !TryParseBoolKeyword(raw, out _))
+            if (TryParseBoolKeyword(raw, out bool value))
+                return value;
+
+            if (!string.IsNullOrWhiteSpace(raw))
                 MelonLogger.Warning($"[CustomKeySettings] {key}={raw} 은(는) 알 수 없는 값이라 기본값 {fallback}을 씁니다.");
 
-            return ParseBool(raw, fallback);
+            return fallback;
         }
 
         public static bool ParseBool(string raw, bool fallback)

@@ -5,7 +5,6 @@ using GRC2.Helpers;
 using GRC2.Harmony;
 using GRC2.Injectors;
 using GRC2.Parsers;
-using GRC2.Converters;
 using HarmonyLib;
 using MelonLoader;
 using UnityEngine;
@@ -73,10 +72,6 @@ namespace GRC2.Core
                 phase.Restart();
             }
 
-            // 모드 어셈블리의 HarmonyPatch 특성을 한 번에 등록합니다.
-            InitializeHarmony();
-            Mark("Harmony");
-
             try
             {
                 // Application.dataPath는 "게임폴더/게임명_Data"이므로 한 단계 위가 게임 설치 폴더입니다.
@@ -84,6 +79,20 @@ namespace GRC2.Core
                 _gameFolder = gameFolder;
                 _hwaFolderPath = Path.Combine(gameFolder, "hwa");
                 MelonLogger.Msg($"[SceneDetector] 게임 폴더: {gameFolder}");
+
+                // 상세 로그 여부(VerboseLog)가 Harmony·호환성 스캔 로그에도 바로 적용되도록 설정을 가장 먼저 읽습니다.
+                CustomKeySettings.Initialize(gameFolder);
+
+                // 모드 어셈블리의 HarmonyPatch 특성을 등록합니다. 실패해도 시작 진단 로그는 남도록 격리합니다.
+                try
+                {
+                    InitializeHarmony();
+                }
+                catch (Exception harmonyEx)
+                {
+                    ErrorLogger.LogException(harmonyEx, "[SceneDetector]", "Harmony 초기화 중 예외");
+                }
+                Mark("Harmony");
 
                 // 게임 업데이트 내성: 빌드 ID, 어셈블리 MVID, 이름으로 접근하는 필드를 점검해 로그 한 곳에 모읍니다(진단 전용).
                 GameCompatibility.LogStartupReport(gameFolder);
@@ -95,9 +104,6 @@ namespace GRC2.Core
                     MelonLogger.Msg($"[SceneDetector] hwa 폴더 생성: {_hwaFolderPath}");
                 }
 
-                // AutoPlay/판정조작/VerboseLog 등 설정(savecustomkey 폴더). 이후에는 씬이 바뀔 때마다 Reload로 다시 읽습니다.
-                // 상세 로그 여부가 여기서 정해지므로 앨범 스캔보다 먼저 읽습니다.
-                CustomKeySettings.Initialize(gameFolder);
                 CustomMusicIdRegistry.Initialize(gameFolder);
 
                 // 하위 단계 하나가 예외를 내도 _isInitialized가 켜지도록 감쌉니다(H12).
@@ -137,13 +143,14 @@ namespace GRC2.Core
         {
             if (!_isInitialized) return;
 
-            PollCustomKeySettingsFile();
+            if (!BgmBgaInjector.IsPlayScene())
+                PollCustomKeySettingsFile();
 
             if (!_pauseInputDisabled && BgmBgaInjector.IsPlayScene())
             {
                 try
                 {
-                    HandlePauseKeyInput();
+                    PauseInputHelper.HandlePauseKeyInput();
                 }
                 catch (Exception ex)
                 {
@@ -307,61 +314,6 @@ namespace GRC2.Core
         }
 
         private static bool HasPatchAttributes(Type type) => HarmonyPatchClasses.IsPatchClass(type);
-
-        #endregion
-
-        #region 플레이 씬에서 Space/ESC 키 입력 시 일시정지 메뉴를 여닫는 처리
-
-        // 진입점 클래스의 정적 초기화에서 필드 이름 조회가 던지면(게임 업데이트로 필드가 바뀐 경우) 모드 전체가 로드되지 않습니다.
-        // 그래서 처음 쓸 때 한 번만 조회하고(LazyFieldRef), 실패하면 일시정지 단축키 일부만 꺼집니다.
-        private static readonly LazyFieldRef<IntiCreates.cRythmGameManager, IntiCreates.cRythmGamePauseMenuHud> PauseMenuWorkRef =
-            new LazyFieldRef<IntiCreates.cRythmGameManager, IntiCreates.cRythmGamePauseMenuHud>("mPauseMenuWork");
-
-        private static IntiCreates.cRythmGamePauseMenuHud GetPauseMenuWork(IntiCreates.cRythmGameManager manager)
-        {
-            return PauseMenuWorkRef.IsAvailable ? PauseMenuWorkRef[manager] : null;
-        }
-
-        private static void HandlePauseKeyInput()
-        {
-            if (!Input.GetKeyDown(KeyCode.Space) && !Input.GetKeyDown(KeyCode.Escape))
-            {
-                return;
-            }
-
-            try
-            {
-                var manager = UnityEngine.Object.FindObjectOfType<IntiCreates.cRythmGameManager>();
-                if (manager == null)
-                    return;
-
-                bool isPausing = manager.mIsPausing;
-                var pauseMenuWork = GetPauseMenuWork(manager);
-
-                if (isPausing && pauseMenuWork != null)
-                {
-                    // 이미 일시정지 메뉴가 열린 상태라면 계속하기(Unpause) 시도
-                    if (pauseMenuWork.getState() == IntiCreates.cRythmGamePauseMenuHud.State.Active)
-                    {
-                        pauseMenuWork.requestPushContinueButton();
-                        MelonLogger.Msg("[SceneDetector] ⏯️ 키 입력 (Space/ESC) -> 일시정지 해제 (Continue)");
-                        return;
-                    }
-                }
-
-                if (!isPausing)
-                {
-                    // 원본은 로딩·시작·클리어 연출 중에 일시정지 버튼을 잠급니다. 예전에는 여기서 잠금을 강제로 풀었기 때문에
-                    // 그 구간에서도 Space/Esc로 메뉴가 열렸습니다(H13). 이제 잠금은 그대로 두고, 원본 requestPause가 스스로 판단합니다.
-                    manager.requestPause();
-                    MelonLogger.Msg("[SceneDetector] ⏸️ 키 입력 (Space/ESC) -> 일시정지 요청 (원본이 잠금 상태면 무시됨)");
-                }
-            }
-            catch (Exception ex)
-            {
-                ErrorLogger.LogException(ex, "[SceneDetector]", "Pause 키 처리 오류");
-            }
-        }
 
         #endregion
 
@@ -539,15 +491,15 @@ namespace GRC2.Core
             MelonLogger.Msg($"[SceneDetector] 씬 로드: {sceneName} (BuildIndex: {buildIndex})");
             TextPatch.OnSceneLoaded(sceneName);
 
-            // 게임 폰트에 없는 글자(간체 한자 등)를 시스템 폰트로 그리게 TMP 전역 fallback을 붙입니다.
-            // 처음 한 번만 폰트를 만들고, 이후에는 목록에 붙어 있는지만 확인합니다.
-            FontFallback.EnsureInstalled(_gameFolder);
-
             if (!_isInitialized)
             {
                 MelonLogger.Warning("[SceneDetector] 아직 초기화되지 않았습니다.");
                 return;
             }
+
+            // 게임 폰트에 없는 글자(간체 한자 등)를 시스템 폰트로 그리게 TMP 전역 fallback을 붙입니다.
+            // 처음 한 번만 폰트를 만들고, 이후에는 목록에 붙어 있는지만 확인합니다.
+            FontFallback.EnsureInstalled(_gameFolder);
 
             // 설정 파일을 여기서 다시 읽어 이번 플레이부터 반영합니다. 씬 로드는 곡이 진행 중이
             // 아닌 게 확실한 경계이고 createAllNote보다 확실히 먼저이므로, AutoPlay/판정조작처럼
@@ -556,6 +508,14 @@ namespace GRC2.Core
             if (sceneName != ResultSceneName)
             {
                 CustomKeySettings.Reload();
+            }
+
+            if (sceneName != GameSceneNames.FairyMode &&
+                sceneName != GameSceneNames.PlayMovie &&
+                sceneName != GameSceneNames.RenderCutin)
+            {
+                JudgmentBarPatch.ClearSceneReferences();
+                NoteSpeedChaosPatch.ClearSceneCache();
             }
 
             try
@@ -621,16 +581,12 @@ namespace GRC2.Core
                 return;
             }
 
-            MelonLogger.Msg($"[SceneDetector] 알 수 없는 씬: {sceneName} - 게임 플레이 씬일 수 있습니다");
+            ModLog.Verbose($"[SceneDetector] 씬 확인: {sceneName} (일반 씬)");
             if (BgmBgaInjector.IsPlayScene())
             {
                 ModLog.Verbose($"[SceneDetector] 플레이 씬 상태 감지: {sceneName}");
                 if (CustomAssetManager.ShouldInjectCustomContent())
                     InjectCurrentAlbumIfCustomSelected();
-            }
-            else
-            {
-                BgmBgaInjector.StartInjection(isPlayScene: false);
             }
         }
 
@@ -660,5 +616,58 @@ namespace GRC2.Core
         }
 
         #endregion
+    }
+
+    /// <summary>
+    /// 일시정지 키 입력 처리를 MelonMod 진입점 클래스(SceneDetector) 밖으로 분리해,
+    /// 게임 업데이트로 게임 타입이 바뀌어도 모드 진입점 로드 자체가 막히지 않게 합니다.
+    /// </summary>
+    internal static class PauseInputHelper
+    {
+        private static readonly LazyFieldRef<IntiCreates.cRythmGameManager, IntiCreates.cRythmGamePauseMenuHud> PauseMenuWorkRef =
+            new LazyFieldRef<IntiCreates.cRythmGameManager, IntiCreates.cRythmGamePauseMenuHud>("mPauseMenuWork");
+
+        private static IntiCreates.cRythmGamePauseMenuHud GetPauseMenuWork(IntiCreates.cRythmGameManager manager)
+        {
+            return PauseMenuWorkRef.IsAvailable ? PauseMenuWorkRef[manager] : null;
+        }
+
+        public static void HandlePauseKeyInput()
+        {
+            if (!Input.GetKeyDown(KeyCode.Space) && !Input.GetKeyDown(KeyCode.Escape))
+            {
+                return;
+            }
+
+            try
+            {
+                var manager = UnityEngine.Object.FindObjectOfType<IntiCreates.cRythmGameManager>();
+                if (manager == null)
+                    return;
+
+                bool isPausing = manager.mIsPausing;
+                var pauseMenuWork = GetPauseMenuWork(manager);
+
+                if (isPausing && pauseMenuWork != null)
+                {
+                    if (pauseMenuWork.getState() == IntiCreates.cRythmGamePauseMenuHud.State.Active)
+                    {
+                        pauseMenuWork.requestPushContinueButton();
+                        MelonLogger.Msg("[SceneDetector] ⏯️ 키 입력 (Space/ESC) -> 일시정지 해제 (Continue)");
+                        return;
+                    }
+                }
+
+                if (!isPausing)
+                {
+                    manager.requestPause();
+                    MelonLogger.Msg("[SceneDetector] ⏸️ 키 입력 (Space/ESC) -> 일시정지 요청 (원본이 잠금 상태면 무시됨)");
+                }
+            }
+            catch (Exception ex)
+            {
+                ErrorLogger.LogException(ex, "[SceneDetector]", "Pause 키 처리 오류");
+            }
+        }
     }
 }

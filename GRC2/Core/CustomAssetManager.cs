@@ -53,7 +53,8 @@ namespace GRC2.Core
             {
                 byte[] imageData = File.ReadAllBytes(normalizedPath);
                 Texture2D texture = new Texture2D(2, 2);
-                if (!texture.LoadImage(imageData))
+                // CPU 측 비압축 픽셀 버퍼를 즉시 해제해 RAM 점유를 줄입니다(비동기 경로와 동일).
+                if (!texture.LoadImage(imageData, true))
                 {
                     UnityEngine.Object.Destroy(texture);
                     return;
@@ -329,6 +330,33 @@ namespace GRC2.Core
         }
 
         public static Sprite GetCustomArtwork() => customArtworkSprite;
+
+        /// <summary>
+        /// 현재 선택된 앨범의 아트워크를 반환합니다.
+        /// 캐시 히트 시 선택 참조를 갱신하고, 이미지가 없으면 null로 비워 이전 곡 아트워크 누수를 막습니다.
+        /// 디바운스 완료 전 빠르게 플레이에 진입했을 때는 동기 로드로 즉시 확보합니다.
+        /// </summary>
+        public static Sprite GetCurrentAlbumArtwork()
+        {
+            string imageFile = AlbumManager.GetCurrentImageFile();
+            string normalizedPath = PathHelper.GetExistingFullPathOrNull(imageFile);
+            if (normalizedPath == null)
+            {
+                customArtworkSprite = null;
+                return null;
+            }
+
+            if (TryGetCustomArtwork(normalizedPath, out Sprite cached))
+            {
+                SelectArtwork(cached);
+                return cached;
+            }
+
+            customArtworkSprite = null;
+            LoadCustomArtwork(normalizedPath);
+            return customArtworkSprite;
+        }
+
         public static void SetCustomChartSelected(bool selected) =>
             isCustomChartSelected = selected;
         public static bool IsCustomChartSelected() => isCustomChartSelected;

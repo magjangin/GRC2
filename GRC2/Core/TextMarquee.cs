@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using GRC2.Helpers;
 using MelonLoader;
 using TMPro;

@@ -30,13 +30,13 @@ using MelonLoader;
 //      빌드 번호
 //      수정 버전
 //
-[assembly: AssemblyVersion("0.8.2.0")]
-[assembly: AssemblyFileVersion("0.8.2.0")]
+[assembly: AssemblyVersion("0.8.3.0")]
+[assembly: AssemblyFileVersion("0.8.3.0")]
 
 // MelonLoader 모드 정보
-[assembly: MelonInfo(typeof(GRC2.Core.SceneDetector), "GUNVOLT RECORDS Cychronicle", "0.8.2", "화영왕")]
+[assembly: MelonInfo(typeof(GRC2.Core.SceneDetector), "GUNVOLT RECORDS Cychronicle", "0.8.3", "화영왕")]
 [assembly: MelonGame("INTI CREATES", "GUNVOLT RECORDS Cychronicle")]
-[assembly: MelonColor(0, 255, 255, 255)] // Cyan (R, G, B, A)
+[assembly: MelonColor(255, 0, 255, 255)] // Cyan (A, R, G, B)
 
 // MelonLoader는 기본으로 모드 어셈블리의 [HarmonyPatch]를 자동 적용합니다. 모드도 SceneDetector.InitializeHarmony에서
 // 직접 적용(실패 시 클래스별 격리)하므로, 이 특성이 없으면 모든 훅이 두 번 걸립니다(알려진_문제 P4: 노트 변환 2회,

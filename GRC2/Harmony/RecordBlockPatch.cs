@@ -103,7 +103,16 @@ namespace GRC2.Harmony
 
                 // 필드가 사라져도 아래 기록 원복은 계속해야 하므로 이 줄만 건너뜁니다.
                 if (__instance != null && OldHighScoreRef.IsAvailable)
-                    OldHighScoreRef[__instance] = 0;
+                {
+                    try
+                    {
+                        OldHighScoreRef[__instance] = 0;
+                    }
+                    catch (Exception ex)
+                    {
+                        ErrorLogger.LogWarning(ex, "[RecordBlockPatch]", "이전 하이스코어 초기화 오류");
+                    }
+                }
 
                 if (__state == null)
                     return;
@@ -139,8 +148,17 @@ namespace GRC2.Harmony
             [HarmonyPrefix]
             private static void Prefix(cRythmGameResultSceneUpdater __instance)
             {
-                if (__instance != null && ShouldBlock && OldHighScoreRef.IsAvailable)
+                if (__instance == null || !ShouldBlock || !OldHighScoreRef.IsAvailable)
+                    return;
+
+                try
+                {
                     OldHighScoreRef[__instance] = 0;
+                }
+                catch (Exception ex)
+                {
+                    ErrorLogger.LogWarning(ex, "[RecordBlockPatch]", "결과 애니메이션 이전 하이스코어 초기화 오류");
+                }
             }
         }
 
