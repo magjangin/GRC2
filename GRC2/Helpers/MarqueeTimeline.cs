@@ -26,15 +26,20 @@ namespace GRC2.Helpers
 
         public MarqueeTimeline(float startDelay = DefaultStartDelay, float endHold = DefaultEndHold, float speed = DefaultSpeed)
         {
-            StartDelay = startDelay;
-            EndHold = endHold;
-            Speed = speed;
+            StartDelay = IsFiniteNonNegative(startDelay) ? startDelay : DefaultStartDelay;
+            EndHold = IsFiniteNonNegative(endHold) ? endHold : DefaultEndHold;
+            Speed = !float.IsNaN(speed) && !float.IsInfinity(speed) && speed > 0f ? speed : DefaultSpeed;
+        }
+
+        private static bool IsFiniteNonNegative(float value)
+        {
+            return !float.IsNaN(value) && !float.IsInfinity(value) && value >= 0f;
         }
 
         /// <summary>새 글자로 처음부터 다시 시작합니다.</summary>
         public void Reset(float distance)
         {
-            Distance = distance > 0f ? distance : 0f;
+            Distance = !float.IsNaN(distance) && !float.IsInfinity(distance) && distance > 0f ? distance : 0f;
             Offset = 0f;
             _phase = 0;
             _timer = 0f;

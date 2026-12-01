@@ -275,12 +275,12 @@ namespace GRC2.Core
                     return true;
                 }
 
-                MelonLogger.Msg($"[AlbumManager] MusicID로 앨범을 찾을 수 없습니다: {musicID}");
+                SafeLogMsg($"[AlbumManager] MusicID로 앨범을 찾을 수 없습니다: {musicID}");
                 return false;
             }
             catch (Exception ex)
             {
-                MelonLogger.Error($"[AlbumManager] MusicID로 앨범 선택 오류: {ex.Message}");
+                SafeLogError($"[AlbumManager] MusicID로 앨범 선택 오류: {ex.Message}");
                 return false;
             }
         }
@@ -334,7 +334,11 @@ namespace GRC2.Core
             {
                 _musicIdToOriginalTitleMap.TryGetValue(musicID, out string previousTitle);
                 _musicIdToOriginalTitleMap[musicID] = originalTitle;
-                if (previousTitle != originalTitle)
+                if (previousTitle == null)
+                {
+                    _allOriginalTitles.Add(originalTitle);
+                }
+                else if (!string.Equals(previousTitle, originalTitle, StringComparison.Ordinal))
                 {
                     RebuildOriginalTitleSet();
                 }
@@ -382,6 +386,29 @@ namespace GRC2.Core
         {
             try
             {
+                // 같은 hwa 경로를 재스캔할 때 기존 (앨범 키 -> MusicID) 매핑과 선택 앨범 키를 기억해
+                // initializePreDataLoad의 getIsUsableMusicID(lastPlayedMusicID)가 커서를 초기화하지 않게 합니다.
+                var previousIdsByKey = new Dictionary<string, MusicID>(StringComparer.OrdinalIgnoreCase);
+                string previousSelectedKey = null;
+                bool sameRoot = !string.IsNullOrEmpty(_hwaRootPath) &&
+                    !string.IsNullOrEmpty(hwaFolderPath) &&
+                    string.Equals(_hwaRootPath, hwaFolderPath, StringComparison.OrdinalIgnoreCase);
+
+                if (sameRoot)
+                {
+                    foreach (var kvp in _musicIdToAlbumMap)
+                    {
+                        if (kvp.Value != null && !string.IsNullOrEmpty(kvp.Value.AlbumFolderPath))
+                        {
+                            string key = GetAlbumKey(kvp.Value.AlbumFolderPath, _hwaRootPath);
+                            previousIdsByKey[key] = kvp.Key;
+                        }
+                    }
+
+                    if (_currentAlbum != null && !string.IsNullOrEmpty(_currentAlbum.AlbumFolderPath))
+                        previousSelectedKey = GetAlbumKey(_currentAlbum.AlbumFolderPath, _hwaRootPath);
+                }
+
                 _albums.Clear();
                 AlbumsVersion++;
                 _currentAlbum = null;
@@ -391,12 +418,12 @@ namespace GRC2.Core
                 _allOriginalTitles.Clear();
                 _albumToMusicId.Clear();
 
-                MelonLogger.Msg("[AlbumManager] 앨범 폴더 스캔 시작");
+                SafeLogMsg("[AlbumManager] 앨범 폴더 스캔 시작");
 
                 _hwaRootPath = hwaFolderPath;
                 if (!Directory.Exists(hwaFolderPath))
                 {
-                    MelonLogger.Warning($"[AlbumManager] hwa 폴더가 없습니다: {hwaFolderPath}");
+                    SafeLogWarning($"[AlbumManager] hwa 폴더가 없습니다: {hwaFolderPath}");
                     return;
                 }
 
@@ -405,12 +432,26 @@ namespace GRC2.Core
                     RegisterScannedAlbum(albumFolder, hwaFolderPath);
                 }
 
-                SelectDefaultAlbum();
+                foreach (var kvp in previousIdsByKey)
+                {
+                    if (_albums.TryGetValue(kvp.Key, out var rescannedAlbum))
+                        RegisterMusicIDToAlbum(kvp.Value, rescannedAlbum);
+                }
+
+                if (!string.IsNullOrEmpty(previousSelectedKey) &&
+                    _albums.TryGetValue(previousSelectedKey, out var previousAlbum))
+                {
+                    SelectAlbum(previousAlbum.AlbumFolderPath);
+                }
+                else
+                {
+                    SelectDefaultAlbum();
+                }
             }
             catch (Exception ex)
             {
-                MelonLogger.Error($"[AlbumManager] 앨범 스캔 오류: {ex.Message}");
-                MelonLogger.Error(ex.StackTrace);
+                SafeLogError($"[AlbumManager] 앨범 스캔 오류: {ex.Message}");
+                SafeLogError(ex.StackTrace);
             }
         }
 
@@ -469,13 +510,21 @@ namespace GRC2.Core
                     .Where(d => !string.Equals(d.Name, FallbackFontCandidates.UserFontFolderName, StringComparison.OrdinalIgnoreCase))
                     .OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase))
                 {
-                    MixFolder(dir);
+                    try
+                    {
+                        MixFolder(dir);
+                    }
+                    catch (Exception subEx)
+                    {
+                        // 한 하위 폴더의 권한/잠금 오류 때문에 나머지 폴더의 핫리로드가 멈추지 않게 격리합니다.
+                        Mix("err:" + dir.Name + ":" + subEx.GetType().Name);
+                    }
                 }
                 return hash;
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[AlbumManager] hwa 폴더 지문 계산 실패: {ex.Message}");
+                SafeLogWarning($"[AlbumManager] hwa 폴더 지문 계산 실패: {ex.Message}");
                 return 0;
             }
         }
@@ -487,7 +536,7 @@ namespace GRC2.Core
                 .Where(dir => !string.Equals(Path.GetFileName(dir), FallbackFontCandidates.UserFontFolderName, StringComparison.OrdinalIgnoreCase))
                 .ToList();
             albumFolders.Add(hwaFolderPath);
-            MelonLogger.Msg($"[AlbumManager] {albumFolders.Count}개 앨범 폴더 발견");
+            SafeLogMsg($"[AlbumManager] {albumFolders.Count}개 앨범 폴더 발견");
             return albumFolders;
         }
 
@@ -515,13 +564,16 @@ namespace GRC2.Core
                 return;
             }
 
-            var sorted = GetAlbumsSortedByKey();
-            AlbumInfo defaultAlbum = _albums.TryGetValue(RootAlbumKey, out var rootAlbum)
-                ? rootAlbum
-                : (sorted.Count > 0 ? sorted[0].Value : null);
-            if (defaultAlbum != null)
+            if (_albums.TryGetValue(RootAlbumKey, out var rootAlbum))
             {
-                SelectAlbum(defaultAlbum.AlbumFolderPath);
+                SelectAlbum(rootAlbum.AlbumFolderPath);
+                return;
+            }
+
+            var sorted = GetAlbumsSortedByKey();
+            if (sorted.Count > 0 && sorted[0].Value != null)
+            {
+                SelectAlbum(sorted[0].Value.AlbumFolderPath);
             }
         }
 
@@ -564,7 +616,7 @@ namespace GRC2.Core
             }
             catch (Exception ex)
             {
-                MelonLogger.Error($"[AlbumManager] 앨범 폴더 스캔 오류 ({albumFolderPath}): {ex.Message}");
+                SafeLogError($"[AlbumManager] 앨범 폴더 스캔 오류 ({albumFolderPath}): {ex.Message}");
                 return null;
             }
         }
@@ -706,16 +758,16 @@ namespace GRC2.Core
                 if (album != null)
                 {
                     _currentAlbum = album;
-                    MelonLogger.Msg($"[AlbumManager] 앨범 선택: {album.AlbumName} ({album.AlbumFolderPath})");
+                    SafeLogMsg($"[AlbumManager] 앨범 선택: {album.AlbumName} ({album.AlbumFolderPath})");
                     return true;
                 }
 
-                MelonLogger.Warning($"[AlbumManager] 앨범을 찾을 수 없습니다: {albumFolderPath}");
+                SafeLogWarning($"[AlbumManager] 앨범을 찾을 수 없습니다: {albumFolderPath}");
                 return false;
             }
             catch (Exception ex)
             {
-                MelonLogger.Error($"[AlbumManager] 앨범 선택 오류: {ex.Message}");
+                SafeLogError($"[AlbumManager] 앨범 선택 오류: {ex.Message}");
                 return false;
             }
         }
@@ -745,6 +797,24 @@ namespace GRC2.Core
             }
 
             return album;
+        }
+
+        private static void SafeLogMsg(string message)
+        {
+            try { MelonLogger.Msg(message); }
+            catch { }
+        }
+
+        private static void SafeLogWarning(string message)
+        {
+            try { MelonLogger.Warning(message); }
+            catch { }
+        }
+
+        private static void SafeLogError(string message)
+        {
+            try { MelonLogger.Error(message); }
+            catch { }
         }
 
         #endregion

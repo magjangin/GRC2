@@ -26,8 +26,6 @@ namespace GRC2.Helpers
             _fieldName = fieldName;
         }
 
-        public string FieldName => _fieldName;
-
         /// <summary>필드를 찾았는지 확인합니다(처음 부를 때 조회). 못 찾으면 경고를 한 번 남기고 false입니다.</summary>
         public bool IsAvailable => TryResolve() != null;
 
@@ -39,6 +37,9 @@ namespace GRC2.Helpers
         {
             get
             {
+                if (instance == null)
+                    throw new ArgumentNullException(nameof(instance));
+
                 var fieldRef = TryResolve();
                 if (fieldRef == null)
                     throw new MissingFieldException(typeof(T).FullName, _fieldName);
@@ -61,9 +62,11 @@ namespace GRC2.Helpers
             catch (Exception ex)
             {
                 _error = ex;
-                MelonLogger.Warning(
+                string message =
                     $"[호환성] {typeof(T).Name}.{_fieldName} 필드를 찾지 못해 이 필드를 쓰는 기능만 꺼집니다 " +
-                    $"(게임 업데이트 의심, 업데이트_대응_가이드.md 참고): {ex.Message}");
+                    $"(게임 업데이트 의심, 업데이트_대응_가이드.md 참고): {ex.Message}";
+                try { MelonLogger.Warning(message); }
+                catch { Console.Error.WriteLine(message); }
                 return null;
             }
         }

@@ -74,12 +74,20 @@ namespace GRC2.Helpers
             double secondsSinceSeek,
             bool canSetSpeed)
         {
+            if (IsNonFinite(bgmTime) || IsNonFinite(videoTime))
+                return new BgaSyncDecision(BgaSyncAction.Hold, 0.0, 1f, 0.0);
+
             double expected = ExpectedVideoTime(bgmTime, videoLength);
             double drift = WrapDrift(videoTime - expected, videoLength);
+            if (IsNonFinite(drift))
+                return new BgaSyncDecision(BgaSyncAction.Hold, expected, 1f, 0.0);
 
             // 첫 틱은 BGM이 흐르는지 아직 모릅니다. 아무것도 하지 않고 다음 틱에 봅니다.
             if (previousBgmTime == null)
                 return new BgaSyncDecision(BgaSyncAction.None, expected, 1f, drift);
+
+            if (IsNonFinite(previousBgmTime.Value))
+                return new BgaSyncDecision(BgaSyncAction.Hold, expected, 1f, drift);
 
             bool bgmAdvancing = bgmTime - previousBgmTime.Value > AdvanceEpsilon;
             if (!bgmAdvancing)
@@ -88,14 +96,14 @@ namespace GRC2.Helpers
                 return new BgaSyncDecision(BgaSyncAction.Hold, expected, 1f, drift);
             }
 
+            if (secondsSinceSeek < SeekSettleSeconds)
+                return new BgaSyncDecision(BgaSyncAction.None, expected, 1f, drift);
+
             if (!videoPlaying)
             {
                 // 멈춰 두었던 영상을 BGM 시각에서 다시 시작합니다.
                 return new BgaSyncDecision(BgaSyncAction.Seek, expected, 1f, drift);
             }
-
-            if (secondsSinceSeek < SeekSettleSeconds)
-                return new BgaSyncDecision(BgaSyncAction.None, expected, 1f, drift);
 
             double absDrift = Math.Abs(drift);
             if (absDrift >= SeekThreshold || !canSetSpeed && absDrift >= SeekThreshold / 2)
@@ -111,11 +119,13 @@ namespace GRC2.Helpers
             return new BgaSyncDecision(BgaSyncAction.AdjustSpeed, expected, speed, drift);
         }
 
+        private static bool IsNonFinite(double value) => double.IsNaN(value) || double.IsInfinity(value);
+
         /// <summary>BGM 시각에 맞는 영상 시각. 영상이 BGM보다 짧으면 루프합니다.</summary>
         public static double ExpectedVideoTime(double bgmTime, double videoLength)
         {
-            if (bgmTime < 0) bgmTime = 0;
-            if (videoLength <= 0) return bgmTime;
+            if (IsNonFinite(bgmTime) || bgmTime < 0) bgmTime = 0;
+            if (IsNonFinite(videoLength) || videoLength <= 0) return bgmTime;
             double t = bgmTime % videoLength;
             return t < 0 ? t + videoLength : t;
         }

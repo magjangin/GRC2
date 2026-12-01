@@ -16,9 +16,10 @@ namespace GRC2.Parsers
     {
         // 정규식 캐싱 (성능 최적화)
         // 헤더 명령(#BPM, #WAV)은 대소문자를 구분하지 않습니다(#wav001도 같은 키로 봅니다).
-        private static readonly Regex BpmRegex = new Regex(@"^#BPM\s+([0-9.]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        // #BPM: 140 콜론 표기를 허용하고, 토큰 전체를 잡아 TryParseBpm에 넘깁니다.
+        private static readonly Regex BpmRegex = new Regex(@"^#BPM(?::|\s)\s*(\S+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         // #BPMxx 뒤의 콜론은 있어도 되고 없어도 됩니다(표준은 공백 구분, E1).
-        private static readonly Regex BpmIndexRegex = new Regex(@"^#BPM([0-9A-Fa-f]{2})(?::|\s)\s*([0-9.]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex BpmIndexRegex = new Regex(@"^#BPM([0-9A-Fa-f]{2})(?::|\s)\s*(\S+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         // [0-9]인 이유: .NET의 \d는 전각·아랍 숫자 같은 유니코드 숫자도 잡아 int.Parse가 던지고, 그러면 파일의 노트를
         // 전부 버립니다(2026-11-25, SourceRulesTests가 \d를 막음).
         private static readonly Regex MeasureRegex = new Regex(@"^#([0-9]{3})([0-9]{2}):", RegexOptions.Compiled);
@@ -59,9 +60,21 @@ namespace GRC2.Parsers
                 // 파일 전체를 다 읽지 못한 경우 멀티바이트 문자 중간 절단을 피하기 위해 마지막 개행까지만 디코딩합니다.
                 if (fs.Length > bytesRead)
                 {
-                    int lastNewline = Array.LastIndexOf(buffer, (byte)'\n', bytesRead - 1);
-                    if (lastNewline > 0)
-                        bytesRead = lastNewline + 1;
+                    bool isUtf16Le = bytesRead >= 2 && buffer[0] == 0xFF && buffer[1] == 0xFE;
+                    bool isUtf16Be = bytesRead >= 2 && buffer[0] == 0xFE && buffer[1] == 0xFF;
+                    if (isUtf16Le || isUtf16Be)
+                    {
+                        bytesRead &= ~1;
+                        int lastUtf16Newline = FindLastUtf16NewlineByteEnd(buffer, bytesRead, isUtf16Le);
+                        if (lastUtf16Newline > 2)
+                            bytesRead = lastUtf16Newline;
+                    }
+                    else
+                    {
+                        int lastNewline = Array.LastIndexOf(buffer, (byte)'\n', bytesRead - 1);
+                        if (lastNewline > 0)
+                            bytesRead = lastNewline + 1;
+                    }
                 }
             }
 
@@ -73,6 +86,18 @@ namespace GRC2.Parsers
 
             string text = Helpers.TextFileDecoder.Decode(buffer, out _);
             return ExtractHeaderMetadata(text);
+        }
+
+        private static int FindLastUtf16NewlineByteEnd(byte[] buffer, int evenLength, bool isLittleEndian)
+        {
+            byte lo = isLittleEndian ? (byte)'\n' : (byte)0;
+            byte hi = isLittleEndian ? (byte)0 : (byte)'\n';
+            for (int i = evenLength - 2; i >= 2; i -= 2)
+            {
+                if (buffer[i] == lo && buffer[i + 1] == hi)
+                    return i + 2;
+            }
+            return -1;
         }
 
         public static (string Title, string Artist) ExtractHeaderMetadata(string text)
@@ -87,7 +112,8 @@ namespace GRC2.Parsers
             {
                 string line;
                 int linesRead = 0;
-                while ((line = reader.ReadLine()) != null && linesRead++ < 200)
+                // #WAV 정의가 200줄을 넘는 차트도 #TITLE/#ARTIST까지 읽을 수 있도록 마디 데이터 전까지 최대 2000줄을 스캔합니다.
+                while ((line = reader.ReadLine()) != null && linesRead++ < 2000)
                 {
                     if (string.IsNullOrWhiteSpace(line)) continue;
                     var trimmed = line.TrimStart();
@@ -116,10 +142,7 @@ namespace GRC2.Parsers
                     }
 
                     // 마디 데이터(#xxx01: 등)가 나오기 시작하면 헤더 영역이 끝난 것이므로 중단
-                    if (trimmed.Length >= 6 && trimmed[0] == '#' &&
-                        trimmed[1] >= '0' && trimmed[1] <= '9' &&
-                        trimmed[2] >= '0' && trimmed[2] <= '9' &&
-                        trimmed[3] >= '0' && trimmed[3] <= '9')
+                    if (IsMeasureDataLine(trimmed))
                     {
                         break;
                     }
@@ -127,6 +150,14 @@ namespace GRC2.Parsers
             }
 
             return (title, artist);
+        }
+
+        private static bool IsMeasureDataLine(string trimmed)
+        {
+            return trimmed.Length >= 6 && trimmed[0] == '#' &&
+                   trimmed[1] >= '0' && trimmed[1] <= '9' &&
+                   trimmed[2] >= '0' && trimmed[2] <= '9' &&
+                   trimmed[3] >= '0' && trimmed[3] <= '9';
         }
 
         /// <summary>
@@ -186,7 +217,7 @@ namespace GRC2.Parsers
                 var measureStartTicks = measureLengths.Count > 0 ? BuildMeasureStartTicks(measureLengths, 1000) : null;
 
                 // 2단계: 노트 데이터 파싱
-                ParseNotes(lines, notes, baseBpm, baseFreq, bpmIndexTable, bpmChanges, noteValueWidth, measureLengths, measureStartTicks);
+                ParseNotes(lines, notes, baseBpm, bpmIndexTable, bpmChanges, noteValueWidth, measureLengths, measureStartTicks);
 
                 // 노트 순서 무결성 보장: 마디 정의가 뒤섞인 파일이라도 Tick 순으로 정렬 (P30).
                 // 같은 Tick의 노트(동시 노트)는 파일 순서를 지켜야 하므로 안정 정렬을 씁니다(P34: List.Sort는 순서를 뒤섞음).
@@ -199,7 +230,7 @@ namespace GRC2.Parsers
                 FairyNoteProcessor.MatchFairyNotes(notes);
 
                 // 5단계: 시간 계산
-                CalculateNoteTimes(notes, baseBpm, baseFreq, bpmChanges);
+                CalculateNoteTimes(notes, baseFreq, bpmChanges);
 
                 // 6단계: 페어리 노트 2차 보정 (시간 기반)
                 FairyNoteProcessor.ReconcileFairyNotes(notes);
@@ -239,6 +270,8 @@ namespace GRC2.Parsers
                 var trimmed = line.TrimStart();
                 if (trimmed.StartsWith("//", StringComparison.Ordinal))
                     continue;
+                if (!trimmed.StartsWith("#WAV", StringComparison.OrdinalIgnoreCase))
+                    continue;
 
                 var wavMatch = WavKeyRegex.Match(trimmed);
                 if (wavMatch.Success && wavMatch.Groups[1].Value.Length == 3)
@@ -271,13 +304,16 @@ namespace GRC2.Parsers
 
             foreach (var line in lines)
             {
-                if (string.IsNullOrWhiteSpace(line) || line.StartsWith("//", StringComparison.Ordinal))
+                if (string.IsNullOrWhiteSpace(line))
+                    continue;
+                var trimmed = line.TrimStart();
+                if (trimmed.StartsWith("//", StringComparison.Ordinal))
                     continue;
 
                 // 기본 BPM 설정 (#BPM) 및 인덱스 테이블 (#BPMXX: value)
-                if (line.StartsWith("#BPM", StringComparison.OrdinalIgnoreCase))
+                if (trimmed.StartsWith("#BPM", StringComparison.OrdinalIgnoreCase))
                 {
-                    var match = BpmRegex.Match(line);
+                    var match = BpmRegex.Match(trimmed);
                     if (match.Success)
                     {
                         if (TryParseBpm(match.Groups[1].Value, out var parsedBaseBpm))
@@ -287,12 +323,12 @@ namespace GRC2.Parsers
                         }
                         else
                         {
-                            MelonLogger.Warning($"[BmsParser] BPM 값을 읽지 못해 이 줄을 무시합니다: {line.Trim()}");
+                            SafeLogWarning($"[BmsParser] BPM 값을 읽지 못해 이 줄을 무시합니다: {trimmed}");
                         }
                     }
 
                     // BPM 인덱스 테이블 (#BPMXX: value) — measure 데이터에서 hexValue로 참조됨
-                    var bpmMatch = BpmIndexRegex.Match(line);
+                    var bpmMatch = BpmIndexRegex.Match(trimmed);
                     if (bpmMatch.Success)
                     {
                         var bpmIndex = Convert.ToInt32(bpmMatch.Groups[1].Value, 16);
@@ -302,11 +338,17 @@ namespace GRC2.Parsers
                         }
                         else
                         {
-                            MelonLogger.Warning($"[BmsParser] BPM 값을 읽지 못해 이 줄을 무시합니다: {line.Trim()}");
+                            SafeLogWarning($"[BmsParser] BPM 값을 읽지 못해 이 줄을 무시합니다: {trimmed}");
                         }
                     }
                 }
             }
+        }
+
+        private static void SafeLogWarning(string message)
+        {
+            try { MelonLogger.Warning(message); }
+            catch { }
         }
 
         /// <summary>
@@ -319,17 +361,20 @@ namespace GRC2.Parsers
 
             foreach (var line in lines)
             {
-                if (string.IsNullOrWhiteSpace(line) || line.StartsWith("//", StringComparison.Ordinal))
+                if (string.IsNullOrWhiteSpace(line))
+                    continue;
+                var trimmed = line.TrimStart();
+                if (trimmed.Length < 7 || trimmed[0] != '#' || trimmed[4] != '0' || trimmed[5] != '2' || trimmed[6] != ':')
                     continue;
 
-                var measureMatch = MeasureRegex.Match(line);
+                var measureMatch = MeasureRegex.Match(trimmed);
                 if (measureMatch.Success)
                 {
                     int measure = int.Parse(measureMatch.Groups[1].Value);
                     int channel = int.Parse(measureMatch.Groups[2].Value);
                     if (channel == 0x02)
                     {
-                        var data = line.Substring(measureMatch.Length).Trim();
+                        var data = trimmed.Substring(measureMatch.Length).Trim();
                         if (float.TryParse(data, NumberStyles.Float, CultureInfo.InvariantCulture, out float length) &&
                             length > 0f && !float.IsInfinity(length) && !float.IsNaN(length))
                         {
@@ -364,7 +409,6 @@ namespace GRC2.Parsers
             string[] lines,
             List<BmsNote> notes,
             float baseBpm,
-            float baseFreq,
             Dictionary<int, float> bpmIndexTable,
             List<BpmChange> bpmChanges,
             int noteValueWidth,
@@ -375,16 +419,19 @@ namespace GRC2.Parsers
 
             foreach (var line in lines)
             {
-                if (string.IsNullOrWhiteSpace(line) || line.StartsWith("//", StringComparison.Ordinal))
+                if (string.IsNullOrWhiteSpace(line))
+                    continue;
+                var trimmed = line.TrimStart();
+                if (trimmed.StartsWith("//", StringComparison.Ordinal) || !IsMeasureDataLine(trimmed))
                     continue;
 
                 // Measure 정의 (#XXXYY: ...)
-                var measureMatch = MeasureRegex.Match(line);
+                var measureMatch = MeasureRegex.Match(trimmed);
                 if (measureMatch.Success)
                 {
                     currentMeasure = int.Parse(measureMatch.Groups[1].Value);
                     var channel = int.Parse(measureMatch.Groups[2].Value);
-                    var data = line.Substring(measureMatch.Length).Trim();
+                    var data = trimmed.Substring(measureMatch.Length).Trim();
 
                     float startTick = (measureStartTicks != null && currentMeasure >= 0 && currentMeasure < measureStartTicks.Length)
                         ? measureStartTicks[currentMeasure]
@@ -396,7 +443,7 @@ namespace GRC2.Parsers
                     // BPM 변화 처리 (채널 03은 직접 BPM 값, 채널 08은 #BPMxx 인덱스. 04~07 BGA 채널은 건너뜁니다)
                     if (channel == 0x03 || channel == 0x08)
                     {
-                        ProcessBpmChange(channel, data, currentMeasure, baseBpm, bpmIndexTable, bpmChanges, startTick, lengthMultiplier);
+                        ProcessBpmChange(channel, data, currentMeasure, bpmIndexTable, bpmChanges, startTick, lengthMultiplier);
                     }
 
                     // 노트 채널 처리 (11-12, 14-16, 18)
@@ -422,7 +469,6 @@ namespace GRC2.Parsers
             int channel,
             string data,
             int currentMeasure,
-            float baseBpm,
             Dictionary<int, float> bpmIndexTable,
             List<BpmChange> bpmChanges,
             float measureStartTick = -1f,
@@ -448,8 +494,12 @@ namespace GRC2.Parsers
                 }
                 else
                 {
-                    // BPM 인덱스 테이블에서 실제 BPM 조회 (없으면 기본 BPM)
-                    bpmValue = (bpmIndexTable != null && bpmIndexTable.TryGetValue(value, out var v)) ? v : baseBpm;
+                    // 미정의 #BPMxx 인덱스일 때 baseBpm으로 리셋하면 선행 변속 타이밍이 모두 어긋나므로 경고 후 건너뜁니다.
+                    if (bpmIndexTable == null || !bpmIndexTable.TryGetValue(value, out bpmValue))
+                    {
+                        SafeLogWarning($"[BmsParser] 마디 {currentMeasure} 채널 08에서 정의되지 않은 #BPM{value:X2} 인덱스를 참조해 건너뜁니다.");
+                        continue;
+                    }
                 }
 
                 // measure 내 위치 반영 (0.0~1.0) 및 마디 길이 배율 적용
@@ -468,7 +518,7 @@ namespace GRC2.Parsers
         /// <summary>
         /// 노트 시간 계산
         /// </summary>
-        private static void CalculateNoteTimes(List<BmsNote> notes, float baseBpm, float baseFreq, List<BpmChange> bpmChanges)
+        private static void CalculateNoteTimes(List<BmsNote> notes, float baseFreq, List<BpmChange> bpmChanges)
         {
             // BPM 변화 리스트를 안정 정렬하고(이미 정렬돼 있거나 비어 있으면 할당 0),
             // 변화마다의 누적 시간을 미리 계산해 노트마다 이분 탐색합니다(P8).
@@ -482,9 +532,9 @@ namespace GRC2.Parsers
                 // Duration이 Tick 단위로 저장되어 있다면 Time 단위로 변환
                 if (note.Duration > 0 && (note.Type == NoteType.Hold || note.Type == NoteType.Fairy))
                 {
-                    // Duration을 Time 단위로 변환
+                    // EndNote가 연결되어 있으면 EndNote.Tick을 직접 사용해 부동소수 왕복 오차를 피합니다.
                     var startTime = note.Time;
-                    var endTick = note.Tick + note.Duration;
+                    var endTick = note.EndNote != null ? note.EndNote.Tick : (note.Tick + note.Duration);
                     var endTime = timeline.ToSeconds(endTick);
                     note.Duration = endTime - startTime;
                 }

@@ -24,7 +24,11 @@ namespace GRC2.Core
         {
             try
             {
-                var steamApps = Directory.GetParent(gameFolder)?.Parent;
+                if (string.IsNullOrWhiteSpace(gameFolder))
+                    return null;
+
+                string normalized = gameFolder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                var steamApps = Directory.GetParent(normalized)?.Parent;
                 if (steamApps == null)
                     return null;
 

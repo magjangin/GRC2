@@ -52,21 +52,34 @@ namespace GRC2.Helpers
                     result.Add(path);
             }
 
-            if (!string.IsNullOrEmpty(userFontFolder))
+            if (!string.IsNullOrEmpty(userFontFolder) && listFiles != null)
             {
                 IEnumerable<string> userFiles;
                 try { userFiles = listFiles(userFontFolder) ?? Enumerable.Empty<string>(); }
                 catch { userFiles = Enumerable.Empty<string>(); }
 
-                foreach (var file in userFiles
-                    .Where(f => UserFontExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase))
-                    .OrderBy(f => Path.GetFileName(f), StringComparer.OrdinalIgnoreCase))
+                var validFiles = new List<string>();
+                try
                 {
-                    Add(file);
+                    foreach (var f in userFiles)
+                    {
+                        if (string.IsNullOrEmpty(f)) continue;
+                        try
+                        {
+                            if (UserFontExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase))
+                                validFiles.Add(f);
+                        }
+                        catch { }
+                    }
                 }
+                catch { }
+
+                validFiles.Sort((a, b) => string.Compare(Path.GetFileName(a), Path.GetFileName(b), StringComparison.OrdinalIgnoreCase));
+                foreach (var file in validFiles)
+                    Add(file);
             }
 
-            if (!string.IsNullOrEmpty(systemFontFolder))
+            if (!string.IsNullOrEmpty(systemFontFolder) && fileExists != null)
             {
                 foreach (var name in SystemFontFiles)
                 {
@@ -81,25 +94,40 @@ namespace GRC2.Helpers
 
         /// <summary>
         /// 진단 로그용: 문자열들에서 ASCII가 아닌 글자(서로게이트 쌍은 코드 포인트 하나로)를 중복 없이 모읍니다.
+        /// 짝이 맞지 않는 단독 서로게이트(0xD800~0xDFFF)는 건너뜁니다.
         /// </summary>
         public static List<int> CollectNonAsciiCodePoints(IEnumerable<string> texts)
         {
             var seen = new HashSet<int>();
             var result = new List<int>();
+            if (texts == null) return result;
+
             foreach (var text in texts)
             {
                 if (string.IsNullOrEmpty(text)) continue;
                 for (int i = 0; i < text.Length; i++)
                 {
+                    char c = text[i];
                     int cp;
-                    if (char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+                    if (char.IsHighSurrogate(c))
                     {
-                        cp = char.ConvertToUtf32(text[i], text[i + 1]);
-                        i++;
+                        if (i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+                        {
+                            cp = char.ConvertToUtf32(c, text[i + 1]);
+                            i++;
+                        }
+                        else
+                        {
+                            continue;
+                        }
+                    }
+                    else if (char.IsLowSurrogate(c))
+                    {
+                        continue;
                     }
                     else
                     {
-                        cp = text[i];
+                        cp = c;
                     }
 
                     if (cp > 0x7F && !char.IsWhiteSpace((char)Math.Min(cp, 0xFFFF)) && seen.Add(cp))

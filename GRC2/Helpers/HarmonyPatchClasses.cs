@@ -14,7 +14,8 @@ namespace GRC2.Helpers
             BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
 
         /// <summary>
-        /// 클래스에 [HarmonyPatch]가 있거나 메서드에 Prefix/Postfix/Finalizer/Transpiler 특성이 있으면 true입니다.
+        /// 클래스에 [HarmonyPatch]/[HarmonyPatchAll]/[HarmonyReversePatch] 등 패치 특성이 있거나
+        /// 메서드에 Prefix/Postfix/Finalizer/Transpiler/TargetMethod/Prepare/Cleanup 특성이 있으면 true입니다.
         /// 특성 인자의 게임 타입이 사라지면 특성 읽기가 던지므로, 호출부는 try 안에서 불러야 합니다.
         /// </summary>
         public static bool IsPatchClass(Type type)
@@ -22,16 +23,34 @@ namespace GRC2.Helpers
             if (type == null)
                 return false;
 
-            if (type.GetCustomAttributes(typeof(HarmonyPatch), inherit: false).Length > 0)
-                return true;
+            foreach (var attribute in type.GetCustomAttributes(inherit: false))
+            {
+                if (attribute is HarmonyPatch ||
+                    attribute is HarmonyPatchAll ||
+                    attribute is HarmonyReversePatch)
+                {
+                    return true;
+                }
+            }
 
             foreach (var method in type.GetMethods(DeclaredMethods))
             {
                 foreach (var attribute in method.GetCustomAttributes(inherit: false))
                 {
-                    if (attribute is HarmonyPatch || attribute is HarmonyPrefix || attribute is HarmonyPostfix ||
-                        attribute is HarmonyFinalizer || attribute is HarmonyTranspiler)
+                    if (attribute is HarmonyPatch ||
+                        attribute is HarmonyPrefix ||
+                        attribute is HarmonyPostfix ||
+                        attribute is HarmonyFinalizer ||
+                        attribute is HarmonyTranspiler ||
+                        attribute is HarmonyReversePatch ||
+                        attribute is HarmonyILManipulator ||
+                        attribute is HarmonyTargetMethod ||
+                        attribute is HarmonyTargetMethods ||
+                        attribute is HarmonyPrepare ||
+                        attribute is HarmonyCleanup)
+                    {
                         return true;
+                    }
                 }
             }
 
