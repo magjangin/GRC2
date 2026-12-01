@@ -39,7 +39,7 @@
 
 `Injectors/BgmGameEndMonitor.cs`의 `BgmGameEndMonitor`만 예외로
 `cRythmGameManager.coMonitorGameEnd` 패치를 직접 들고 있습니다. 이 패치는
-BGM 주입이 계산한 종료 시각(`BgmFinishTimeManager`)과 같은 파일에서 상태를
+BGM 주입이 계산한 종료 시각(`BgmFinishTimePolicy`)을 쓰는 모니터 상태와 같은 파일에서
 주고받기 때문에 떼어내면 오히려 한 기능이 두 파일로 쪼개집니다.
 
 | `GRC2/` 하위 폴더 | 한 줄 |

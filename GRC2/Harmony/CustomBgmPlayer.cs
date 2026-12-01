@@ -292,6 +292,8 @@ namespace GRC2.Harmony
                 ClipCache.Remove(evictedPath);
                 if (evictedClip != null && evictedClip != clip)
                 {
+                    if (_customBgmAudioSource != null && _customBgmAudioSource.clip == evictedClip)
+                        _customBgmAudioSource.clip = null;
                     UnityEngine.Object.Destroy(evictedClip);
                 }
             }

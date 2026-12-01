@@ -17,6 +17,7 @@ namespace GRC2.Tests
     /// <summary>
     /// 13차 감사(v0.8.2) 수정·최적화·업데이트 내성 항목을 검증합니다.
     /// </summary>
+    [Collection("ModLog 전역 상태")]
     public class AuditRound13Tests
     {
         static AuditRound13Tests()
