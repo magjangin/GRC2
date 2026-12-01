@@ -474,6 +474,8 @@ Commands:
                 topN = int.Parse(args[++i]);
             else if (args[i] == "--min-lines" && i + 1 < args.Length)
                 minLines = int.Parse(args[++i]);
+            else if (args[i] == "--path" && i + 1 < args.Length)
+                targetPath = args[++i];
             else if (!args[i].StartsWith("-"))
                 targetPath = args[i];
         }
@@ -600,7 +602,24 @@ Commands:
         }
 
         string fullSrc = Path.GetFullPath(srcDir);
-        string fullOut = Path.GetFullPath(outDir);
+        string baseSrc = File.Exists(fullSrc)
+            ? (Path.GetDirectoryName(fullSrc) ?? Directory.GetCurrentDirectory())
+            : fullSrc;
+        string fullOut = Path.GetFullPath(outDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        string? rootOut = Path.GetPathRoot(fullOut)?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        string cwd = Path.GetFullPath(Directory.GetCurrentDirectory()).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        string baseSrcNorm = baseSrc.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+
+        if (string.IsNullOrEmpty(fullOut) ||
+            string.Equals(fullOut, rootOut, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(fullOut, cwd, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(fullOut, baseSrcNorm, StringComparison.OrdinalIgnoreCase) ||
+            baseSrcNorm.StartsWith(fullOut + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ||
+            cwd.StartsWith(fullOut + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        {
+            Console.Error.WriteLine($"[Error] Refusing unsafe output directory (cannot delete source, working, or root directory): {fullOut}");
+            return 1;
+        }
 
         if (Directory.Exists(fullOut))
         {
@@ -625,7 +644,7 @@ Commands:
 
         foreach (var file in files)
         {
-            string rel = Path.GetRelativePath(fullSrc, file);
+            string rel = Path.GetRelativePath(baseSrc, file);
             string targetPath = Path.Combine(fullOut, rel);
             string? targetFolder = Path.GetDirectoryName(targetPath);
             if (!string.IsNullOrEmpty(targetFolder) && !Directory.Exists(targetFolder))
@@ -648,7 +667,8 @@ Commands:
             int origLines = sourceText.Split('\n').Length;
             int skelLines = skeletonCode.Split('\n').Length;
             string relForward = rel.Replace('\\', '/');
-            summarySb.AppendLine($"- [`{relForward}`]({relForward}) : {origLines}L -> {skelLines}L");
+            string escapedRel = string.Join("/", relForward.Split('/').Select(Uri.EscapeDataString));
+            summarySb.AppendLine($"- [`{relForward}`]({escapedRel}) : {origLines}L -> {skelLines}L");
 
             processedCount++;
         }

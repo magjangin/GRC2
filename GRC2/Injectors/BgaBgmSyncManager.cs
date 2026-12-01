@@ -224,6 +224,7 @@ namespace GRC2.Injectors
                 if (_videoPlayers == null || _videoPlayers.Length == 0)
                 {
                     _isSyncing = false;
+                    _syncCoroutine = null;
                     yield break;
                 }
 
@@ -241,7 +242,7 @@ namespace GRC2.Injectors
 
                 try
                 {
-                    double bgmTime = ReadCurrentBgmTime(out _);
+                    double bgmTime = ReadCurrentBgmTime();
                     bool anyHeld = false;
 
                     for (int i = 0; i < _videoPlayers.Length; i++)
@@ -301,12 +302,15 @@ namespace GRC2.Injectors
                     _lastSeekRealtime[index] = Time.realtimeSinceStartup;
                     // 영상이 계속 재생 중이었다면 큰 차이를 바로잡은 것이니 남기고, 멈췄다 다시 시작한 것은 위의 상태 로그로 충분합니다.
                     if (wasPlaying)
-                        MelonLogger.Msg($"[BGABGMSyncHook] 재동기화(탐색): {videoPlayer.gameObject.name} BGA가 {decision.Drift:+0.000;-0.000}초 어긋나 {decision.SeekTime:F3}초로 이동 (BGM {bgmTime:F3}초)");
+                    {
+                        string vpName = videoPlayer.gameObject != null ? videoPlayer.gameObject.name : "(destroyed)";
+                        MelonLogger.Msg($"[BGABGMSyncHook] 재동기화(탐색): {vpName} BGA가 {decision.Drift:+0.000;-0.000}초 어긋나 {decision.SeekTime:F3}초로 이동 (BGM {bgmTime:F3}초)");
+                    }
                     break;
 
                 case BgaSyncAction.AdjustSpeed:
                     SetSpeed(videoPlayer, decision.PlaybackSpeed);
-                    ModLog.Verbose($"[BGABGMSyncHook] 배속 보정: {videoPlayer.gameObject.name} 차이 {decision.Drift:+0.000;-0.000}초 → 배속 {decision.PlaybackSpeed:F3}");
+                    ModLog.Verbose($"[BGABGMSyncHook] 배속 보정: {(videoPlayer.gameObject != null ? videoPlayer.gameObject.name : "(destroyed)")} 차이 {decision.Drift:+0.000;-0.000}초 → 배속 {decision.PlaybackSpeed:F3}");
                     break;
 
                 default:
@@ -321,10 +325,9 @@ namespace GRC2.Injectors
                 videoPlayer.playbackSpeed = speed;
         }
 
-        private static float ReadCurrentBgmTime(out bool isPlaying)
+        private static float ReadCurrentBgmTime()
         {
-            isPlaying = _bgmAudioSource.isPlaying;
-            if (isPlaying)
+            if (_bgmAudioSource.isPlaying)
             {
                 float time = _bgmAudioSource.time;
                 return time > 0f ? time : GetBgmTimeFromManager();
@@ -345,7 +348,8 @@ namespace GRC2.Injectors
             }
 
             _isSyncing = false;
-            RestoreNormalSpeed();
+            if (_videoPlayers != null)
+                RestoreNormalSpeed();
             _bgmAudioSource = null;
             _videoPlayers = null;
             _lastSeekRealtime = null;
@@ -362,6 +366,7 @@ namespace GRC2.Injectors
         }
 
         /// <summary>배속 보정 중에 멈췄다면 VideoPlayer를 1배속으로 되돌립니다(씬에 남아 다시 쓰일 수 있음).</summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         private static void RestoreNormalSpeed()
         {
             if (_videoPlayers == null)

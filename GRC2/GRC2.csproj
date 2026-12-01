@@ -1,15 +1,9 @@
 <?xml version='1.0' encoding='utf-8'?>
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
-    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
-    <ProjectGuid>3d3a249f-d5f7-4f00-bc94-ccf741981ef6</ProjectGuid>
-    <OutputType>Library</OutputType>
-    <AppDesignerFolder>Properties</AppDesignerFolder>
     <RootNamespace>GRC2</RootNamespace>
     <AssemblyName>GRC2</AssemblyName>
-    <TargetFrameworks>net472</TargetFrameworks>
-    <FileAlignment>512</FileAlignment>
+    <TargetFramework>net472</TargetFramework>
     <Deterministic>true</Deterministic>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <!-- net472 기본은 C# 7.3입니다. ModLog.Verbose의 보간 문자열 처리기(VerboseLogHandler)에 C# 10이 필요합니다.
@@ -23,10 +17,10 @@
   <PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
     <DebugType>pdbonly</DebugType>
     <Optimize>true</Optimize>
-    <Deterministic>true</Deterministic>
   </PropertyGroup>
   <PropertyGroup>
-    <!-- 게임 설치 폴더. build_*.bat가 /p:GamePath로 넘깁니다. 넘기지 않으면 기본 경로를 씁니다(F, H11). -->
+    <!-- 게임 설치 폴더. /p:GamePath가 없으면 GRC2_GAME_PATH 환경 변수를 먼저 보고, 그래도 없으면 기본 경로를 씁니다(F, H11). -->
+    <GamePath Condition=" '$(GamePath)' == '' ">$(GRC2_GAME_PATH)</GamePath>
     <GamePath Condition=" '$(GamePath)' == '' ">H:\GUNVOLT RECORDS Cychronicle hwa</GamePath>
     <GameManaged>$(GamePath)\GUNVOLT_RECORDS_Cychronicle_Data\Managed</GameManaged>
   </PropertyGroup>
@@ -41,9 +35,11 @@
     <Reference Include="System.Xml" />
     <Reference Include="MelonLoader">
       <HintPath>$(GamePath)\MelonLoader\net35\MelonLoader.dll</HintPath>
+      <Private>false</Private>
     </Reference>
     <Reference Include="0Harmony">
       <HintPath>$(GamePath)\MelonLoader\net35\0Harmony.dll</HintPath>
+      <Private>false</Private>
     </Reference>
     <Reference Include="Assembly-CSharp">
       <HintPath>$(GameManaged)\Assembly-CSharp.dll</HintPath>
@@ -54,7 +50,11 @@
       <Private>false</Private>
     </Reference>
     <!-- Unity: UnityEngine.*.dll, Unity.*.dll 와일드카드 참조 -->
-    <Reference Include="$(GameManaged)\UnityEngine.*.dll" />
-    <Reference Include="$(GameManaged)\Unity.*.dll" />
+    <Reference Include="$(GameManaged)\UnityEngine.*.dll">
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="$(GameManaged)\Unity.*.dll">
+      <Private>false</Private>
+    </Reference>
   </ItemGroup>
 </Project>

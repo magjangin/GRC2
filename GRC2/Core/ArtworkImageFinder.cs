@@ -13,12 +13,14 @@ namespace GRC2.Core
         public static bool IsCachedImageValid(UnityEngine.UI.Image image, int sceneHash)
         {
             return image != null &&
-                image &&
                 UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetHashCode() == sceneHash;
         }
 
         public static UnityEngine.UI.Image FindArtworkImage(string objectName = DefaultArtworkObjectName)
         {
+            if (string.IsNullOrEmpty(objectName))
+                return null;
+
             var image = FindImageByGameObjectName(objectName);
             if (image != null)
                 return image;
@@ -38,7 +40,11 @@ namespace GRC2.Core
 
         private static UnityEngine.UI.Image FindImageUnderSceneRoots(string objectName)
         {
-            var rootObjects = UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects();
+            var activeScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            if (!activeScene.IsValid())
+                return null;
+
+            var rootObjects = activeScene.GetRootGameObjects();
             foreach (var root in rootObjects)
             {
                 if (root == null)

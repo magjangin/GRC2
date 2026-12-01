@@ -383,7 +383,8 @@ namespace GRC2.Core
                     NoteArrayHooks.UpdateBmsNotes(ParsedBmsNotes);
                     MelonLogger.Msg("[SceneDetector] 현재 앨범에 BMS가 없어 노트 주입 목록을 비웠습니다.");
                 }
-                else if (_lastParsedBmsFile != currentBmsFile || ParsedBmsNotes == null || ParsedBmsNotes.Count == 0 ||
+                else if (!string.Equals(_lastParsedBmsFile, currentBmsFile, StringComparison.OrdinalIgnoreCase) ||
+                         ParsedBmsNotes == null || ParsedBmsNotes.Count == 0 ||
                          IsBmsCacheStale(currentBmsFile))
                 {
                     ModLog.Verbose($"[SceneDetector] BMS 노트 준비: {Path.GetFileName(currentBmsFile)}");
