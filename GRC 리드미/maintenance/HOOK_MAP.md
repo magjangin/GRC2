@@ -543,13 +543,14 @@ Purpose:
   `ResultSceneUpdaterPatch.InitializePreFadePrefix` (which rewrites that same
   field for the borrowed-template-song fix documented above).
 
-Scope of the save block (checked against `Decompiled/`, 2026-09-28):
+Scope of the save block (updated 2026-10-08, A1/A2):
 `requestGameDataSaveToFile` is the game's only save entry point, and
-`SavableGameData` also holds `optionData`. With `BlockSave=1` the options menu,
-main menu, gallery, sound player, and tutorial-flag saves are dropped too, and
-the boot scene's first-save loop (`cBootSceneManageObject.coSaveInitializeGameData`,
-run when the save file is missing or broken) waits for `SaveDataSaveState.Saved`
-forever. See [알려진_문제.md](알려진_문제.md) A1/A2.
+`SavableGameData` also holds `optionData`. `RecordBlockPatch.RequestSavePatch`
+restricts blocking to `RythmGameResultScene` (`IsResultScene()`), so options menu,
+gallery, sound player, and the boot scene's first-save loop
+(`cBootSceneManageObject.coSaveInitializeGameData`) save normally while result-scene
+disk writes are skipped and in-memory score/combo/playCount/badge fields are
+restored by `InitializePreFadePatch`. See [알려진_문제.md](알려진_문제.md) A1/A2.
 
 Removal risk:
 
@@ -701,8 +702,8 @@ Owner file:
 
 Patched targets:
 
-- `Steamworks.SteamAPI` initialization/lifecycle methods;
-- `Steamworks.SteamApps.BIsDlcInstalled`;
+- `Steamworks.SteamAPI` initialization/lifecycle methods (`RestartAppIfNecessary`, `Init`, `RunCallbacks`, `Shutdown`);
+- `Steamworks.SteamApps.BIsDlcInstalled`, `Steamworks.SteamApps.GetCurrentGameLanguage`;
 - `IntiCreates.Application.isDLCEnable`;
 - `IntiCreates.sAddressableDirector` DLC checks;
 - `IntiCreates.cDlcDirector` purchase check and initialization.
@@ -711,19 +712,17 @@ Purpose:
 
 - preserve the existing Steam fallback and local `DataAddon` mount behavior.
 - `cDlcDirector.Initialize` postfix registers every numeric folder under
-  `DataAddon/` (relative to the working directory, like the game itself) in
+  `DataAddon/` (relative to the game folder `Application.dataPath/..`, A6) in
   `cDlcDirector.DlcList` with its full path pre-filled, so the game's
   `coMount` treats it as already mounted and `coCheckDLC` loads its
   `catalog.json`.
 
-Current environment (2026-09-28): the game folder's `steam_api64.dll` is a
-Goldberg emulator build, so `SteamAPI.Init` succeeds and the `InitPostfix`
-fallback has never run (no `SteamAPI.Init returned false` in any log). If it
-ever runs, forcing `Init` to `true` makes `cDlcDirector.Initialize` call
-`SteamApps.GetDLCCount()` on an uninitialized API, which throws; the postfix
-above is then skipped and `sAddressableDirector` waits for
-`cDlcDirector.IsInitialize()` forever. The unpatched game tolerates a failed
-`Init` on its own. See [알려진_문제.md](알려진_문제.md) A3–A6.
+Current behavior (updated 2026-10-08 / 2026-12-01, A3/A4b): `InitPostfix` leaves
+`SteamAPI.Init` returning `false` untouched and only records `SteamInitResult`,
+skipping `RunCallbacks`/`Shutdown` when `SteamInitResult != true` and returning OS
+culture language (`SteamLanguage.FromCulture`, e.g., `"koreana"`) from
+`GetCurrentGameLanguage` whenever `SteamInitResult != true` (`null` or `false`).
+See [알려진_문제.md](알려진_문제.md) A3–A6.
 
 Removal risk:
 
@@ -753,21 +752,18 @@ Removal risk:
 
 ## Review Candidates
 
-Known, not-yet-fixed issues found in the 2026-09-28 review (with the owning file,
-evidence, and trigger conditions) are tracked in
-[알려진_문제.md](알려진_문제.md). The highest-risk ones for this map are:
+Historical 2026-09-28 high-risk review candidates (A1, A3, H4, H13) and 2026-10-04
+items (C1, H1, H14) have all been resolved and are tracked in [알려진_문제.md](알려진_문제.md):
 
-- `RecordBlockPatch.RequestSavePatch` blocks the boot scene's first save (A1);
-- `SteamApiHijacker.InitPostfix` would hang boot if Goldberg were missing (A3);
-- `SceneDetector.InitializeHarmony` uses one `PatchAll` call, so a single missing
-  patch target after a game update can leave every later patch class unapplied (H4);
-- the Space/Esc pause handler in `SceneDetector` forces the game's pause button
-  on, bypassing the loading / last-note / game-over / clear-animation guards (H13).
-
-Fixed 2026-10-04: `BgmBgaInjector` no longer keeps the previous album's BGA/BGM
-path (C1); `NoteArrayHooks` no longer injects into the Music Select option
-preview (H1); the `getIsUsableMusicID` postfix no longer leaks into the Gallery
-(H14).
+- Fixed 2026-10-08: `RecordBlockPatch.RequestSavePatch` restricted to `RythmGameResultScene` (A1/A2);
+  `SteamApiHijacker.InitPostfix` preserves `false` result without hanging boot (A3);
+  `SceneDetector.InitializeHarmony` falls back to per-class patching on `PatchAll` failure (H4);
+  Space/Esc pause handler delegates to `manager.requestPause()` without bypassing game locks (H13).
+- Fixed 2026-10-04: `BgmBgaInjector` no longer keeps the previous album's BGA/BGM
+  path (C1); `NoteArrayHooks` no longer injects into the Music Select option
+  preview (H1); the `getIsUsableMusicID` postfix no longer leaks into the Gallery
+  (H14).
+- Remaining active items: result-scene CJK `□` diagnostic (`ResultScreenDiagnostics`, gated by `VerboseLog` in upcoming cleanups; see L2 in [알려진_문제.md](알려진_문제.md)).
 
 ## Removed Diagnostic Code
 
@@ -800,6 +796,26 @@ of the current source baseline:
   replaces it, so the manifest is currently writable)
 
 ## Cleanup Log
+
+### 2026-12-01 (14th audit, v0.8.3)
+
+- `ResultSceneUpdaterPatch.InitializePreFadePrefix/Postfix`: restores borrowed template `MusicID` after `initializePreFade` so Retry loads valid Addressables keys.
+- `GameFlowHooks.CoOpenPreMusicStartWindowPrefix/Postfix`: restores `mCurentMusicId` when the pre-start popup is canceled instead of launching the rhythm game.
+- `BgmGameEndMonitor` / `BgmFinishTimePolicy` / `BgmLoader` / `BgmBgaInjector`: clamps fade samples inside reachable audio length (`SafetyMarginSamples = 12000`), starts BGM injection before BGA prepare, and avoids premature `requestPlayAudio()` during the pre-game card.
+- `AudioClipPatch` / `PreviewAudioManager`: cleans up `CustomBgmPlayer` when switching to a BGM-less custom song and guards reused pooled `AudioSource` slots on restore.
+- `GameCompatibility` / `SceneDetector` / `PauseInputHelper`: lazy-initializes contract arrays outside `.cctor`, isolates `LogStartupReport` steps, separates `PauseInputHelper` from the `MelonMod` entrypoint, initializes `CustomKeySettings` before Harmony/compatibility logging, and registers `FairyNoteEditorLoader.MusicData` fade/offset fields (51 field contracts total).
+- `SteamApiHijacker.GetCurrentGameLanguagePatch`: falls back whenever `SteamInitResult != true`.
+- `TextPatch`: caches resolved original title per album/ID and skips short HUD numeric updates.
+
+### 2026-11-25 ~ 2026-11-30 (3rd–13th audits, v0.7.2–v0.8.2)
+
+- **v0.7.2 (3rd):** BGA sync stutter fix (`BgaSyncPolicy`), `[0-9]` regex rule (`SourceRulesTests`), one-shot result-screen `□` diagnostics (`ResultScreenDiagnostics`).
+- **v0.7.3 (4th):** Startup scene-name validation (`GameSceneNames`), throttled warning logs (`ModLog.WarningThrottled`), BMS LRU cache cap (`MaxCachedBmsFiles = 8`).
+- **v0.7.4 (5th):** Offline Korean Steam language `"koreana"` (`SteamLanguage`), `MusicScrollViewHooks` song-list reuse across unchanged `AlbumsVersion`, preview cache LRU, UTF-8 warning (`TextFileDecoder`).
+- **v0.7.5 (6th):** Artwork LRU (`RecentKeys`), BGA wait loop allocation removal, single-pass `ChooseBgmFile`.
+- **v0.7.6–v0.7.8 (7th–9th):** `TurnDirection`/`NoteSize`/`PlayerMusicPlayData`/`soRythmGameMusicDataMap.MusicData` contracts; `cRythmGameResultSceneUpdater` lifetime checks; `BmsParser` channel 02 variable measure length support and note sort guarantee.
+- **v0.7.9–v0.8.0 (10th–11th):** BMS `#TITLE`/`#ARTIST` header fallback; `ModReferenceScanner` IL verification & `PatchTypesOneByOne` isolation (R12/R13); `StableSort` regression fix (P34); `RecordBlockPatch` array checks (R14).
+- **v0.8.1–v0.8.2 (12th–13th):** Native `AudioClip`/`Sprite`/`Texture2D` leak fixes, `PreviewAudioManager` `_monitorVersion`, `ModReferenceScanner` `LocalType`/`CatchType` & `BrokenTypes` (R15), full `NoteCreateData` contracts (R16, 46 fields / 31 constants), `TextPatch` template lookup & double-replacement guard, `CustomAssetManager.TryGetCustomArtwork` side-effect removal, O(N) `EndNoteTimeLookup`, and `TextPatch` fast-path condition ordering.
 
 ### 2026-11-24 (second audit, v0.7.1)
 

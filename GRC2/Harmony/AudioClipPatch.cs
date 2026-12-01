@@ -31,12 +31,19 @@ namespace GRC2.Harmony
         [HarmonyPrefix]
         public static void NoticeChangedMusicPrefix(soRythmGameMusicDataMap.MusicID nextMusicID)
         {
-            if (IsAlreadyHandledCustomSong(nextMusicID))
+            try
             {
-                return;
-            }
+                if (IsAlreadyHandledCustomSong(nextMusicID))
+                {
+                    return;
+                }
 
-            PreviewAudioManager.RestoreMutedAudioSources();
+                PreviewAudioManager.RestoreMutedAudioSources();
+            }
+            catch (Exception ex)
+            {
+                MelonLogger.Warning($"[AudioClipPatch] 프리뷰 복원 전처리 오류: {ex.Message}");
+            }
         }
 
         /// <summary>
@@ -85,6 +92,11 @@ namespace GRC2.Harmony
                 {
                     MelonCoroutines.Start(
                         CustomBgmPlayer.InjectCustomBgm(bgmFile));
+                }
+                else
+                {
+                    // BGM이 없는 커스텀 곡으로 옮겼을 때 이전 커스텀 곡의 프리뷰가 계속 남지 않게 정리합니다.
+                    CustomBgmPlayer.Cleanup();
                 }
             }
             catch (Exception ex)
