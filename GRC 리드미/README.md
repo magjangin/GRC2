@@ -1,7 +1,7 @@
 # GRC2 문서 인덱스
 
 이 폴더가 프로젝트 문서의 현재 위치입니다. 문서는 만든 날짜가 아니라 유지보수 용도별로 묶었습니다.
-(2026-11-30 기준. 변경 이력은 [정리_이력.md](maintenance/정리_이력.md)와 HOOK_MAP의 Cleanup Log에 있습니다.)
+(2026-12-01 기준. 변경 이력은 [정리_이력.md](maintenance/정리_이력.md)와 HOOK_MAP의 Cleanup Log에 있습니다.)
 
 ## 먼저 볼 문서
 
@@ -14,7 +14,7 @@
 - [Harmony 레이어 README](../GRC2/Harmony/README.md): `GRC2/Harmony` 소스 폴더 안내.
 - [README_legacy.md](archive/README_legacy.md): 예전 종합 문서. 참고용으로만 남겼습니다.
 
-모드는 `Assembly-CSharp`를 컴파일 타임 타입으로 직접 참조합니다. 비공개 필드는 `AccessTools.FieldRefAccess`로 접근하고,
+모드는 `Assembly-CSharp`를 컴파일 타임 타입으로 직접 참조합니다. 비공개 필드는 `LazyFieldRef<T, F>("필드명")`으로 접근하고,
 문자열로 찾는 메서드는 `CreditTextPatch.TargetMethods`(`MusicData.get*Text` 7개)뿐입니다.
 `Decompiled/`(게임 원본 디컴파일)는 저작권상 git에 없으므로, 문서에서 "`Decompiled/`로 확인"이라고 적은 내용은 로컬에서만 재현할 수 있습니다.
 

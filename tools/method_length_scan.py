@@ -7,55 +7,51 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1] / "GRC2"
 
 
-def strip_line_comment(s: str) -> str:
-    in_str = None
-    i = 0
-    out = []
-    while i < len(s):
-        c = s[i]
-        if in_str:
-            out.append(c)
-            if c == in_str and (i == 0 or s[i - 1] != "\\"):
-                in_str = None
-            i += 1
-            continue
-        if c in ('"', "'"):
-            in_str = c
-            out.append(c)
-            i += 1
-            continue
-        if c == "/" and i + 1 < len(s) and s[i + 1] == "/":
-            break
-        out.append(c)
-        i += 1
-    return "".join(out)
+def is_escaped(s: str, index: int) -> bool:
+    backslashes = 0
+    k = index - 1
+    while k >= 0 and s[k] == "\\":
+        backslashes += 1
+        k -= 1
+    return (backslashes % 2) == 1
 
 
-def braces_in_order(s: str) -> list[tuple[str, int]]:
-    """Return [('{', col)|('}', col), ...] in source order (0-based col)."""
-    out = []
+def braces_on_line(s: str, in_block_comment: bool) -> tuple[list[str], bool]:
+    """Return (['{'|'}', ...], updated_in_block_comment), ignoring comments and string/char literals."""
+    out: list[str] = []
     i = 0
     n = len(s)
-    in_str = None
+    in_str: str | None = None
     while i < n:
         c = s[i]
+        if in_block_comment:
+            if c == "*" and i + 1 < n and s[i + 1] == "/":
+                in_block_comment = False
+                i += 2
+            else:
+                i += 1
+            continue
         if in_str:
-            if c == in_str and s[i - 1] != "\\":
+            if c == in_str and not is_escaped(s, i):
                 in_str = None
             i += 1
             continue
+        if c == "/" and i + 1 < n:
+            nxt = s[i + 1]
+            if nxt == "/":
+                break
+            if nxt == "*":
+                in_block_comment = True
+                i += 2
+                continue
         if c in ('"', "'"):
             in_str = c
             i += 1
             continue
-        if c == "/" and i + 1 < n and s[i + 1] == "/":
-            break
-        if c == "{":
-            out.append(("{", i))
-        elif c == "}":
-            out.append(("}", i))
+        if c == "{" or c == "}":
+            out.append(c)
         i += 1
-    return out
+    return out, in_block_comment
 
 
 def scan_file(path: pathlib.Path) -> list[tuple[int, int, int, int]]:
@@ -65,13 +61,12 @@ def scan_file(path: pathlib.Path) -> list[tuple[int, int, int, int]]:
     blocks = []
     d = 0
     st: list[tuple[int, int]] = []  # (start_line_1based, depth_before_open)
+    in_block_comment = False
     line_no = 0
     for raw in lines:
         line_no += 1
-        s = strip_line_comment(raw)
-        s2 = re.sub(r'"(?:\\.|[^"\\])*"', '""', s)
-        s2 = re.sub(r"'(?:\\.|[^'\\])'", "''", s2)
-        for br, _ in braces_in_order(s2):
+        braces, in_block_comment = braces_on_line(raw, in_block_comment)
+        for br in braces:
             if br == "{":
                 st.append((line_no, d))
                 d += 1

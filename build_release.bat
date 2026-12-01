@@ -13,7 +13,11 @@ echo.
 set "PROJECT_NAME=GRC2"
 set "PROJECT_DIR=GRC2"
 set "SOLUTION_FILE=GRC2.sln"
-set "GAME_PATH=H:\GUNVOLT RECORDS Cychronicle hwa"
+if not defined GRC2_GAME_PATH (
+    set "GAME_PATH=H:\GUNVOLT RECORDS Cychronicle hwa"
+) else (
+    set "GAME_PATH=%GRC2_GAME_PATH%"
+)
 rem 소스 루트는 이 스크립트가 있는 폴더입니다. 다른 위치에 복사해도 원래 경로의 예전 DLL을 복사하지 않습니다(F).
 for %%I in ("%~dp0.") do set "SOURCE_ROOT=%%~fI"
 
@@ -79,6 +83,12 @@ echo.
 :: Restore NuGet packages
 echo [INFO] Restoring NuGet packages...
 "!MSBUILD_PATH!" "!SOLUTION_PATH!" /p:Configuration=Release /p:Platform="Any CPU" /p:GamePath="!GAME_PATH!" /t:Restore /v:minimal /nologo
+if errorlevel 1 (
+    echo [ERROR] Restore failed
+    echo [INFO] Closing automatically in 60 seconds...
+    call :Wait60Seconds
+    exit /b 1
+)
 
 :: Build project
 echo [INFO] Building project...

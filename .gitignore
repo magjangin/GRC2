@@ -5,6 +5,9 @@
 
 **/bin/
 **/obj/
+TestResults/
+*.user
+*.suo
 
 Latest.log
 __pycache__/
