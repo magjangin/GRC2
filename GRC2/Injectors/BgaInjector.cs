@@ -1,7 +1,7 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using GRC2.Harmony;
 using IntiCreates;
 using MelonLoader;
@@ -17,6 +17,7 @@ namespace GRC2.Injectors
 
         private static bool _bgaInjected = false;
         private static int _bgaAttemptCount = 0;
+        private static int _generation = 0;
         private static readonly char[] BgaSpecialChars = { '#', '%', '?' };
 
         public static bool IsInjected => _bgaInjected;
@@ -24,6 +25,7 @@ namespace GRC2.Injectors
 
         public static void Reset()
         {
+            _generation++;
             _bgaInjected = false;
             _bgaAttemptCount = 0;
             BgaBgmSyncManager.Reset();
@@ -31,9 +33,10 @@ namespace GRC2.Injectors
 
         public static IEnumerator TryInjectBgaCoroutine(string bgaFilePath)
         {
-            if (IsExhausted)
+            if (string.IsNullOrEmpty(bgaFilePath) || _bgaInjected || IsExhausted)
                 yield break;
 
+            int generation = _generation;
             var activeVideoPlayers = FindActiveVideoPlayers();
             if (activeVideoPlayers.Count == 0)
                 yield break;
@@ -46,12 +49,16 @@ namespace GRC2.Injectors
             MelonLogger.Msg($"[BgaInjector] 커스텀 BGA를 {activeVideoPlayers.Count}개 VideoPlayer에 설정");
             PrepareVideoPlayers(activeVideoPlayers, fileUrl);
 
-            yield return WaitForPlayersPreparedCoroutine(activeVideoPlayers, fileSizeBytes);
+            yield return WaitForPlayersPreparedCoroutine(activeVideoPlayers, fileSizeBytes, generation);
+            if (generation != _generation)
+                yield break;
 
             MelonLogger.Msg("[BgaInjector] BGA 준비 완료, 재생 시작");
             StartPreparedVideoPlayers(activeVideoPlayers);
 
-            yield return new WaitForSeconds(0.5f);
+            yield return new WaitForSecondsRealtime(0.5f);
+            if (generation != _generation)
+                yield break;
 
             var playingVideoPlayers = CollectPlayingVideoPlayers(activeVideoPlayers);
             if (playingVideoPlayers.Length > 0)
@@ -129,10 +136,13 @@ namespace GRC2.Injectors
             }
         }
 
-        private static void PrepareVideoPlayers(System.Collections.Generic.List<VideoPlayer> activeVideoPlayers, string fileUrl)
+        private static void PrepareVideoPlayers(List<VideoPlayer> activeVideoPlayers, string fileUrl)
         {
             foreach (var vp in activeVideoPlayers)
             {
+                if (vp == null)
+                    continue;
+
                 try
                 {
                     ModLog.Verbose($"[BgaInjector] {vp.gameObject.name}에 BGA 설정 중...");
@@ -150,8 +160,9 @@ namespace GRC2.Injectors
         }
 
         private static IEnumerator WaitForPlayersPreparedCoroutine(
-            System.Collections.Generic.List<VideoPlayer> activeVideoPlayers,
-            long fileSizeBytes)
+            List<VideoPlayer> activeVideoPlayers,
+            long fileSizeBytes,
+            int generation)
         {
             // 기본 5초 + 파일 크기당 추가 시간 (100MB당 1초, 최대 60초).
             // 프레임이 아니라 실제 시간으로 셉니다. 프레임으로 세면 144Hz 화면에서 2.4배 짧아집니다(F3).
@@ -166,7 +177,7 @@ namespace GRC2.Injectors
             float nextLogAt = waitStart + 1f;
             bool allPrepared = false;
 
-            while (!allPrepared && Time.realtimeSinceStartup - waitStart < maxWaitSeconds)
+            while (generation == _generation && !allPrepared && Time.realtimeSinceStartup - waitStart < maxWaitSeconds)
             {
                 // 매 프레임 LINQ All(vp => ...) 람다 할당을 피하기 위해 인덱서 루프로 검사(P21).
                 allPrepared = AreAllVideoPlayersPrepared(activeVideoPlayers);
@@ -181,7 +192,7 @@ namespace GRC2.Injectors
                 yield return null;
             }
 
-            if (!allPrepared)
+            if (generation == _generation && !allPrepared)
             {
                 var elapsedSeconds = Time.realtimeSinceStartup - waitStart;
                 MelonLogger.Warning($"[BgaInjector] 일부 BGA 준비 시간 초과 ({elapsedSeconds:F1}초 경과, 최대 {maxWaitSeconds:F1}초)");
@@ -238,12 +249,19 @@ namespace GRC2.Injectors
             }
         }
 
-        private static VideoPlayer[] CollectPlayingVideoPlayers(System.Collections.Generic.List<VideoPlayer> activeVideoPlayers)
+        private static VideoPlayer[] CollectPlayingVideoPlayers(List<VideoPlayer> activeVideoPlayers)
         {
-            var playing = activeVideoPlayers.Where(vp => vp != null && vp.isPlaying).ToArray();
-            foreach (var vp in playing)
-                ModLog.Verbose($"[BgaInjector] {vp.gameObject.name} 재생 중 ✓");
-            return playing;
+            var playingList = new List<VideoPlayer>(activeVideoPlayers.Count);
+            for (int i = 0; i < activeVideoPlayers.Count; i++)
+            {
+                var vp = activeVideoPlayers[i];
+                if (vp != null && vp.isPlaying)
+                {
+                    playingList.Add(vp);
+                    ModLog.Verbose($"[BgaInjector] {vp.gameObject.name} 재생 중 ✓");
+                }
+            }
+            return playingList.ToArray();
         }
 
         private static void StopOriginalCrossfade()

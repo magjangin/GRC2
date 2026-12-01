@@ -24,7 +24,7 @@ namespace GRC2.Core
 
         /// <summary>
         /// 곡 선택 씬 이름의 앞부분. 실제 이름은 <c>MusicSelectScene_Hasegawa</c>라 정확 일치로 비교하면
-        /// 분기가 한 번도 실행되지 않습니다(AGENTS.md 5절). 그래서 접두사로 비교합니다.
+        /// 분기가 한 번도 실행되지 않습니다(AGENTS.md 4절). 그래서 접두사로 비교합니다.
         /// </summary>
         public const string MusicSelectPrefix = "MusicSelectScene";
 

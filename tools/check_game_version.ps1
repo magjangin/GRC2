@@ -33,6 +33,14 @@ $testedMvid = [regex]::Match($source, 'TestedAssemblyMvid\s*=\s*"([0-9a-fA-F-]+)
 $testedMelon = [regex]::Match($source, 'TestedMelonLoaderVersion\s*=\s*"([0-9.]+)"').Groups[1].Value
 $testedUnity = [regex]::Match($source, 'TestedUnityVersion\s*=\s*"([^"]+)"').Groups[1].Value
 
+if ([string]::IsNullOrWhiteSpace($testedBuild) -or
+    [string]::IsNullOrWhiteSpace($testedMvid) -or
+    [string]::IsNullOrWhiteSpace($testedMelon) -or
+    [string]::IsNullOrWhiteSpace($testedUnity)) {
+    Write-Host "GameCompatibility.cs에서 기준 빌드 상수(TestedBuildId/Mvid/Melon/Unity) 중 일부를 읽지 못했습니다."
+    exit 2
+}
+
 $ok = $true
 
 if ($acfPath -and (Test-Path $acfPath)) {

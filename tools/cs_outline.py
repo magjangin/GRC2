@@ -43,7 +43,7 @@ def get_cs_files(target: pathlib.Path, pattern: str = "*.cs"):
     return files
 
 
-def outline_file(path: pathlib.Path, min_lines: int = 1):
+def outline_file(path: pathlib.Path):
     try:
         text = path.read_text(encoding="utf-8", errors="replace")
     except Exception as e:
@@ -54,7 +54,6 @@ def outline_file(path: pathlib.Path, min_lines: int = 1):
     total_lines = len(lines)
     rel = path.relative_to(ROOT) if path.is_relative_to(ROOT) else path
 
-    records = []
     stack = []  # (start_line, header, kind)
 
     # Simple brace depth & header tracking
@@ -65,9 +64,6 @@ def outline_file(path: pathlib.Path, min_lines: int = 1):
 
         # Check type declaration
         m_t = RE_TYPE.match(raw)
-        if m_t and "{" in raw:
-            # type opened on same line
-            pass
 
         # Track brace changes roughly
         opens = raw.count("{")
@@ -82,7 +78,7 @@ def outline_file(path: pathlib.Path, min_lines: int = 1):
             continue
 
         m_m = RE_METHOD.match(raw)
-        if m_m and ("{" in raw or idx < total_lines and "{" in lines[idx]):
+        if m_m and ("{" in raw or "=>" in raw or (idx < total_lines and ("{" in lines[idx] or "=>" in lines[idx]))):
             ret = m_m.group("ret")
             name = m_m.group("name")
             params = m_m.group("params").strip()

@@ -90,12 +90,21 @@ namespace GRC2.Tests
             string description = "테스트 훅 " + Guid.NewGuid().ToString("N");
             int before = GameCompatibility.HookFailures.Count;
 
-            GameCompatibility.RecordHookFailure(description);
-            GameCompatibility.RecordHookFailure(description);
-            GameCompatibility.RecordHookFailure(null);
+            try
+            {
+                GameCompatibility.RecordHookFailure(description);
+                GameCompatibility.RecordHookFailure(description);
+                GameCompatibility.RecordHookFailure(null);
 
-            Assert.Equal(before + 1, GameCompatibility.HookFailures.Count);
-            Assert.Contains(description, GameCompatibility.HookFailures);
+                Assert.Equal(before + 1, GameCompatibility.HookFailures.Count);
+                Assert.Contains(description, GameCompatibility.HookFailures);
+            }
+            finally
+            {
+                var field = typeof(GameCompatibility).GetField("_hookFailures", BindingFlags.NonPublic | BindingFlags.Static);
+                if (field?.GetValue(null) is System.Collections.Generic.ICollection<string> list)
+                    list.Remove(description);
+            }
         }
 
         [Fact]
@@ -129,15 +138,17 @@ namespace GRC2.Tests
         {
             var root = FindRepoRoot();
             var modSources = Directory.GetFiles(Path.Combine(root, "GRC2"), "*.cs", SearchOption.AllDirectories)
-                .Where(p => !p.Contains(@"\obj\") && !p.Contains("/obj/") && !p.EndsWith("GameCompatibility.cs"));
+                .Where(p => !p.Contains(@"\obj\") && !p.Contains("/obj/") &&
+                            !p.Contains(@"\bin\") && !p.Contains("/bin/") &&
+                            !p.EndsWith("GameCompatibility.cs", StringComparison.OrdinalIgnoreCase));
 
             var known = GameCompatibility.FieldContracts
                 .Select(c => (Owner: c.Owner.Name, c.Name))
                 .ToHashSet();
 
-            var pattern = new Regex(@"(?:FieldRefAccess|LazyFieldRef)<([^,<>]+),\s*(?:[^<>]|<[^>]*>)+>\(""(\w+)""\)");
+            var pattern = new Regex(@"(?:FieldRefAccess|LazyFieldRef)<([^,<>]+),\s*(?:[^<>]|<[^>]*>)+>\(""(\w+)""\)", RegexOptions.Singleline);
             var missing = modSources
-                .SelectMany(p => pattern.Matches(File.ReadAllText(p)).Cast<Match>())
+                .SelectMany(p => pattern.Matches(StripComments(File.ReadAllText(p))).Cast<Match>())
                 .Select(m => (Owner: SimpleTypeName(m.Groups[1].Value), Name: m.Groups[2].Value))
                 .Distinct()
                 .Where(pair => !known.Contains(pair))
@@ -168,7 +179,9 @@ namespace GRC2.Tests
             var root = FindRepoRoot();
             var pattern = new Regex(@"\b(" + string.Join("|", gameEnums.Select(Regex.Escape)) + @")\.([A-Za-z_]\w*)\b");
             var missing = Directory.GetFiles(Path.Combine(root, "GRC2"), "*.cs", SearchOption.AllDirectories)
-                .Where(p => !p.Contains(@"\obj\") && !p.Contains("/obj/") && !p.EndsWith("GameCompatibility.cs"))
+                .Where(p => !p.Contains(@"\obj\") && !p.Contains("/obj/") &&
+                            !p.Contains(@"\bin\") && !p.Contains("/bin/") &&
+                            !p.EndsWith("GameCompatibility.cs", StringComparison.OrdinalIgnoreCase))
                 .SelectMany(p => pattern.Matches(StripComments(File.ReadAllText(p))).Cast<Match>())
                 .Select(m => SimpleTypeName(m.Groups[1].Value) + "." + m.Groups[2].Value)
                 .Distinct()
@@ -198,8 +211,11 @@ namespace GRC2.Tests
 
         private static string StripComments(string source)
         {
-            source = Regex.Replace(source, @"/\*.*?\*/", "", RegexOptions.Singleline);
-            return Regex.Replace(source, @"//[^\n]*", "");
+            return Regex.Replace(
+                source,
+                @"(@""(?:""""|[^""])*""|""(?:\\.|[^""\\])*"")|/\*.*?\*/|//[^\n]*",
+                m => m.Groups[1].Success ? m.Groups[1].Value : "",
+                RegexOptions.Singleline);
         }
 
         /// <summary>

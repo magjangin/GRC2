@@ -5,7 +5,7 @@
 .DESCRIPTION
   1) 버전 일치 확인: AssemblyVersion(앞 3자리) = AssemblyFileVersion = MelonInfo = CHANGELOG.md 최상단 ## [버전]
   2) tools\check_game_version.ps1 (설치본이 검증 기준 빌드와 다르면 경고만)
-  3) dotnet build -c Release + dotnet test (전부 통과해야 함, 2026-11-29 기준 262개)
+  3) dotnet build -c Release + dotnet test (전부 통과해야 함)
   4) dist\GRC2.dll 복사 + SHA256 + 릴리즈 노트 초안(dist\release-notes-v<버전>.md)
   -Publish: main이 origin/main과 같고 작업 트리가 깨끗한지 확인 → 태그 v<버전> 푸시 → gh release create (첨부: GRC2.dll)
 
@@ -42,13 +42,24 @@ Write-Host "버전 $asmVer 확인 (AssemblyInfo / MelonInfo / CHANGELOG 일치)"
 
 # ── 2. 게임 버전 점검(경고만) ──
 & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check_game_version.ps1') -GamePath $GamePath
-if ($LASTEXITCODE -ne 0) { Write-Warning "설치본이 검증 기준 빌드와 다릅니다. 업데이트_대응_가이드.md를 먼저 확인하세요." }
+if ($LASTEXITCODE -eq 2) {
+    Write-Warning "게임 경로 또는 파일을 찾지 못해 버전 점검을 건너뛰었습니다: $GamePath"
+} elseif ($LASTEXITCODE -ne 0) {
+    Write-Warning "설치본이 검증 기준 빌드와 다릅니다. 업데이트_대응_가이드.md를 먼저 확인하세요."
+}
 
 # ── 3. 빌드 + 테스트 ──
 & dotnet build (Join-Path $root 'GRC2.sln') -c Release -nologo "-p:GamePath=$GamePath"
 if ($LASTEXITCODE -ne 0) { throw '빌드 실패' }
-& dotnet test (Join-Path $root 'GRC2.Tests\GRC2.Tests.csproj') -c Release --no-build -nologo "-p:GamePath=$GamePath"
-if ($LASTEXITCODE -ne 0) { throw '테스트 실패' }
+$prevGrc2GamePath = $env:GRC2_GAME_PATH
+$env:GRC2_GAME_PATH = $GamePath
+try {
+    & dotnet test (Join-Path $root 'GRC2.Tests\GRC2.Tests.csproj') -c Release --no-build -nologo "-p:GamePath=$GamePath"
+    if ($LASTEXITCODE -ne 0) { throw '테스트 실패' }
+}
+finally {
+    $env:GRC2_GAME_PATH = $prevGrc2GamePath
+}
 
 $dll = Join-Path $root 'GRC2\bin\Release\net472\GRC2.dll'
 if (-not (Test-Path $dll)) { throw "DLL을 찾을 수 없습니다: $dll" }
@@ -61,14 +72,24 @@ Copy-Item $dll $distDll -Force
 $dllSha = (Get-FileHash $distDll -Algorithm SHA256).Hash.ToLower()
 
 $section = [regex]::Match((Get-Content -Raw -Encoding UTF8 $changelog), "(?ms)^## \[$([regex]::Escape($asmVer))\][^\n]*\n(.*?)(?=^## \[|\z)").Groups[1].Value.Trim()
-$prevTag = (git describe --tags --abbrev=0 2>$null)
-$compare = if ($prevTag) { "`n**전체 변경 내역**: https://github.com/magjangin/GRC2/compare/$prevTag...$tag" } else { '' }
+if ([string]::IsNullOrWhiteSpace($section)) { throw "CHANGELOG.md에서 ## [$asmVer] 릴리즈 노트 본문을 찾지 못했습니다." }
+$compatPath = Join-Path $root 'GRC2\Core\GameCompatibility.cs'
+$testedMelon = if (Test-Path $compatPath) {
+    [regex]::Match((Get-Content -Raw -Encoding UTF8 $compatPath), 'TestedMelonLoaderVersion\s*=\s*"([^"]+)"').Groups[1].Value
+} else { '' }
+if ([string]::IsNullOrWhiteSpace($testedMelon)) { $testedMelon = '0.7.3' }
+
+$prevTagEap = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
+try { $prevTag = ((git describe --tags --abbrev=0 2>$null) | Out-String).Trim() }
+finally { $ErrorActionPreference = $prevTagEap }
+$compare = if ($prevTag -and $prevTag -ne $tag) { "`n**전체 변경 내역**: https://github.com/magjangin/GRC2/compare/$prevTag...$tag" } else { '' }
 $notes = @"
 $section
 
 ### 설치
 
-``GRC2.dll``을 게임 폴더의 ``Mods\``에 넣으세요. MelonLoader 0.7.3이 설치되어 있어야 합니다.
+``GRC2.dll``을 게임 폴더의 ``Mods\``에 넣으세요. MelonLoader $testedMelon 이 설치되어 있어야 합니다.
 
 ### SHA256
 
@@ -104,5 +125,9 @@ if (git tag --list $tag) { throw "태그 $tag 가 이미 있습니다. 버전을
 
 Invoke-Native 'git tag' { git tag -a $tag -m "GRC2 $tag" }
 Invoke-Native 'git push (태그)' { git push origin $tag }
+$remotes = @((git remote) -split "\r?\n" | Where-Object { $_ })
+if ($remotes -contains 'local') {
+    Invoke-Native 'git push (local 태그)' { git push local $tag }
+}
 Invoke-Native 'gh release create' { gh release create $tag $distDll --title "GRC2 $tag" --notes-file $notesFile }
 Write-Host "게시 완료: $tag"

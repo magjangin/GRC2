@@ -4,6 +4,23 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.8.5] - 2026-12-01
+
+### 테스트 게이트 및 빌드·도구 정비
+
+- **프로젝트 파일 및 빌드 출력 경량화 (`GRC2.csproj`, `GRC2.Tests.csproj`).** `GRC2.csproj`의 `MelonLoader`, `0Harmony`, `UnityEngine.*.dll`, `Unity.*.dll` 참조에 `<Private>false</Private>`를 추가해 `bin\Release\net472\`에 불필요한 게임/로더 DLL이 복사되지 않고 `GRC2.dll`만 남도록 정리했습니다. 또한 두 `.csproj`가 `/p:GamePath` 미지정 시 `GRC2_GAME_PATH` 환경 변수를 우선 참조하고, 레거시 중복 속성을 제거했습니다.
+- **릴리즈·검증·분석 도구 강화 (`tools/`, `build_*.bat`, `.gitignore`).** `tools\release.ps1`이 `dotnet test` 실행 시 `$env:GRC2_GAME_PATH`를 `-GamePath`와 동기화하고, `TestedMelonLoaderVersion`을 `GameCompatibility.cs`에서 읽어 노트에 반영하며, `check_game_version.ps1` 종료 코드 `2`(파일 없음) 구분·`git describe` stderr/빈 섹션 방어·`local` 원격 태그 푸시를 자동 수행하도록 고쳤습니다. `check_game_version.ps1`에 기준 상수 누락 검사, `CsSymbolTool`에 `--path` 파싱 및 `skeleton` 출력 폴더 삭제 안전 가드·단일 파일 상대 경로 보정, `method_length_scan.py`에 연속 백슬래시(`\\"`)·다중 행 블록 주석 처리, `cs_outline.py`에 `=>` 메서드 인식, `build_debug.bat`/`build_release.bat`에 `GRC2_GAME_PATH` 우선 및 `Restore` 실패 처리, `.gitignore`에 `TestResults/`·`*.user`·`*.suo`를 추가했습니다.
+- **테스트 격리 및 검사 정밀도 향상 (`GameCompatibilityTests`, `AuditRound13Tests`).** `AuditRound13Tests`에 `[Collection("ModLog 전역 상태")]`를 적용하고, `GameCompatibilityTests.RecordHookFailure_KeepsEachDescriptionOnce`가 테스트 더미 문자열을 정리하도록 고쳤으며, `StripComments`가 문자열 리터럴 안의 `//`(`"https://..."`)를 주석으로 오인하지 않도록 보강하고 `FieldContracts`/`ConstantContracts` 스캔에 `StripComments`·`\bin\` 제외·`Singleline`을 적용했습니다.
+
+### 런타임 안정성 및 문서 현행화
+
+- **BGA·BGM·노트·아트워크 안전성 보강 (`BgaInjector`, `BgaBgmSyncManager`, `CustomBgmPlayer`, `NoteArrayHooks`, `ArtworkImageFinder`, `SceneDetector`).** `BgaInjector`에 `_generation` 취소 토큰·`WaitForSecondsRealtime`·null 가드를 적용하고 LINQ `Where().ToArray()` 할당을 제거했으며, `BgaBgmSyncManager.StopSync`가 `_videoPlayers != null`일 때만 `RestoreNormalSpeed()`(`NoInlining`)를 호출하도록 개선했습니다. `CustomBgmPlayer.AddToCache`의 LRU 축출 시 재생 중인 클립 참조 해제를 추가하고, `NoteArrayHooks.UpdateBmsNotes(null)`이 이전 곡 노트를 남기지 않고 비우도록 했으며, `ArtworkImageFinder`의 씬 유효성·빈 이름 가드와 `SceneDetector` 서수 비교(`StringComparison.OrdinalIgnoreCase`)를 적용했습니다.
+- **문서·상대 링크 전수 정비 (`AuditRound16Tests`).** `docs/handover/rationale.md`, `docs/handover/session-notes.md`, `GRC2/Harmony/README.md`, `GRC 리드미/README.md`, `업데이트_대응_가이드.md`, `정리_이력.md`, `알려진_문제.md`, `README.md`, `GameSceneNames.cs`의 깨진 상대 링크와 구버전 수치·참조를 현행화하고, 비아카이브 전체 마크다운 상대 링크를 검증하는 `AuditRound16Tests`를 추가했습니다.
+
+### 검증
+
+- 게임 PC에서 클린 빌드(경고 0)·단위 테스트 297개 통과(`AuditRound16Tests` 신규 6개 포함)·`CsSymbolTool` 빌드·파이썬 분석 스크립트 실행 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.8.4] - 2026-12-01
 
 ### 버그 및 엣지 케이스 수정

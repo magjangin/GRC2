@@ -27,11 +27,14 @@ namespace GRC2.Harmony
         /// </summary>
         public static void UpdateBmsNotes(List<BmsNote> bmsNotes)
         {
-            if (bmsNotes != null)
-            {
-                _bmsNotes = bmsNotes;
-                MelonLogger.Msg($"[NoteArrayHooks] BMS 노트 업데이트: {_bmsNotes.Count}개");
-            }
+            _bmsNotes = bmsNotes ?? new List<BmsNote>();
+            SafeLogMsg($"[NoteArrayHooks] BMS 노트 업데이트: {_bmsNotes.Count}개");
+        }
+
+        private static void SafeLogMsg(string message)
+        {
+            try { MelonLogger.Msg(message); }
+            catch { }
         }
 
         private static void InjectBmsNotes(cFairyModeNotesManager instance)
