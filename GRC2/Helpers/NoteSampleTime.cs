@@ -18,7 +18,17 @@ namespace GRC2.Helpers
         /// <summary>초 단위 시간을 perfectSample 값으로 변환합니다.</summary>
         public static int ToSamples(float seconds)
         {
-            return (int)Math.Round(seconds * (double)SampleRate, MidpointRounding.AwayFromZero);
+            if (float.IsNaN(seconds) || seconds <= 0f)
+                return 0;
+            if (float.IsPositiveInfinity(seconds))
+                return int.MaxValue;
+
+            double scaled = Math.Round(seconds * (double)SampleRate, MidpointRounding.AwayFromZero);
+            if (scaled >= int.MaxValue)
+                return int.MaxValue;
+            if (scaled <= 0d)
+                return 0;
+            return (int)scaled;
         }
 
         /// <summary>perfectSample 값을 초 단위 시간으로 되돌립니다.</summary>

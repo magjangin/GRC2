@@ -37,7 +37,7 @@ namespace GRC2.Converters
                 // 성능 최적화: 캐시 초기화
                 Builders.NoteCreateDataBuilder.ClearCache();
 
-                var noteList = new List<NoteCreateData>();
+                var noteList = new List<NoteCreateData>(bmsNotes.Count);
                 var holdEndNotes = new List<BmsNote>(); // 홀드 끝 노트 저장
                 var fairyEndNotes = new List<BmsNote>(); // 페어리 끝 노트 저장
 
@@ -50,14 +50,7 @@ namespace GRC2.Converters
                 ProcessFairyEndNotes(noteList, fairyEndNotes, bmsNotes);
 
                 // 0초 더미 노트 필터링
-                try
-                {
-                    FilterZeroTimeNotes(noteList);
-                }
-                catch (Exception ex)
-                {
-                    Helpers.ErrorLogger.LogWarning(ex, "[BmsNoteConverter]", "0초 노트 필터링 중 오류");
-                }
+                FilterZeroTimeNotes(noteList);
 
                 // 최종 방어선: 게임에 넘길 수 없는 노트가 남아 있으면 주입 자체를 취소합니다.
                 if (CheckIncompleteConnectedNotes(noteList))
@@ -71,6 +64,8 @@ namespace GRC2.Converters
                 catch (Exception ex)
                 {
                     Helpers.ErrorLogger.LogWarning(ex, "[BmsNoteConverter]", "로더 후처리 중 오류");
+                    if (noteList.Count > 0 && noteList[noteList.Count - 1] != null)
+                        noteList[noteList.Count - 1].isLast = true;
                 }
 
                 var noteArray = noteList.ToArray();
@@ -91,6 +86,9 @@ namespace GRC2.Converters
         /// <summary>null은 앞으로, 나머지는 시간순입니다. 람다를 한 번만 만들도록 필드로 둡니다.</summary>
         private static readonly Comparison<BmsNote> CompareByTime = (a, b) =>
             ReferenceEquals(a, b) ? 0 : a == null ? -1 : b == null ? 1 : a.Time.CompareTo(b.Time);
+
+        private static readonly Comparison<NoteCreateData> CompareBySample = (a, b) =>
+            a.perfectSample.CompareTo(b.perfectSample);
 
         /// <summary>
         /// 변환 순서(시간순)를 돌려줍니다. <paramref name="bmsNotes"/>는 SceneDetector의 BMS 캐시 목록 그 자체라 바꾸지 않습니다.
@@ -113,6 +111,7 @@ namespace GRC2.Converters
             for (int i = 0; i < ordered.Count; i++)
             {
                 var bmsNote = ordered[i];
+                if (bmsNote == null) continue;
                 try
                 {
                     if (bmsNote.Type == NoteType.HoldEnd)
@@ -251,7 +250,7 @@ namespace GRC2.Converters
             {
                 var note = noteList[i];
                 if (note != null && RequiresConnectNode(note.noteTypeID) &&
-                    (note.connectNodeDataArray == null || note.connectNodeDataArray.Length == 0))
+                    (note.connectNodeDataArray == null || note.connectNodeDataArray.Length == 0 || note.connectNodeDataArray[0] == null))
                 {
                     if (incomplete == null) incomplete = new List<NoteCreateData>();
                     incomplete.Add(note);
@@ -306,6 +305,11 @@ namespace GRC2.Converters
             {
                 var startNote = startNotes[i];
                 if (startNote == null) continue;
+                if (startNote.Duration <= 0f)
+                {
+                    missingEnds.Add(startNote);
+                    continue;
+                }
 
                 float expectedEndTime = startNote.Time + startNote.Duration;
                 if (!lookup.HasMatch(expectedEndTime, startNote.Lane, startNote.IsLeft))
@@ -367,7 +371,7 @@ namespace GRC2.Converters
             noteList.RemoveAll(n => n == null);
             if (noteList.Count == 0)
                 return;
-            Helpers.StableSort.SortInPlace(noteList, (a, b) => a.perfectSample.CompareTo(b.perfectSample));
+            Helpers.StableSort.SortInPlace(noteList, CompareBySample);
 
             CollectFlickAndFairyMetadata(noteList, out int maxFlickSample, out var flickSamples, out var sortedFairyEndSamples);
             BuildSimultaneousBuckets(noteList, out var notesBySample, out var holdsByEndSample);

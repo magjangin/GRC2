@@ -18,9 +18,6 @@ namespace GRC2.Helpers
 
         public static bool IsVerbose => VerboseOverride ?? CustomKeySettings.VerboseLog;
 
-        /// <summary>항상 남기는 일반 로그.</summary>
-        public static void Info(string message) => MelonLogger.Msg(message);
-
         /// <summary>VerboseLog=1일 때만 남기는 상세 로그(보간 없는 고정 문자열용).</summary>
         public static void Verbose(string message)
         {

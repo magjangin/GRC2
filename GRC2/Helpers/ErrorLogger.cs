@@ -19,48 +19,37 @@ namespace GRC2.Helpers
         {
             if (ex == null)
             {
-                MelonLogger.Error($"{context} 예외가 null입니다.");
+                string nullMsg = string.IsNullOrEmpty(context) ? "예외가 null입니다." : context + " 예외가 null입니다.";
+                try { MelonLogger.Error(nullMsg); }
+                catch { Console.Error.WriteLine(nullMsg); }
                 return;
             }
 
             var messageBuilder = new StringBuilder();
-            
-            // 컨텍스트 정보
+
             if (!string.IsNullOrEmpty(context))
-            {
-                messageBuilder.Append($"{context} ");
-            }
-            
-            // 추가 메시지
+                messageBuilder.Append(context).Append(' ');
+
             if (!string.IsNullOrEmpty(additionalMessage))
-            {
-                messageBuilder.Append($"{additionalMessage}: ");
-            }
-            
-            // 예외 메시지
-            messageBuilder.Append($"오류: {ex.Message}");
-            
-            // InnerException 처리
+                messageBuilder.Append(additionalMessage).Append(": ");
+
+            messageBuilder.Append("오류: ").Append(ex.Message);
+
             if (ex.InnerException != null)
-            {
-                messageBuilder.Append($" (내부 예외: {ex.InnerException.Message})");
-            }
-            
+                messageBuilder.Append(" (내부 예외: ").Append(ex.InnerException.Message).Append(')');
+
+            string message = messageBuilder.ToString();
             try
             {
-                MelonLogger.Error(messageBuilder.ToString());
+                MelonLogger.Error(message);
                 if (!string.IsNullOrEmpty(ex.StackTrace))
-                {
                     MelonLogger.Error(ex.StackTrace);
-                }
             }
             catch
             {
-                Console.Error.WriteLine(messageBuilder.ToString());
+                Console.Error.WriteLine(message);
                 if (!string.IsNullOrEmpty(ex.StackTrace))
-                {
                     Console.Error.WriteLine(ex.StackTrace);
-                }
             }
         }
 
@@ -74,40 +63,33 @@ namespace GRC2.Helpers
         {
             if (ex == null)
             {
-                MelonLogger.Warning($"{context} 예외가 null입니다.");
+                string nullMsg = string.IsNullOrEmpty(context) ? "예외가 null입니다." : context + " 예외가 null입니다.";
+                try { MelonLogger.Warning(nullMsg); }
+                catch { Console.Error.WriteLine(nullMsg); }
                 return;
             }
 
             var messageBuilder = new StringBuilder();
-            
-            // 컨텍스트 정보
+
             if (!string.IsNullOrEmpty(context))
-            {
-                messageBuilder.Append($"{context} ");
-            }
-            
-            // 추가 메시지
+                messageBuilder.Append(context).Append(' ');
+
             if (!string.IsNullOrEmpty(additionalMessage))
-            {
-                messageBuilder.Append($"{additionalMessage}: ");
-            }
-            
-            // 예외 메시지
-            messageBuilder.Append($"경고: {ex.Message}");
-            
-            // InnerException 처리
+                messageBuilder.Append(additionalMessage).Append(": ");
+
+            messageBuilder.Append("경고: ").Append(ex.Message);
+
             if (ex.InnerException != null)
-            {
-                messageBuilder.Append($" (내부 예외: {ex.InnerException.Message})");
-            }
-            
+                messageBuilder.Append(" (내부 예외: ").Append(ex.InnerException.Message).Append(')');
+
+            string message = messageBuilder.ToString();
             try
             {
-                MelonLogger.Warning(messageBuilder.ToString());
+                MelonLogger.Warning(message);
             }
             catch
             {
-                Console.Error.WriteLine(messageBuilder.ToString());
+                Console.Error.WriteLine(message);
             }
         }
     }

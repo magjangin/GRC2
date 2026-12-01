@@ -4,6 +4,28 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.8.4] - 2026-12-01
+
+### 버그 및 엣지 케이스 수정
+
+- **`HoldNoteProcessor` 홀드 매칭 정확성 보강.** `MatchHoldNotes` 재호출 시 낡은 링크를 초기화하고, `AttachExplicitStartReference`가 같은 버킷 전체를 덮어쓰지 않고 `ReferenceEquals`로 일치하는 시작 1개만 매칭·실패 시 `NotMatched`를 반환하게 수정했습니다. 또한 동일 `(Lane, IsLeft, endSample)` 버킷의 두 번째 홀드가 조기 완료 처리로 누락되던 버그, `holdEndNotes` null 원소 NRE, `FindMatchingHoldStartNote` 중복 바인딩(`claimedStartNotes`), `TryAttachNearestFallback` 소비 항목 오매칭을 모두 해결했습니다.
+- **`EndNoteTimeLookup` / `BmsSummaryPrinter` / `BmsNoteConverter` 0-길이 미매칭 노트 오탐 수정.** `Duration <= 0`인 미매칭 홀드/페어리가 이전 끝노트 시각과 겹칠 때 `AllStartNotesHaveEnd`가 통과하던 버그를 수정하고, `BmsNoteConverter` null 원소·`connectNodeDataArray[0] == null`·후처리 예외 시 `isLast` 누락·`NoteFieldInitializer` null 인자를 보강했습니다.
+- **`BmsParser` / `BpmTimeline` / `SongInfoParser` 파싱 정확성 개선.** 채널 08 미정의 `#BPMxx` 참조 시 `baseBpm`으로 무단 리셋하지 않고 경고 후 건너뛰며, `#BPM:` 콜론 표기·들여쓰기 줄·UTF-16 32KB 경계 정렬·200줄 이상 `#WAV` 뒤 `#TITLE/#ARTIST` 추출·`EndNote.Tick` 직접 사용을 반영했습니다. `BpmTimeline.ToSeconds(NaN)`가 변속 0건일 때도 `0f`를 반환하고, `SongInfoParser`가 값 영역의 `//`(`Chronomia // Lime`)을 보존하며 macOS NFD 한글 키와 `Character` 값을 NFC로 정규화합니다.
+- **헬퍼·코어 안정성 개선.** `FallbackFontCandidates` 단독 서로게이트 스킵·null 방어, `BgaSyncPolicy` 비유한값 방어 및 `!videoPlaying` 탐색 안정화 대기(`SeekSettleSeconds`), `MarqueeTimeline` `PositiveInfinity`/음수·0 생성자 인자 정규화, `ErrorLogger` `ex == null` 폴백, `CustomMusicIdAllocator` null/`int.MaxValue`/`StripIniSection` 주석 헤더 처리, `NoteSampleTime.ToSamples` 오버플로 클램프, `FairyNoteProcessor` 테스트 호스트 안전 로그를 적용했습니다.
+- **앨범 재스캔 커서 유지 및 진단 제한 (`AlbumManager`, `SceneDetector`, `ResultScreenDiagnostics`, `GameHud`, `SteamBuildInfo`, `FontFallback`).** `hwa` 재스캔 시 기존 `(앨범 키 -> MusicID)` 매핑을 유지해 `lastPlayedMusicID` 커서 리셋을 막고 폴더 삭제·하위 폴더 권한 오류에 대응했습니다. `ResultScreenDiagnostics`를 `VerboseLog=1` 전용으로 제한하고, `GameHud` `-0.0 ms`/`InvariantCulture`·`RemoveRange`·불필요 정리 방지 및 `FontFallback` `UnityEngine.Object` `?.` 제거·`SteamBuildInfo` 후행 슬래시 정규화를 적용했습니다.
+
+### 업데이트 내성 강화
+
+- **`ModReferenceScanner` / `HarmonyPatchClasses` / `LazyFieldRef` 강화.** 타입 선언 필드·`BaseType`·`GetInterfaces()` 검사, iterator/async 상태 머신 `MoveNext()` 간선, `MemberRef` 정적 필드 `.cctor` 간선, `LoaderExceptions` 중복 제거, 제네릭 문맥 중복 집계 방지를 추가했습니다. `HarmonyPatchClasses`가 `HarmonyPatchAll`/`HarmonyReversePatch`/`HarmonyILManipulator`/`HarmonyTargetMethod` 등 확장 특성을 인식하며, `LazyFieldRef`에 null 인스턴스 가드와 `TryResolve` 로그 예외 방어를 넣었습니다.
+
+### 성능 최적화 및 정리
+
+- **`FairyNoteProcessor` / `BmsParser` / `ModReferenceScanner` / `StableSort` 최적화.** `FairyNoteProcessor` `ByBmsNote` O(1) 역매핑·단일 패스 폴백 탐색·`bool[]` 사용 배열 전환, `BmsParser` `#WAV`/`#xxx02:` 빠른 사전 필터, `ModReferenceScanner` `MethodsByType` 캐시로 O(T²) 제거, `StableSort.SortedCopy` 불필요한 `ToArray()` 제거, `NoteCreateDataBuilder` 루프화 및 `AlbumManager.RegisterOriginalTitle` 단건 추가를 적용했습니다. 미사용 `ModLog.Info`·`LazyFieldRef.FieldName`·`BmsSummaryPrinter` 옵션 인자를 정리하고 BMS·시스템 문서를 현행화했습니다.
+
+### 검증
+
+- 게임 PC에서 빌드(경고 0)·단위 테스트 291개 통과(`AuditRound15Tests` 신규 15개 포함). **인게임 실행은 하지 않았습니다.**
+
 ## [0.8.3] - 2026-12-01
 
 ### 버그 수정 및 안정성 강화

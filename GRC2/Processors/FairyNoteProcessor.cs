@@ -59,23 +59,26 @@ namespace GRC2.Processors
                 var unmatchedEnds = ends.Where(n => n.StartNote == null).ToList();
                 if (unmatchedEnds.Count == 0) continue;
 
+                var usedEnds = new bool[unmatchedEnds.Count];
                 foreach (var start in starts.Where(n => n.EndNote == null))
                 {
-                    var end = FindBestEndCandidate(start, unmatchedEnds, timeTolerance, PreferredMatchWindowSeconds, preferWindow: true)
-                        ?? FindBestEndCandidate(start, unmatchedEnds, timeTolerance, float.MaxValue, preferWindow: false);
+                    int endIdx = FindBestEndCandidateIndex(start, unmatchedEnds, usedEnds, timeTolerance, PreferredMatchWindowSeconds, preferWindow: true);
+                    if (endIdx < 0)
+                        endIdx = FindBestEndCandidateIndex(start, unmatchedEnds, usedEnds, timeTolerance, float.MaxValue, preferWindow: false);
 
-                    if (end == null) continue;
+                    if (endIdx < 0) continue;
 
+                    var end = unmatchedEnds[endIdx];
                     bool usedForcedMatch = !IsWithinPreferredWindow(start, end, timeTolerance, PreferredMatchWindowSeconds);
                     LinkFairyPair(start, end, useTimeDuration: true, timeTolerance);
-                    unmatchedEnds.Remove(end);
+                    usedEnds[endIdx] = true;
 
                     if (usedForcedMatch) forced++;
                     else recovered++;
                 }
             }
 
-            MelonLogger.Msg($"[FairyNoteProcessor] 2차 보정 완료: invalidated={invalidated}개, recovered={recovered}개, forced={forced}개, tolerance={timeTolerance:F4}s");
+            SafeLogMsg($"[FairyNoteProcessor] 2차 보정 완료: invalidated={invalidated}개, recovered={recovered}개, forced={forced}개, tolerance={timeTolerance:F4}s");
             LogFairyMatchSummary(notes, "2차 보정");
         }
         private static void ResetFairyLinks(IEnumerable<BmsNote> notes)
@@ -160,17 +163,20 @@ namespace GRC2.Processors
             return invalidated;
         }
 
-        private static BmsNote FindBestEndCandidate(BmsNote start, List<BmsNote> unmatchedEnds, float timeTolerance, float windowSeconds, bool preferWindow)
+        private static int FindBestEndCandidateIndex(BmsNote start, List<BmsNote> unmatchedEnds, bool[] usedEnds, float timeTolerance, float windowSeconds, bool preferWindow)
         {
-            if (start == null || unmatchedEnds == null || unmatchedEnds.Count == 0) return null;
+            if (start == null || unmatchedEnds == null || unmatchedEnds.Count == 0) return -1;
 
+            int bestIdx = -1;
             BmsNote bestEnd = null;
             int bestNegOrder = int.MaxValue;
             float bestAbsDelta = float.MaxValue;
             float bestTick = float.MaxValue;
 
-            foreach (var end in unmatchedEnds)
+            for (int i = 0; i < unmatchedEnds.Count; i++)
             {
+                if (usedEnds[i]) continue;
+                var end = unmatchedEnds[i];
                 if (end == null || end.StartNote != null || end.Lane != start.Lane || end.IsLeft != start.IsLeft)
                     continue;
 
@@ -189,6 +195,7 @@ namespace GRC2.Processors
 
                 if (isBetter)
                 {
+                    bestIdx = i;
                     bestEnd = end;
                     bestNegOrder = negOrder;
                     bestAbsDelta = absDelta;
@@ -196,7 +203,7 @@ namespace GRC2.Processors
                 }
             }
 
-            return bestEnd;
+            return bestIdx;
         }
 
         private static bool IsWithinPreferredWindow(BmsNote start, BmsNote end, float timeTolerance, float preferredWindow)
@@ -216,10 +223,6 @@ namespace GRC2.Processors
             if (useTimeDuration)
             {
                 start.Duration = Math.Max(MinFairyDurationSeconds, end.Time - start.Time);
-                if (end.Time < start.Time && end.Time >= start.Time - timeTolerance)
-                {
-                    start.Duration = MinFairyDurationSeconds;
-                }
                 return;
             }
 
@@ -270,8 +273,15 @@ namespace GRC2.Processors
             int unmatchedStarts = startCount - matchedStarts;
             int unmatchedEnds = endCount - matchedEnds;
 
-            MelonLogger.Msg($"[FairyNoteProcessor] {stage} 요약: start={startCount}개, end={endCount}개, matchedStart={matchedStarts}개, matchedEnd={matchedEnds}개, unmatchedStart={unmatchedStarts}개, unmatchedEnd={unmatchedEnds}개");
+            SafeLogMsg($"[FairyNoteProcessor] {stage} 요약: start={startCount}개, end={endCount}개, matchedStart={matchedStarts}개, matchedEnd={matchedEnds}개, unmatchedStart={unmatchedStarts}개, unmatchedEnd={unmatchedEnds}개");
         }
+
+        private static void SafeLogMsg(string message)
+        {
+            try { MelonLogger.Msg(message); }
+            catch { }
+        }
+
         private sealed class FairyStartLookupEntry
         {
             public NoteCreateData NoteObject { get; set; }
@@ -279,11 +289,19 @@ namespace GRC2.Processors
             public int Sample { get; set; }
         }
 
-        private static Dictionary<(int Lane, bool IsLeft), List<FairyStartLookupEntry>> BuildFairyStartLookup(
+        private sealed class FairyStartLookup
+        {
+            public readonly Dictionary<(int Lane, bool IsLeft), List<FairyStartLookupEntry>> ByLane =
+                new Dictionary<(int Lane, bool IsLeft), List<FairyStartLookupEntry>>();
+            public readonly Dictionary<BmsNote, NoteCreateData> ByBmsNote =
+                new Dictionary<BmsNote, NoteCreateData>();
+        }
+
+        private static FairyStartLookup BuildFairyStartLookup(
             List<NoteCreateData> noteList,
             List<BmsNote> allBmsNotes)
         {
-            var lookup = new Dictionary<(int Lane, bool IsLeft), List<FairyStartLookupEntry>>();
+            var lookup = new FairyStartLookup();
 
             foreach (var noteObj in noteList)
             {
@@ -292,11 +310,14 @@ namespace GRC2.Processors
                 var bmsNote = NoteCreateDataBuilder.GetBmsNoteFromNoteCreateData(noteObj, allBmsNotes);
                 if (bmsNote == null || bmsNote.Type != NoteType.Fairy) continue;
 
+                if (!lookup.ByBmsNote.ContainsKey(bmsNote))
+                    lookup.ByBmsNote[bmsNote] = noteObj;
+
                 var key = (bmsNote.Lane, bmsNote.IsLeft);
-                if (!lookup.TryGetValue(key, out var entries))
+                if (!lookup.ByLane.TryGetValue(key, out var entries))
                 {
                     entries = new List<FairyStartLookupEntry>();
-                    lookup[key] = entries;
+                    lookup.ByLane[key] = entries;
                 }
 
                 entries.Add(new FairyStartLookupEntry
@@ -378,19 +399,16 @@ namespace GRC2.Processors
 
         private static NoteCreateData FindStartNoteObject(
             BmsNote startBms,
-            Dictionary<(int Lane, bool IsLeft), List<FairyStartLookupEntry>> startNoteMap,
+            FairyStartLookup startNoteMap,
             float timeTolerance)
         {
             if (startBms == null || startNoteMap == null) return null;
 
-            var key = (startBms.Lane, startBms.IsLeft);
-            if (!startNoteMap.TryGetValue(key, out var entries) || entries.Count == 0) return null;
+            if (startNoteMap.ByBmsNote.TryGetValue(startBms, out var exactNote))
+                return exactNote;
 
-            for (int i = 0; i < entries.Count; i++)
-            {
-                if (ReferenceEquals(entries[i].BmsNote, startBms))
-                    return entries[i].NoteObject;
-            }
+            var key = (startBms.Lane, startBms.IsLeft);
+            if (!startNoteMap.ByLane.TryGetValue(key, out var entries) || entries.Count == 0) return null;
 
             int targetSample = ToSampleIndex(startBms.Time);
             int maxDelta = Math.Max(StartLookupSampleSlack, ToSampleIndex(timeTolerance));
@@ -427,16 +445,32 @@ namespace GRC2.Processors
         {
             if (fairyEnd == null || allBmsNotes == null) return null;
 
-            return allBmsNotes
-                .Where(note => note != null
-                    && note.Type == NoteType.Fairy
-                    && note.Lane == fairyEnd.Lane
-                    && note.IsLeft == fairyEnd.IsLeft
-                    && note.EndNote == null
-                    && fairyEnd.Time >= note.Time - timeTolerance)
-                .OrderBy(note => Math.Abs(fairyEnd.Time - note.Time))
-                .ThenBy(note => note.Tick)
-                .FirstOrDefault();
+            BmsNote best = null;
+            float bestAbsDelta = float.MaxValue;
+            for (int i = 0; i < allBmsNotes.Count; i++)
+            {
+                var note = allBmsNotes[i];
+                if (note == null ||
+                    note.Type != NoteType.Fairy ||
+                    note.Lane != fairyEnd.Lane ||
+                    note.IsLeft != fairyEnd.IsLeft ||
+                    note.EndNote != null ||
+                    fairyEnd.Time < note.Time - timeTolerance)
+                {
+                    continue;
+                }
+
+                float absDelta = Math.Abs(fairyEnd.Time - note.Time);
+                if (best == null ||
+                    absDelta < bestAbsDelta ||
+                    (absDelta == bestAbsDelta && note.Tick < best.Tick))
+                {
+                    best = note;
+                    bestAbsDelta = absDelta;
+                }
+            }
+
+            return best;
         }
 
         private static int ToSampleIndex(float timeSeconds)

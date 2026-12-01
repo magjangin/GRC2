@@ -48,6 +48,7 @@ namespace GRC2.Helpers
         {
             var result = new Result();
             var used = new HashSet<int>();
+            Func<int, bool> reservedCheck = isReserved ?? (_ => false);
 
             // 1) 기존 맵에서 아직 쓸 수 있는 항목을 옮깁니다. 범위를 벗어났거나 예약 값이거나 다른 키와 겹친 항목은 버립니다.
             if (existingMap != null)
@@ -56,7 +57,7 @@ namespace GRC2.Helpers
                 {
                     if (string.IsNullOrWhiteSpace(pair.Key) ||
                         pair.Value < startInclusive || pair.Value > endInclusive ||
-                        isReserved(pair.Value) || !used.Add(pair.Value) ||
+                        reservedCheck(pair.Value) || !used.Add(pair.Value) ||
                         result.FullMap.ContainsKey(pair.Key))
                     {
                         result.Changed = true;
@@ -66,8 +67,11 @@ namespace GRC2.Helpers
                 }
             }
 
+            if (albumKeys == null)
+                return result;
+
             // 2) 이번 목록의 앨범: 맵에 있으면 그 ID, 없으면 비어 있는 가장 작은 ID.
-            int next = startInclusive;
+            long next = startInclusive;
             foreach (var key in albumKeys
                 .Where(k => !string.IsNullOrWhiteSpace(k))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -79,7 +83,7 @@ namespace GRC2.Helpers
                     continue;
                 }
 
-                while (next <= endInclusive && (used.Contains(next) || isReserved(next)))
+                while (next <= endInclusive && (used.Contains((int)next) || reservedCheck((int)next)))
                     next++;
 
                 if (next > endInclusive)
@@ -88,9 +92,10 @@ namespace GRC2.Helpers
                     continue;
                 }
 
-                used.Add(next);
-                result.FullMap[key] = next;
-                result.Assigned[key] = next;
+                int assignedId = (int)next;
+                used.Add(assignedId);
+                result.FullMap[key] = assignedId;
+                result.Assigned[key] = assignedId;
                 result.Changed = true;
                 next++;
             }
@@ -105,16 +110,18 @@ namespace GRC2.Helpers
         public static List<string> StripIniSection(IEnumerable<string> lines, string sectionName, out bool removed)
         {
             removed = false;
-            var output = new List<string>();
-            if (lines == null || string.IsNullOrWhiteSpace(sectionName))
-                return output;
+            if (lines == null)
+                return new List<string>();
+            if (string.IsNullOrWhiteSpace(sectionName))
+                return lines.ToList();
 
+            var output = new List<string>();
             string header = "[" + sectionName.Trim() + "]";
             bool skipping = false;
 
             foreach (var line in lines)
             {
-                var trimmed = line?.Trim() ?? string.Empty;
+                var trimmed = StripTrailingIniComment(line);
                 if (trimmed.StartsWith("[", StringComparison.Ordinal) && trimmed.EndsWith("]", StringComparison.Ordinal))
                 {
                     if (string.Equals(trimmed, header, StringComparison.OrdinalIgnoreCase))
@@ -134,6 +141,25 @@ namespace GRC2.Helpers
                 output.RemoveAt(output.Count - 1);
 
             return output;
+        }
+
+        private static string StripTrailingIniComment(string line)
+        {
+            if (string.IsNullOrWhiteSpace(line))
+                return string.Empty;
+
+            string trimmed = line.Trim();
+            if (trimmed.StartsWith("[", StringComparison.Ordinal))
+            {
+                int closeIdx = trimmed.IndexOf(']');
+                if (closeIdx > 0)
+                {
+                    string after = trimmed.Substring(closeIdx + 1).TrimStart();
+                    if (after.Length == 0 || after.StartsWith("#", StringComparison.Ordinal) || after.StartsWith(";", StringComparison.Ordinal))
+                        return trimmed.Substring(0, closeIdx + 1);
+                }
+            }
+            return trimmed;
         }
     }
 }

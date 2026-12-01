@@ -16,6 +16,9 @@ namespace GRC2.Builders
         /// </summary>
         public static NoteDirectionIndex SetDirectionIndex(FairyNoteEditorLoader.NoteCreateData noteCreateData, BmsNote bmsNote)
         {
+            if (noteCreateData == null || bmsNote == null)
+                return NoteDirectionIndex.CENTER_MIDDLE;
+
             NoteDirectionIndex directionIndexValue;
 
             if (bmsNote.Type == NoteType.FairyEnd)
@@ -51,6 +54,9 @@ namespace GRC2.Builders
             NoteDirectionIndex directionIndexValue,
             BmsNote bmsNote = null)
         {
+            if (noteCreateData == null)
+                return;
+
             if (bmsNote != null && bmsNote.Type == NoteType.FairyEnd && bmsNote.Direction.HasValue)
             {
                 // 페어리 끝: 1A=Left, 1B=Right만 사용 (레인 무관)
