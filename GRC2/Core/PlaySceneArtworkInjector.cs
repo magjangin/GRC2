@@ -40,6 +40,18 @@ namespace GRC2.Core
             _artworkInjectionCoroutine = MelonLoader.MelonCoroutines.Start(InjectArtworkInPlaySceneCoroutine(generation));
         }
 
+        public static void StopInjection()
+        {
+            _injectionGeneration++;
+            if (_artworkInjectionCoroutine != null)
+            {
+                MelonLoader.MelonCoroutines.Stop(_artworkInjectionCoroutine);
+                _artworkInjectionCoroutine = null;
+            }
+
+            ResetCache();
+        }
+
         /// <summary>
         /// 아트워크 캐시 리셋 (재시작 시 호출)
         /// </summary>
@@ -102,8 +114,12 @@ namespace GRC2.Core
             {
                 yield return new WaitForSecondsRealtime(0.05f);
 
-                if (!CustomAssetManager.ShouldInjectCustomContent())
+                if (generation != _injectionGeneration ||
+                    !Injectors.BgmBgaInjector.IsPlayScene() ||
+                    !CustomAssetManager.ShouldInjectCustomContent())
+                {
                     yield break;
+                }
 
                 try
                 {

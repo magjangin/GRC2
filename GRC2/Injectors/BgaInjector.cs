@@ -14,20 +14,23 @@ namespace GRC2.Injectors
     internal static class BgaInjector
     {
         private const int MaxAttemptCount = 5;
+        private const int MaxEmptySearchCount = 10;
 
         private static bool _bgaInjected = false;
         private static int _bgaAttemptCount = 0;
+        private static int _emptySearchCount = 0;
         private static int _generation = 0;
         private static readonly char[] BgaSpecialChars = { '#', '%', '?' };
 
         public static bool IsInjected => _bgaInjected;
-        public static bool IsExhausted => _bgaAttemptCount >= MaxAttemptCount;
+        public static bool IsExhausted => _bgaAttemptCount >= MaxAttemptCount || _emptySearchCount >= MaxEmptySearchCount;
 
         public static void Reset()
         {
             _generation++;
             _bgaInjected = false;
             _bgaAttemptCount = 0;
+            _emptySearchCount = 0;
             BgaBgmSyncManager.Reset();
         }
 
@@ -39,7 +42,12 @@ namespace GRC2.Injectors
             int generation = _generation;
             var activeVideoPlayers = FindActiveVideoPlayers();
             if (activeVideoPlayers.Count == 0)
+            {
+                _emptySearchCount++;
+                if (IsExhausted)
+                    MelonLogger.Warning("[BgaInjector] 활성 VideoPlayer를 찾지 못해 BGA 주입 시도를 종료합니다.");
                 yield break;
+            }
 
             _bgaAttemptCount++;
 
@@ -102,7 +110,7 @@ namespace GRC2.Injectors
             return activeVideoPlayers;
         }
 
-        private static string BuildBgaFileUrl(string bgaFilePath)
+        internal static string BuildBgaFileUrl(string bgaFilePath)
         {
             // '#', '%', '?'가 든 경로는 문자열을 이어 붙인 URL이 잘못 해석됩니다(I1). 그런 경로만 인코딩된 URI를 쓰고,
             // 나머지는 예전 방식을 그대로 둡니다(인게임에서 재생이 확인된 형태).

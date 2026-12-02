@@ -67,7 +67,7 @@ namespace GRC2.Injectors
         /// <summary>
         /// 노트 배열에서 마지막 노트 시간을 계산합니다.
         /// </summary>
-        private static float GetLastNoteTime()
+        internal static float GetLastNoteTime()
         {
             var notesManager = UnityEngine.Object.FindObjectOfType<cFairyModeNotesManager>();
             if (notesManager == null)
@@ -192,6 +192,7 @@ namespace GRC2.Injectors
             float remaining = TimingWaitTimeout;
             while (remaining > 0f &&
                    CustomAssetManager.ShouldInjectCustomContent() &&
+                   !BgmInjector.IsExhausted &&
                    SafeGetTargetFinishTime() <= 0f)
             {
                 float delta = Time.unscaledDeltaTime;
@@ -200,7 +201,7 @@ namespace GRC2.Injectors
             }
 
             float targetTime = SafeGetTargetFinishTime();
-            if (targetTime > 0f)
+            if (targetTime > 0f && CustomAssetManager.ShouldInjectCustomContent())
             {
                 ApplyTargetTime(manager, targetTime);
                 MelonLogger.Msg(
@@ -237,6 +238,8 @@ namespace GRC2.Injectors
                 BgmFinishTimeManager.GetFinishDetails(out float bgmLength, out int clipSamples, out float lastNoteTime);
                 if (bgmLength <= 0f)
                     bgmLength = targetTime;
+                if (lastNoteTime <= 0f)
+                    lastNoteTime = BgmFinishTimeManager.GetLastNoteTime();
 
                 var notesManager = UnityEngine.Object.FindObjectOfType<cFairyModeNotesManager>();
                 int startSampleOffset = notesManager != null
