@@ -11,7 +11,6 @@ using IntiCreates;
 
 namespace GRC2.Harmony
 {
-    [HarmonyPatch(typeof(cFairyModeNotesManager), "createAllNote")]
     public static class NoteArrayHooks
     {
         private static readonly LazyFieldRef<cFairyModeNotesManager, FairyNoteEditorLoader.NoteCreateData[]> NoteArrayRef =
@@ -80,10 +79,15 @@ namespace GRC2.Harmony
                 Helpers.ErrorLogger.LogException(ex, "[NoteArrayHooks]", "InjectBmsNotes 오류");
             }
         }
-        [HarmonyPrefix]
-        public static void CreateAllNotePrefix(cFairyModeNotesManager __instance)
+
+        [HarmonyPatch(typeof(cFairyModeNotesManager), "createAllNote")]
+        private static class CreateAllNotePatch
         {
-            TryInjectBmsNotes(__instance);
+            [HarmonyPrefix]
+            private static void Prefix(cFairyModeNotesManager __instance)
+            {
+                TryInjectBmsNotes(__instance);
+            }
         }
 
         private static void TryInjectBmsNotes(cFairyModeNotesManager instance)
