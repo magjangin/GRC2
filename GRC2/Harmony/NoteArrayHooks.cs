@@ -83,10 +83,10 @@ namespace GRC2.Harmony
         [HarmonyPrefix]
         public static void CreateAllNotePrefix(cFairyModeNotesManager __instance)
         {
-            TryInjectBmsNotes(__instance, "CreateAllNotePrefix");
+            TryInjectBmsNotes(__instance);
         }
 
-        private static void TryInjectBmsNotes(cFairyModeNotesManager instance, string methodName)
+        private static void TryInjectBmsNotes(cFairyModeNotesManager instance)
         {
             try
             {
@@ -103,7 +103,7 @@ namespace GRC2.Harmony
 
                 if (!CustomAssetManager.ShouldInjectCustomContent())
                 {
-                    MelonLogger.Msg($"[NoteArrayHooks] ⚠️ BMS 노트 주입 건너뜀 (메서드: {methodName}, 씬 금지 또는 커스텀 미선택)");
+                    MelonLogger.Msg("[NoteArrayHooks] ⚠️ BMS 노트 주입 건너뜀 (씬 금지 또는 커스텀 미선택)");
                     return;
                 }
 
@@ -114,7 +114,7 @@ namespace GRC2.Harmony
             }
             catch (Exception ex)
             {
-                ErrorLogger.LogException(ex, "[NoteArrayHooks]", $"{methodName} 오류");
+                ErrorLogger.LogException(ex, "[NoteArrayHooks]", "CreateAllNotePrefix 오류");
             }
         }
     }
