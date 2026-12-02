@@ -18,6 +18,8 @@ if not defined GRC2_GAME_PATH (
 ) else (
     set "GAME_PATH=%GRC2_GAME_PATH%"
 )
+if "!GAME_PATH:~-1!"=="\" set "GAME_PATH=!GAME_PATH:~0,-1!"
+if "!GAME_PATH:~-1!"=="/" set "GAME_PATH=!GAME_PATH:~0,-1!"
 rem 소스 루트는 이 스크립트가 있는 폴더입니다. 다른 위치에 복사해도 원래 경로의 예전 DLL을 복사하지 않습니다(F).
 for %%I in ("%~dp0.") do set "SOURCE_ROOT=%%~fI"
 
@@ -61,15 +63,21 @@ if "!MSBUILD_PATH!"=="" if exist "C:\Program Files (x86)\Microsoft Visual Studio
     set "MSBUILD_PATH=C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\MSBuild\Current\Bin\MSBuild.exe"
 )
 
+set "USE_DOTNET=0"
 if "!MSBUILD_PATH!"=="" (
-    echo [ERROR] MSBuild not found.
-    echo [ERROR] Please check if Visual Studio is installed.
-    echo [INFO] Closing automatically in 60 seconds...
-    call :Wait60Seconds
-    exit /b 1
+    where dotnet >nul 2>&1
+    if errorlevel 1 (
+        echo [ERROR] MSBuild and dotnet CLI not found.
+        echo [ERROR] Please install Visual Studio Build Tools or .NET SDK.
+        echo [INFO] Closing automatically in 60 seconds...
+        call :Wait60Seconds
+        exit /b 1
+    )
+    set "USE_DOTNET=1"
+    echo [INFO] MSBuild not found; falling back to dotnet CLI.
+) else (
+    echo [INFO] MSBuild path: !MSBUILD_PATH!
 )
-
-echo [INFO] MSBuild path: !MSBUILD_PATH!
 echo.
 
 :: Get script directory
@@ -80,28 +88,41 @@ echo [INFO] Starting Debug build...
 echo [INFO] GamePath: !GAME_PATH!
 echo.
 
-:: Restore NuGet packages
-echo [INFO] Restoring NuGet packages...
-"!MSBUILD_PATH!" "!SOLUTION_PATH!" /p:Configuration=Debug /p:Platform="Any CPU" /p:GamePath="!GAME_PATH!" /t:Restore /v:minimal /nologo
-if errorlevel 1 (
-    echo [ERROR] Restore failed
-    echo [INFO] Closing automatically in 60 seconds...
-    call :Wait60Seconds
-    exit /b 1
-)
+if "!USE_DOTNET!"=="1" (
+    echo [INFO] Running dotnet build...
+    dotnet build "!SOLUTION_PATH!" -c Debug -p:GamePath="!GAME_PATH!" -v minimal -nologo
+    if errorlevel 1 (
+        echo.
+        echo ========================================
+        echo [ERROR] Build failed
+        echo ========================================
+        echo [INFO] Closing automatically in 60 seconds...
+        call :Wait60Seconds
+        exit /b 1
+    )
+) else (
+    :: Restore NuGet packages
+    echo [INFO] Restoring NuGet packages...
+    "!MSBUILD_PATH!" "!SOLUTION_PATH!" /p:Configuration=Debug /p:Platform="Any CPU" /p:GamePath="!GAME_PATH!" /t:Restore /v:minimal /nologo
+    if errorlevel 1 (
+        echo [ERROR] Restore failed
+        echo [INFO] Closing automatically in 60 seconds...
+        call :Wait60Seconds
+        exit /b 1
+    )
 
-:: Build project
-echo [INFO] Building project...
-"!MSBUILD_PATH!" "!SOLUTION_PATH!" /p:Configuration=Debug /p:Platform="Any CPU" /p:GamePath="!GAME_PATH!" /t:Build /v:minimal /nologo
-
-if errorlevel 1 (
-    echo.
-    echo ========================================
-    echo [ERROR] Build failed
-    echo ========================================
-    echo [INFO] Closing automatically in 60 seconds...
-    call :Wait60Seconds
-    exit /b 1
+    :: Build project
+    echo [INFO] Building project...
+    "!MSBUILD_PATH!" "!SOLUTION_PATH!" /p:Configuration=Debug /p:Platform="Any CPU" /p:GamePath="!GAME_PATH!" /t:Build /v:minimal /nologo
+    if errorlevel 1 (
+        echo.
+        echo ========================================
+        echo [ERROR] Build failed
+        echo ========================================
+        echo [INFO] Closing automatically in 60 seconds...
+        call :Wait60Seconds
+        exit /b 1
+    )
 )
 
 echo.
@@ -151,6 +172,12 @@ if not exist "!GAME_PATH!" (
 if not exist "!MODS_DIR!" (
     echo [INFO] Creating Mods directory...
     mkdir "!MODS_DIR!"
+    if errorlevel 1 (
+        echo [ERROR] Failed to create Mods directory: !MODS_DIR!
+        echo [INFO] Closing automatically in 60 seconds...
+        call :Wait60Seconds
+        exit /b 1
+    )
 )
 
 echo [INFO] Copying !SOURCE_DLL!
