@@ -1,7 +1,7 @@
 # BMS 파서 내부 구조 분석
 
 BMS 파일을 `List<BmsNote>`로 만드는 [`BmsParser`](../../GRC2/Parsers/BmsParser.cs)와
-[`BmsNoteDataParser`](../../GRC2/Parsers/BmsNoteDataParser.cs)를 설명합니다. (2026-12-01 v0.8.4 기준)
+[`BmsNoteDataParser`](../../GRC2/Parsers/BmsNoteDataParser.cs)를 설명합니다. (2026-12-02 v0.8.8 기준)
 
 ## 파싱 순서
 
@@ -49,10 +49,10 @@ public class BmsNote
 ## 정규식
 
 ```csharp
-BpmRegex      = ^#BPM(?::|\s)\s*(\S+)                          // #BPM 124 / #BPM: 140 (대소문자 무시)
-BpmIndexRegex = ^#BPM([0-9A-Fa-f]{2})(?::|\s)\s*(\S+)          // #BPM01: 140 또는 #BPM01 140 (E1)
-MeasureRegex  = ^#([0-9]{3})([0-9]{2}):                        // #00516:0001… (유니코드 숫자 제외)
-WavKeyRegex   = ^#WAV([0-9A-Za-z]{2,3})(?:\s|:)                // WAV 키 폭 감지
+BpmRegex      = ^#BPM(?>\s*:\s*|\s+)(\S+)                        // #BPM 124 / #BPM: 140 / #BPM : 140 (대소문자 무시)
+BpmIndexRegex = ^#BPM([0-9A-Fa-f]{2})(?>\s*:\s*|\s+)(\S+)        // #BPM01: 140 또는 #BPM01 140 (E1)
+MeasureRegex  = ^#([0-9]{3})([0-9]{2}):                          // #00516:0001… (유니코드 숫자 제외)
+WavKeyRegex   = ^#WAV([0-9A-Fa-f]{2,3})(?:\s|:)                  // 16진수 WAV 키 폭 감지 (#WAVCMD/#WAVVOL 제외)
 ```
 
 `//`로 시작하는 줄과 빈 줄은 건너뜁니다. 채널은 두 자리 **10진수**로 읽으므로 `1A` 같은 16진 채널은 인식하지 않습니다.
@@ -92,7 +92,7 @@ ChannelToLaneMap = {
 - `#BPMxx: n` 또는 `#BPMxx n`: 인덱스 표(`bpmIndexTable[xx] = n`).
 - 채널 03은 16진수 값 자체를 BPM으로 쓰고, 채널 08은 `#BPMxx` 표 인덱스로 참조해 `BpmChange { Tick, Bpm, Freq }`를 추가합니다(표에 없는 인덱스면 경고를 남기고 건너뜁니다). 채널 04~07(BGA 채널)은 BPM 변화로 읽지 않습니다(E1).
 - 숫자는 `BmsParser.TryParseBpm`으로 읽습니다. 소수점은 시스템 문화권과 무관하게 항상 `.`이고, 숫자가 아니거나(`1.2.3`)
-  0 이하·무한대인 값은 그 줄만 경고(`BPM 값을 읽지 못해 이 줄을 무시합니다`)하고 건너뜁니다.
+  0 이하·무한대·`240 / bpm`이 `Infinity`로 넘치는 극소 값(`1e-39` 등)은 경고(`BPM 값을 읽지 못해 이 줄을 무시합니다`) 후 건너뜁니다.
 - **채널 02(마디 길이 배율)**는 `CollectMeasureLengths` + `BuildMeasureStartTicks`로 완전 지원됩니다(v0.7.8). 채널 09(STOP) 미지원은 [알려진_문제.md](../maintenance/알려진_문제.md) E1에 있습니다.
 
 ## 시간 계산
@@ -103,7 +103,7 @@ ChannelToLaneMap = {
 ```csharp
 public static float CalculateTime(float tick, float baseBpm, float baseFreq, List<BpmChange> sortedBpmChanges)
 {
-    if (float.IsNaN(tick))
+    if (float.IsNaN(tick) || tick <= 0f)
         return 0f;
     if (sortedBpmChanges == null || sortedBpmChanges.Count == 0)
         return tick * 4f * baseFreq;
@@ -133,7 +133,7 @@ public static float CalculateTime(float tick, float baseBpm, float baseFreq, Lis
 
 ## 요약 출력 ([BmsSummaryPrinter.cs](../../GRC2/Parsers/BmsSummaryPrinter.cs))
 
-노트 종류별 개수와, 홀드/페어리 시작마다 `시작 시간 + Duration`에 같은 레인의 끝 노트가 있는지(0.01초 이내)를 출력합니다.
+노트 종류별 개수와, 홀드/페어리 시작마다 `EndNote` 참조 연결 여부 또는 `시작 시간 + Duration` 기준 0.01초 이내 끝 노트 존재 여부를 출력합니다.
 
 ## 테스트
 

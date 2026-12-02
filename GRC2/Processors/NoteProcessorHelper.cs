@@ -44,8 +44,7 @@ namespace GRC2.Processors
             NoteCreateData startNote,
             BmsNote endNote,
             NoteDirectionIndex endDirection,
-            string processorName,
-            bool copyTurnDirection = false)
+            string processorName)
         {
             try
             {
@@ -68,13 +67,6 @@ namespace GRC2.Processors
                 endNoteData.noteTypeID = NoteTypeId.Hold;
                 endNoteData.directionIndex = endDirection;
                 endNoteData.noteSize = NoteSize.Scale1;
-
-                // turnDirection 복사 (홀드 끝 등).
-                // 페어리 끝(1A/1B)은 CreateNoteCreateData에서 이미 턴 방향이 적용되어 있으므로 덮어쓰지 않습니다.
-                if (copyTurnDirection && endNote.Type != NoteType.FairyEnd)
-                {
-                    endNoteData.turnDireciton = startNote.turnDireciton;
-                }
 
                 var existingArray = startNote.connectNodeDataArray;
                 int existingLength = existingArray?.Length ?? 0;

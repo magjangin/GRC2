@@ -15,6 +15,8 @@ namespace GRC2.Processors
 
     public static class HoldNoteProcessor
     {
+        private static readonly int[] HoldStartSampleSearchOffsets = { 0, -1, 1, -2, 2 };
+
         private static int ToSampleIndex(float timeSeconds)
         {
             return NoteSampleTime.ToSamples(timeSeconds);
@@ -150,26 +152,37 @@ namespace GRC2.Processors
             if (!holdStartMap.TryGetValue(mapKey, out var list) || list.Count == 0)
                 return HoldAttachResult.NotMatched;
 
-            int matchIdx = list.FindIndex(entry => ReferenceEquals(entry.BmsNote, holdStartBms));
+            int matchIdx = FindStartEntryIndex(list, holdStartBms);
             if (matchIdx < 0)
                 return HoldAttachResult.NotMatched;
 
             var matched = list[matchIdx];
-            if (matched.Note == null)
-            {
-                SafeLogWarning($"[HoldNoteProcessor] noteList에 없는 홀드 시작(고아 로직 없음) 스킵: Time={matched.BmsNote.Time:F3}, Lane={matched.BmsNote.Lane}");
-                return HoldAttachResult.Skip;
-            }
-
             list.RemoveAt(matchIdx);
             if (list.Count == 0)
             {
                 holdStartMap.Remove(mapKey);
                 completedEndKeys.Add(mapKey);
             }
+            if (matched.Note == null)
+            {
+                SafeLogWarning($"[HoldNoteProcessor] noteList에 없는 홀드 시작 스킵: Time={matched.BmsNote.Time:F3}, Lane={matched.BmsNote.Lane}");
+                return HoldAttachResult.Skip;
+            }
 
             AttachEndNote(matched.Note, holdEnd);
             return HoldAttachResult.Matched;
+        }
+
+        private static int FindStartEntryIndex(
+            List<(NoteCreateData Note, BmsNote BmsNote)> list,
+            BmsNote target)
+        {
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (ReferenceEquals(list[i].BmsNote, target))
+                    return i;
+            }
+            return -1;
         }
 
         private static HoldAttachResult TryAttachExactFallback(
@@ -188,7 +201,10 @@ namespace GRC2.Processors
             var holdStart = fallbackList[0];
             if (holdStart.Note == null)
             {
-                SafeLogWarning($"[HoldNoteProcessor] noteList에 없는 홀드 시작(고아 로직 없음) 스킵: Time={holdStart.BmsNote.Time:F3}, Lane={holdStart.BmsNote.Lane}");
+                fallbackList.RemoveAt(0);
+                if (fallbackList.Count == 0)
+                    holdStartMap.Remove(fallbackSearchKey);
+                SafeLogWarning($"[HoldNoteProcessor] noteList에 없는 홀드 시작 스킵: Time={holdStart.BmsNote.Time:F3}, Lane={holdStart.BmsNote.Lane}");
                 return HoldAttachResult.Skip;
             }
 
@@ -233,7 +249,7 @@ namespace GRC2.Processors
             {
                 var (key, _, bmsNote) = laneNotes[i];
                 if (!holdStartMap.TryGetValue(key, out var keyList) || keyList.Count == 0 ||
-                    keyList.FindIndex(p => ReferenceEquals(p.BmsNote, bmsNote)) < 0)
+                    FindStartEntryIndex(keyList, bmsNote) < 0)
                 {
                     laneNotes.RemoveAt(i);
                     continue;
@@ -254,18 +270,12 @@ namespace GRC2.Processors
             if (bestMatchedBmsNote == null || !hasBestMatchKey || !holdStartMap.TryGetValue(bestMatchKey, out var bestList) || bestList.Count == 0)
                 return HoldAttachResult.NotMatched;
 
-            var idx = bestList.FindIndex(p => ReferenceEquals(p.BmsNote, bestMatchedBmsNote));
+            var idx = FindStartEntryIndex(bestList, bestMatchedBmsNote);
             if (idx < 0)
                 return HoldAttachResult.NotMatched;
 
             var pair = bestList[idx];
             NoteCreateData finalNote = pair.Note;
-            if (finalNote == null)
-            {
-                SafeLogWarning($"[HoldNoteProcessor] noteList에 없는 홀드 시작(고아 로직 없음) 스킵(범위검색): Time={bestMatchedBmsNote.Time:F3}, Lane={bestMatchedBmsNote.Lane}");
-                return HoldAttachResult.Skip;
-            }
-
             bestList.RemoveAt(idx);
             if (bestList.Count == 0)
             {
@@ -276,6 +286,11 @@ namespace GRC2.Processors
                 ReferenceEquals(laneNotes[bestLaneEntryIndex].BmsNote, bestMatchedBmsNote))
             {
                 laneNotes.RemoveAt(bestLaneEntryIndex);
+            }
+            if (finalNote == null)
+            {
+                SafeLogWarning($"[HoldNoteProcessor] noteList에 없는 홀드 시작 스킵(범위검색): Time={bestMatchedBmsNote.Time:F3}, Lane={bestMatchedBmsNote.Lane}");
+                return HoldAttachResult.Skip;
             }
 
             AttachEndNote(finalNote, holdEnd);
@@ -291,8 +306,7 @@ namespace GRC2.Processors
                 startNoteObj,
                 holdEnd,
                 endDirection: NoteDirectionIndex.CENTER_MIDDLE,
-                processorName: "HoldNoteProcessor",
-                copyTurnDirection: false);
+                processorName: "HoldNoteProcessor");
         }
 
         private enum HoldAttachResult
@@ -450,13 +464,13 @@ namespace GRC2.Processors
             for (int i = 0; i < noteList.Count; i++)
             {
                 var noteObj = noteList[i];
-                if (noteObj == null)
+                if (noteObj == null || !IsHoldNoteCreateData(noteObj))
                     continue;
 
                 int sampleValue = noteObj.perfectSample;
                 if (!noteListBySample.TryGetValue(sampleValue, out var list))
                 {
-                    list = new List<NoteCreateData>();
+                    list = new List<NoteCreateData>(1);
                     noteListBySample[sampleValue] = list;
                 }
                 list.Add(noteObj);
@@ -472,7 +486,8 @@ namespace GRC2.Processors
             out int matchedCount,
             out int unmatchedCount)
         {
-            var holdStartMap = new Dictionary<HoldEndKey, List<(NoteCreateData Note, BmsNote BmsNote)>>();
+            var holdStartMap = new Dictionary<HoldEndKey, List<(NoteCreateData Note, BmsNote BmsNote)>>(
+                allBmsNotes != null ? Math.Min(allBmsNotes.Count, 256) : 0);
             matchedCount = 0;
             unmatchedCount = 0;
 
@@ -485,15 +500,17 @@ namespace GRC2.Processors
                 if (holdStartBms == null || holdStartBms.Type != NoteType.Hold || holdStartBms.Duration <= 0)
                     continue;
 
+                NoteCreateData matchedNote = FindMatchingHoldStartNote(noteListBySample, holdStartBms, claimedStartNotes);
+                if (matchedNote == null)
+                {
+                    unmatchedCount++;
+                    SafeLogWarning($"[HoldNoteProcessor] noteList에 없는 홀드 시작 스킵: Time={holdStartBms.Time:F3}, Lane={holdStartBms.Lane}");
+                    continue;
+                }
+
+                matchedCount++;
                 var endSample = ToSampleIndex(holdStartBms.Time + holdStartBms.Duration);
                 var key = BuildEndKey(holdStartBms.Lane, holdStartBms.IsLeft, endSample);
-                NoteCreateData matchedNote = FindMatchingHoldStartNote(noteListBySample, holdStartBms, claimedStartNotes);
-
-                if (matchedNote != null)
-                    matchedCount++;
-                else
-                    unmatchedCount++;
-
                 AddHoldStart(holdStartMap, key, matchedNote, holdStartBms);
             }
 
@@ -507,14 +524,15 @@ namespace GRC2.Processors
         {
             var expectedPerfectSample = ToSampleIndex(holdStartBms.Time);
 
-            for (int offset = -2; offset <= 2; offset++)
+            for (int i = 0; i < HoldStartSampleSearchOffsets.Length; i++)
             {
-                int searchSample = expectedPerfectSample + offset;
+                int searchSample = expectedPerfectSample + HoldStartSampleSearchOffsets[i];
                 if (!noteListBySample.TryGetValue(searchSample, out var candidates))
                     continue;
 
-                foreach (var noteObj in candidates)
+                for (int c = 0; c < candidates.Count; c++)
                 {
+                    var noteObj = candidates[c];
                     if (!IsHoldNoteCreateData(noteObj) || claimedStartNotes.Contains(noteObj))
                         continue;
 
@@ -549,9 +567,12 @@ namespace GRC2.Processors
                 foreach (var (noteObj, bmsNote) in kvp.Value)
                 {
                     var laneKey = (bmsNote.Lane, bmsNote.IsLeft);
-                    if (!holdStartByLane.ContainsKey(laneKey))
-                        holdStartByLane[laneKey] = new List<(HoldEndKey, NoteCreateData, BmsNote)>();
-                    holdStartByLane[laneKey].Add((kvp.Key, noteObj, bmsNote));
+                    if (!holdStartByLane.TryGetValue(laneKey, out var laneList))
+                    {
+                        laneList = new List<(HoldEndKey, NoteCreateData, BmsNote)>();
+                        holdStartByLane[laneKey] = laneList;
+                    }
+                    laneList.Add((kvp.Key, noteObj, bmsNote));
                 }
             }
 
@@ -560,9 +581,12 @@ namespace GRC2.Processors
 
         private static void AddHoldStart(Dictionary<HoldEndKey, List<(NoteCreateData Note, BmsNote BmsNote)>> holdStartMap, HoldEndKey key, NoteCreateData noteObj, BmsNote bmsNote)
         {
-            if (!holdStartMap.ContainsKey(key))
-                holdStartMap[key] = new List<(NoteCreateData, BmsNote)>();
-            holdStartMap[key].Add((noteObj, bmsNote));
+            if (!holdStartMap.TryGetValue(key, out var list))
+            {
+                list = new List<(NoteCreateData, BmsNote)>(1);
+                holdStartMap[key] = list;
+            }
+            list.Add((noteObj, bmsNote));
         }
 
         private static void SafeLogMsg(string message)
