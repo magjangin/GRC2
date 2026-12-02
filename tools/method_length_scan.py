@@ -16,8 +16,10 @@ def is_escaped(s: str, index: int) -> bool:
     return (backslashes % 2) == 1
 
 
-def braces_on_line(s: str, in_block_comment: bool) -> tuple[list[str], bool]:
-    """Return (['{'|'}', ...], updated_in_block_comment), ignoring comments and string/char literals."""
+def braces_on_line(
+    s: str, in_block_comment: bool, in_verbatim_str: bool = False
+) -> tuple[list[str], bool, bool]:
+    """Return (['{'|'}', ...], updated_in_block_comment, updated_in_verbatim_str), ignoring comments and string/verbatim/char literals."""
     out: list[str] = []
     i = 0
     n = len(s)
@@ -28,6 +30,16 @@ def braces_on_line(s: str, in_block_comment: bool) -> tuple[list[str], bool]:
             if c == "*" and i + 1 < n and s[i + 1] == "/":
                 in_block_comment = False
                 i += 2
+            else:
+                i += 1
+            continue
+        if in_verbatim_str:
+            if c == '"':
+                if i + 1 < n and s[i + 1] == '"':
+                    i += 2
+                else:
+                    in_verbatim_str = False
+                    i += 1
             else:
                 i += 1
             continue
@@ -44,6 +56,10 @@ def braces_on_line(s: str, in_block_comment: bool) -> tuple[list[str], bool]:
                 in_block_comment = True
                 i += 2
                 continue
+        if c == "@" and i + 1 < n and s[i + 1] == '"':
+            in_verbatim_str = True
+            i += 2
+            continue
         if c in ('"', "'"):
             in_str = c
             i += 1
@@ -51,7 +67,7 @@ def braces_on_line(s: str, in_block_comment: bool) -> tuple[list[str], bool]:
         if c == "{" or c == "}":
             out.append(c)
         i += 1
-    return out, in_block_comment
+    return out, in_block_comment, in_verbatim_str
 
 
 def scan_file(path: pathlib.Path) -> list[tuple[int, int, int, int]]:
@@ -62,10 +78,11 @@ def scan_file(path: pathlib.Path) -> list[tuple[int, int, int, int]]:
     d = 0
     st: list[tuple[int, int]] = []  # (start_line_1based, depth_before_open)
     in_block_comment = False
+    in_verbatim_str = False
     line_no = 0
     for raw in lines:
         line_no += 1
-        braces, in_block_comment = braces_on_line(raw, in_block_comment)
+        braces, in_block_comment, in_verbatim_str = braces_on_line(raw, in_block_comment, in_verbatim_str)
         for br in braces:
             if br == "{":
                 st.append((line_no, d))

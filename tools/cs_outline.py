@@ -18,7 +18,7 @@ RE_TYPE = re.compile(
 
 RE_METHOD = re.compile(
     r"^(?P<indent>\s*)(?P<mods>(?:public|private|protected|internal|static|virtual|override|abstract|async|unsafe|\s)+)"
-    r"(?P<ret>[A-Za-z0-9_<>\[\],\?]+)\s+(?P<name>[A-Za-z0-9_]+)\s*(?P<generics><[^>]+>)?\s*"
+    r"(?P<ret>(?:\([^)]*\)|[A-Za-z0-9_<>\[\],\?\.]+))\s+(?P<name>[A-Za-z0-9_]+)\s*(?P<generics><[^>]+>)?\s*"
     r"\((?P<params>[^)]*)\)"
 )
 
@@ -145,10 +145,68 @@ def find_symbols(target: pathlib.Path, query: str, regex: bool = False):
     print(f"\nTotal matches: {count}")
 
 
+def _count_code_braces(line: str, state: dict) -> tuple[int, int]:
+    """Count { and } outside comments and strings/verbatim strings."""
+    opens = 0
+    closes = 0
+    i = 0
+    n = len(line)
+    while i < n:
+        c = line[i]
+        if state["block_comment"]:
+            if c == "*" and i + 1 < n and line[i + 1] == "/":
+                state["block_comment"] = False
+                i += 2
+            else:
+                i += 1
+            continue
+        if state["verbatim_str"]:
+            if c == '"':
+                if i + 1 < n and line[i + 1] == '"':
+                    i += 2
+                else:
+                    state["verbatim_str"] = False
+                    i += 1
+            else:
+                i += 1
+            continue
+        if state["str_char"]:
+            if c == "\\":
+                i += 2
+            elif c == state["str_char"]:
+                state["str_char"] = None
+                i += 1
+            else:
+                i += 1
+            continue
+        if c == "/" and i + 1 < n:
+            nxt = line[i + 1]
+            if nxt == "/":
+                break
+            if nxt == "*":
+                state["block_comment"] = True
+                i += 2
+                continue
+        if c == "@" and i + 1 < n and line[i + 1] == '"':
+            state["verbatim_str"] = True
+            i += 2
+            continue
+        if c in ('"', "'"):
+            state["str_char"] = c
+            i += 1
+            continue
+        if c == "{":
+            opens += 1
+        elif c == "}":
+            closes += 1
+        i += 1
+    return opens, closes
+
+
 def extract_block(file_path: pathlib.Path, target: str):
     if not file_path.is_file():
         print(f"Error: file not found {file_path}", file=sys.stderr)
-        return
+        sys.exit(1)
 
     text = file_path.read_text(encoding="utf-8", errors="replace")
     lines = text.splitlines()
@@ -157,6 +215,9 @@ def extract_block(file_path: pathlib.Path, target: str):
     target_line = None
     if target.isdigit():
         target_line = int(target)
+        if target_line < 1 or target_line > len(lines):
+            print(f"Line {target_line} out of range in {file_path}", file=sys.stderr)
+            sys.exit(1)
     else:
         # Find symbol definition line
         for idx, line in enumerate(lines, start=1):
@@ -166,7 +227,7 @@ def extract_block(file_path: pathlib.Path, target: str):
 
     if target_line is None:
         print(f"Symbol '{target}' not found in {file_path}", file=sys.stderr)
-        return
+        sys.exit(1)
 
     # Backtrack to method header if target_line is inside body
     start_line = target_line
@@ -176,14 +237,13 @@ def extract_block(file_path: pathlib.Path, target: str):
             start_line = i + 1
             break
 
-    # Forward track braces
+    # Forward track braces outside strings and comments
     depth = 0
     end_line = start_line
     started = False
+    state = {"block_comment": False, "verbatim_str": False, "str_char": None}
     for i in range(start_line - 1, len(lines)):
-        line = lines[i]
-        opens = line.count("{")
-        closes = line.count("}")
+        opens, closes = _count_code_braces(lines[i], state)
         if opens > 0:
             started = True
         depth += opens - closes
