@@ -73,6 +73,7 @@ namespace GRC2.Core
 
             var paths = FallbackFontCandidates.Resolve(
                 userFolder,
+                BundledFonts.Extract(gameFolder),
                 systemFolder,
                 dir => Directory.Exists(dir) ? Directory.GetFiles(dir) : Array.Empty<string>(),
                 File.Exists);

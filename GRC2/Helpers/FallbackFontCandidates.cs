@@ -7,7 +7,8 @@ namespace GRC2.Helpers
 {
     /// <summary>
     /// 게임 폰트에 없는 글자를 대신 그릴 폰트 파일 후보를 정합니다(Unity 없이 테스트 가능한 부분).
-    /// 순서가 곧 TMP fallback 검색 순서입니다: 사용자가 hwa/fonts에 넣은 폰트가 먼저, 그다음 윈도우 기본 폰트.
+    /// 순서가 곧 TMP fallback 검색 순서입니다: 사용자가 hwa/fonts에 넣은 폰트가 먼저, 그다음 모드 내장 폰트
+    /// (게임 한국어 글꼴과 닮은 Sunflower Light), 마지막으로 윈도우 기본 폰트.
     /// </summary>
     public static class FallbackFontCandidates
     {
@@ -39,6 +40,15 @@ namespace GRC2.Helpers
         /// <param name="fileExists">파일 존재 여부(테스트용 주입).</param>
         public static List<string> Resolve(
             string userFontFolder,
+            string systemFontFolder,
+            Func<string, IEnumerable<string>> listFiles,
+            Func<string, bool> fileExists)
+            => Resolve(userFontFolder, null, systemFontFolder, listFiles, fileExists);
+
+        /// <param name="bundledFontPaths">모드가 꺼내 둔 내장 폰트 경로(사용자 폰트 다음, 시스템 폰트 앞).</param>
+        public static List<string> Resolve(
+            string userFontFolder,
+            IEnumerable<string> bundledFontPaths,
             string systemFontFolder,
             Func<string, IEnumerable<string>> listFiles,
             Func<string, bool> fileExists)
@@ -77,6 +87,12 @@ namespace GRC2.Helpers
                 validFiles.Sort((a, b) => string.Compare(Path.GetFileName(a), Path.GetFileName(b), StringComparison.OrdinalIgnoreCase));
                 foreach (var file in validFiles)
                     Add(file);
+            }
+
+            if (bundledFontPaths != null)
+            {
+                foreach (var path in bundledFontPaths)
+                    Add(path);
             }
 
             if (!string.IsNullOrEmpty(systemFontFolder) && fileExists != null)
