@@ -68,14 +68,15 @@ namespace GRC2.Harmony
 
         /// <summary>
         /// 언어 코드(ko, ja, zh-Hans/zh-CN, zh-Hant/zh-TW 등)에 맞는 버튼 라벨.
-        /// 게임 글꼴은 정적 아틀라스라 없는 글자는 모드 fallback 글꼴로 그려져 모양이 튑니다. 그래서 각 언어 글꼴에 있는 글자만 씁니다
-        /// (Build 13530823 번들 실측: 한국어 FOTK-YDBackjaeM에 "텀" 없음 → "추가 곡", 번체 FTTC-ARYenRoundExtraBold에 "訂" 없음 → "自定義").
+        /// 게임 글꼴은 정적 아틀라스라 없는 글자는 모드 fallback 글꼴로 그려집니다(Build 13530823 번들 실측).
+        /// 한국어 FOTK-YDBackjaeM에는 "텀"이 없지만, 모양이 닮은 내장 글꼴 Sunflower Light(<see cref="Core.BundledFonts"/>)가 대신 그려
+        /// 튀지 않습니다. 번체 FTTC-ARYenRoundExtraBold에는 "訂"이 없어 글꼴에 있는 "自定義"를 씁니다.
         /// </summary>
         internal static string LabelFor(string localeCode)
         {
             string code = localeCode ?? string.Empty;
             if (code.StartsWith("ko", StringComparison.OrdinalIgnoreCase))
-                return "추가 곡";
+                return "커스텀 곡";
             if (code.StartsWith("ja", StringComparison.OrdinalIgnoreCase))
                 return "カスタム";
             if (code.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
