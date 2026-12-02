@@ -17,10 +17,37 @@ namespace GRC2.Harmony
     /// 씬 로드 이벤트 이후 GameObject 경로를 탐색하며 재시도 폴링하던 기존 ResultSceneInjector 방식과 달리,
     /// 게임이 실제로 필드를 세팅하는 시점(__instance)에 직접 접근하므로 타이밍 경쟁이 없습니다.
     /// </summary>
-    [HarmonyPatch(typeof(cRythmGameResultSceneUpdater), "initializePreFade")]
     public static class ResultSceneUpdaterPatch
     {
         private static soRythmGameMusicDataMap.MusicID? _activeTemplateMusicId;
+
+        [HarmonyPatch(typeof(cRythmGameResultSceneUpdater), "initializePreFade")]
+        private static class InitializePreFadePatch
+        {
+            [HarmonyPrefix]
+            private static void Prefix(
+                cRythmGameResultSceneManageObject.InitializeParam sceneInitParam,
+                out soRythmGameMusicDataMap.MusicID? __state)
+            {
+                InitializePreFadePrefix(sceneInitParam, out __state);
+            }
+
+            [HarmonyPostfix]
+            private static void Postfix(
+                cRythmGameResultSceneUpdater __instance,
+                cRythmGameResultSceneManageObject.InitializeParam sceneInitParam)
+            {
+                InitializePreFadePostfix(__instance, sceneInitParam);
+            }
+
+            [HarmonyFinalizer]
+            private static void Finalizer(
+                cRythmGameResultSceneManageObject.InitializeParam sceneInitParam,
+                soRythmGameMusicDataMap.MusicID? __state)
+            {
+                InitializePreFadeFinalizer(sceneInitParam, __state);
+            }
+        }
 
         private static readonly LazyFieldRef<cRythmGameResultSceneUpdater, cUIMusicLVLoopImage> MusicLvUiRef =
             new LazyFieldRef<cRythmGameResultSceneUpdater, cUIMusicLVLoopImage>("mMusicLVUI");
@@ -38,7 +65,6 @@ namespace GRC2.Harmony
         /// 호출합니다. 여기서 실제 커스텀 곡 ID로 되돌리지 않으면 커스텀 차트의 플레이
         /// 결과가 엉뚱한 실제 곡의 저장 슬롯을 덮어씁니다.
         /// </summary>
-        [HarmonyPrefix]
         public static void InitializePreFadePrefix(
             cRythmGameResultSceneManageObject.InitializeParam sceneInitParam,
             out soRythmGameMusicDataMap.MusicID? __state)
@@ -67,7 +93,6 @@ namespace GRC2.Harmony
             }
         }
 
-        [HarmonyPostfix]
         public static void InitializePreFadePostfix(
             cRythmGameResultSceneUpdater __instance,
             cRythmGameResultSceneManageObject.InitializeParam sceneInitParam)
@@ -93,7 +118,6 @@ namespace GRC2.Harmony
         /// initializePreFade 중간에 예외가 나더라도 sceneInitParam.musicData.id를 템플릿 원본 ID로 복원해
         /// Retry 시 Addressables 키 조회 실패가 나지 않도록 Finalizer로 보장합니다.
         /// </summary>
-        [HarmonyFinalizer]
         public static void InitializePreFadeFinalizer(
             cRythmGameResultSceneManageObject.InitializeParam sceneInitParam,
             soRythmGameMusicDataMap.MusicID? __state)

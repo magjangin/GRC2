@@ -18,7 +18,6 @@ namespace GRC2.Harmony
     /// 원본 곡 목록이 다시 만들어진 직후 커스텀 곡을 추가합니다.
     /// 필터/정렬보다 앞에서 실행되므로 커스텀 곡도 원본과 같은 목록 규칙을 따릅니다.
     /// </summary>
-    [HarmonyPatch(typeof(cMusicSelectScrollView), "initializeMusicDataByDefault")]
     public static class MusicScrollViewHooks
     {
         private static readonly LazyFieldRef<cMusicSelectScrollView, List<MusicSelectScrollItemData>> CellListRef =
@@ -26,12 +25,20 @@ namespace GRC2.Harmony
 
         // 커스텀 MusicID 범위·배정은 CustomMusicIdRegistry가 정합니다(54~7999, 예약 값 제외, 폴더별 고정 ID).
 
-
         private static readonly Dictionary<MusicID, TemplateSong> TemplateSongs =
             new Dictionary<MusicID, TemplateSong>();
 
-        [HarmonyPostfix]
-        public static void InitializeMusicDataByDefaultPostfix(cMusicSelectScrollView __instance)
+        [HarmonyPatch(typeof(cMusicSelectScrollView), "initializeMusicDataByDefault")]
+        private static class InitializeMusicDataByDefaultPatch
+        {
+            [HarmonyPostfix]
+            private static void Postfix(cMusicSelectScrollView __instance)
+            {
+                InitializeMusicDataByDefaultPostfix(__instance);
+            }
+        }
+
+        private static void InitializeMusicDataByDefaultPostfix(cMusicSelectScrollView __instance)
         {
             try
             {

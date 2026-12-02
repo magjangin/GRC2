@@ -9,11 +9,19 @@ namespace GRC2.Harmony
     /// <summary>
     /// cMusicSelectArtWork.requestSetArtworkSprite 메서드 후킹 - 커버 이미지 교체
     /// </summary>
-    [HarmonyPatch(typeof(cMusicSelectArtWork), "requestSetArtworkSprite")]
     public static class ArtWorkPatch
     {
-        [HarmonyPrefix]
-        public static void RequestSetArtworkSpritePrefix(ref Sprite useSprite)
+        [HarmonyPatch(typeof(cMusicSelectArtWork), "requestSetArtworkSprite")]
+        private static class RequestSetArtworkSpritePatch
+        {
+            [HarmonyPrefix]
+            private static void Prefix(ref Sprite useSprite)
+            {
+                RequestSetArtworkSpritePrefix(ref useSprite);
+            }
+        }
+
+        private static void RequestSetArtworkSpritePrefix(ref Sprite useSprite)
         {
             try
             {
@@ -51,7 +59,3 @@ namespace GRC2.Harmony
         }
     }
 }
-
-
-
-
