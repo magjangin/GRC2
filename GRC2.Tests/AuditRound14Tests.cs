@@ -139,6 +139,7 @@ namespace GRC2.Tests
         public void TextPatch_CacheInvalidatesAcrossAlbumSwitch()
         {
             bool? prevVerbose = ModLog.VerboseOverride;
+            bool prevSelected = CustomAssetManager.IsCustomChartSelected();
             string tempDirA = Path.Combine(Path.GetTempPath(), "grc2_tp_a_" + Guid.NewGuid().ToString("N"));
             string tempDirB = Path.Combine(Path.GetTempPath(), "grc2_tp_b_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(tempDirA);
@@ -172,6 +173,7 @@ namespace GRC2.Tests
                 registerTitle.Invoke(null, new[] { templateA, "Template One" });
                 registerTitle.Invoke(null, new[] { templateB, "Template Two" });
 
+                CustomAssetManager.SetCustomChartSelected(true);
                 TextPatch.OnSceneLoaded(GameSceneNames.FairyMode);
                 TextPatch.EnableTextReplacement(true);
 
@@ -188,6 +190,7 @@ namespace GRC2.Tests
             }
             finally
             {
+                CustomAssetManager.SetCustomChartSelected(prevSelected);
                 TextPatch.EnableTextReplacement(false);
                 TextPatch.OnSceneLoaded(string.Empty);
                 ModLog.VerboseOverride = prevVerbose;

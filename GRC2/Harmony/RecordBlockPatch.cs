@@ -95,8 +95,8 @@ namespace GRC2.Harmony
                 }
             }
 
-            [HarmonyPostfix]
-            private static void Postfix(cRythmGameResultSceneUpdater __instance, Snapshot __state)
+            [HarmonyFinalizer]
+            private static void Finalizer(cRythmGameResultSceneUpdater __instance, Snapshot __state)
             {
                 if (!ShouldBlock)
                     return;

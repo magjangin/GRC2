@@ -24,7 +24,7 @@ namespace GRC2.Harmony
         [HarmonyPostfix]
         private static void Postfix(cNotecWorkBase __instance, int currentSample)
         {
-            if (!CustomKeySettings.NoteSway || __instance == null)
+            if (!CustomKeySettings.NoteSway || ReferenceEquals(__instance, null))
                 return;
 
             try

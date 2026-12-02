@@ -33,7 +33,7 @@ namespace GRC2.Harmony
             [HarmonyPostfix]
             private static void Postfix(cNotecWorkBase __instance, ref float __result)
             {
-                if (!CustomKeySettings.NoteSpeedChaos || __instance == null)
+                if (!CustomKeySettings.NoteSpeedChaos || ReferenceEquals(__instance, null))
                     return;
 
                 try

@@ -18,11 +18,13 @@ namespace GRC2.Harmony
         {
             public readonly float Volume;
             public readonly AudioClip Clip;
+            public readonly bool WasPlaying;
 
-            public MutedAudioState(float volume, AudioClip clip)
+            public MutedAudioState(float volume, AudioClip clip, bool wasPlaying)
             {
                 Volume = volume;
                 Clip = clip;
+                WasPlaying = wasPlaying;
             }
         }
 
@@ -96,6 +98,10 @@ namespace GRC2.Harmony
                     source.clip = entry.Value.Clip;
                     source.mute = false;
                     source.volume = entry.Value.Volume;
+                    if (entry.Value.Clip != null && entry.Value.WasPlaying && !source.isPlaying)
+                    {
+                        source.Play();
+                    }
                 }
             }
             catch (Exception ex)
@@ -105,6 +111,24 @@ namespace GRC2.Harmony
             finally
             {
                 MutedSources.Clear();
+            }
+        }
+
+        /// <summary>
+        /// 커스텀 프리뷰 무음 중 clip이 null로 남은 AudioSource를 updater 필드에서 분리해
+        /// 원본 coChangePreviewBGM이 mPreviewAudioSorce.clip.name에서 NRE를 내지 않도록 막습니다.
+        /// </summary>
+        internal static void ClearEmptyPreviewSource(cMusicSelectSceneUIUpdater updater)
+        {
+            if (updater == null || !PreviewSourceRef.IsAvailable)
+            {
+                return;
+            }
+
+            AudioSource preview = PreviewSourceRef[updater];
+            if (preview != null && preview.clip == null)
+            {
+                PreviewSourceRef[updater] = null;
             }
         }
 
@@ -171,9 +195,17 @@ namespace GRC2.Harmony
                 return;
             }
 
-            if (!MutedSources.ContainsKey(source))
+            if (MutedSources.TryGetValue(source, out MutedAudioState existing))
             {
-                MutedSources[source] = new MutedAudioState(source.volume, source.clip);
+                // 풀링된 슬롯을 다른 사운드(SE 등)가 재사용한 상태라면 건드리지 않습니다.
+                if (source.clip != null && source.clip != existing.Clip)
+                {
+                    return;
+                }
+            }
+            else
+            {
+                MutedSources[source] = new MutedAudioState(source.volume, source.clip, source.isPlaying || source.loop);
             }
 
             MuteSourceWithoutRecording(source);

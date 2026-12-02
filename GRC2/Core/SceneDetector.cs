@@ -540,11 +540,28 @@ namespace GRC2.Core
 
         private void RouteSceneLoaded(string sceneName)
         {
-            if (sceneName == GameSceneNames.FairyMode || sceneName == GameSceneNames.PlayMovie)
+            if (sceneName == GameSceneNames.FairyMode)
             {
                 HandlePlayScene(sceneName);
                 BgmBgaInjector.StartInjection(isPlayScene: true);
                 BgmGameEndMonitor.AdjustMusicDataOnSceneLoad();
+                return;
+            }
+
+            if (sceneName == GameSceneNames.PlayMovie)
+            {
+                // PlayMovieScene은 플레이 중 BGA(부가 로드)와 MoviePlayer_MovieSelect의 단독 MV 재생 양쪽에서 씁니다.
+                // 플레이 씬 상태가 이미 켜져 있을 때만(FairyMode 동반 로드) 커스텀 주입을 유지합니다.
+                if (BgmBgaInjector.IsPlayScene())
+                {
+                    HandlePlayScene(sceneName);
+                    BgmBgaInjector.StartInjection(isPlayScene: true);
+                    BgmGameEndMonitor.AdjustMusicDataOnSceneLoad();
+                }
+                else
+                {
+                    ModLog.Verbose("[SceneDetector] 단독 PlayMovieScene 감지 (무비 플레이어) - 커스텀 주입 건너뜀");
+                }
                 return;
             }
 
@@ -587,6 +604,8 @@ namespace GRC2.Core
                 MelonLogger.Msg($"[SceneDetector] 씬 감지: {sceneName} - 커스텀 주입 비활성화 (플레이 씬 아님)");
                 BgmBgaInjector.StopInjection();
                 BgmBgaInjector.ResetPlaySceneState();
+                AudioClipPatch.ResetHandledSelection();
+                TextPatch.EnableTextReplacement(false);
                 CustomAssetManager.SetCustomChartSelected(false);
                 return;
             }

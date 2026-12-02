@@ -29,7 +29,9 @@ namespace GRC2.Harmony
         /// 이미 처리된 같은 커스텀 곡의 중복 호출이면 음소거 유지 코루틴을 끊지 않도록 건너뜁니다.
         /// </summary>
         [HarmonyPrefix]
-        public static void NoticeChangedMusicPrefix(soRythmGameMusicDataMap.MusicID nextMusicID)
+        public static void NoticeChangedMusicPrefix(
+            cMusicSelectSceneUIUpdater __instance,
+            soRythmGameMusicDataMap.MusicID nextMusicID)
         {
             try
             {
@@ -39,6 +41,7 @@ namespace GRC2.Harmony
                 }
 
                 PreviewAudioManager.RestoreMutedAudioSources();
+                PreviewAudioManager.ClearEmptyPreviewSource(__instance);
             }
             catch (Exception ex)
             {
@@ -118,6 +121,26 @@ namespace GRC2.Harmony
 
             CustomAssetManager.SetCustomChartSelected(false);
             CustomBgmPlayer.CleanupAndRestore();
+        }
+
+        /// <summary>
+        /// 곡 선택 씬에 처음 진입할 때 lastPlayedMusicID가 커스텀 곡이면 원본 updateSelectingMusicData(isSceneFirst: true)가
+        /// noticeChangedMusic을 부르지 않고 initalizeForFirstScreen에서 바로 프리뷰/환경음을 재생합니다.
+        /// 여기서도 선택 상태를 동기화해 프리뷰 무음·아트워크·커스텀 곡 플래그가 어긋나지 않게 합니다.
+        /// </summary>
+        [HarmonyPatch(typeof(cMusicSelectSceneUIUpdater), "initalizeForFirstScreen")]
+        private static class InitializeForFirstScreenPatch
+        {
+            [HarmonyPostfix]
+            private static void Postfix(cMusicSelectSceneUIUpdater __instance)
+            {
+                if (__instance == null)
+                {
+                    return;
+                }
+
+                NoticeChangedMusicPostfix(__instance, __instance.mCurentMusicId);
+            }
         }
     }
 }
