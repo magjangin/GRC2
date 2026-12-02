@@ -20,6 +20,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$GamePath = $GamePath.Trim('"', "'").TrimEnd('\', '/')
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
@@ -58,7 +59,11 @@ try {
     if ($LASTEXITCODE -ne 0) { throw '테스트 실패' }
 }
 finally {
-    $env:GRC2_GAME_PATH = $prevGrc2GamePath
+    if ($null -eq $prevGrc2GamePath) {
+        Remove-Item Env:GRC2_GAME_PATH -ErrorAction SilentlyContinue
+    } else {
+        $env:GRC2_GAME_PATH = $prevGrc2GamePath
+    }
 }
 
 $dll = Join-Path $root 'GRC2\bin\Release\net472\GRC2.dll'
