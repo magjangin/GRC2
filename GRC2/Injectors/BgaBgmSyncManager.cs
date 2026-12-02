@@ -34,12 +34,10 @@ namespace GRC2.Injectors
                 return;
             }
 
+            // 초기 진입 시 이전 쿨다운 때문에 BGM 검색이 막히지 않도록 타이머를 초기화합니다.
+            // 초기에 AudioSource가 아직 준비되지 않았더라도 SyncCoroutine에서 1초 간격으로 재탐색합니다.
+            _nextManagerSearchTime = 0f;
             AudioSource bgmAudioSource = GetCurrentAudioSource();
-            if (bgmAudioSource == null)
-            {
-                MelonLogger.Warning("[BGAPlayerHook] BGM 오디오 소스를 찾을 수 없어 동기화를 시작할 수 없습니다.");
-                return;
-            }
 
             _videoPlayers = videoPlayers;
             _bgmAudioSource = bgmAudioSource;
@@ -230,6 +228,12 @@ namespace GRC2.Injectors
 
                 if (_bgmAudioSource == null)
                 {
+                    if (!HoldPreparedVideoPlayers(ref holding))
+                    {
+                        CleanupSyncCoroutineState();
+                        yield break;
+                    }
+
                     // 오디오 소스를 잃었을 때 0.1초마다 씬 전체 AudioSource를 훑지 않도록 1초 간격으로만 다시 찾습니다.
                     if (Time.unscaledTime < nextSourceSearchTime)
                         continue;
@@ -243,14 +247,21 @@ namespace GRC2.Injectors
                 try
                 {
                     double bgmTime = ReadCurrentBgmTime();
+                    bool anyAlive = false;
+                    bool anyEvaluated = false;
                     bool anyHeld = false;
 
                     for (int i = 0; i < _videoPlayers.Length; i++)
                     {
                         var videoPlayer = _videoPlayers[i];
-                        if (videoPlayer == null || !videoPlayer.isPrepared)
+                        if (videoPlayer == null)
                             continue;
 
+                        anyAlive = true;
+                        if (!videoPlayer.isPrepared)
+                            continue;
+
+                        anyEvaluated = true;
                         var decision = BgaSyncPolicy.Decide(
                             bgmTime,
                             previousBgmTime,
@@ -265,7 +276,13 @@ namespace GRC2.Injectors
                         Apply(videoPlayer, i, decision, bgmTime);
                     }
 
-                    if (anyHeld != holding)
+                    if (!anyAlive)
+                    {
+                        CleanupSyncCoroutineState();
+                        yield break;
+                    }
+
+                    if (anyEvaluated && anyHeld != holding)
                     {
                         holding = anyHeld;
                         MelonLogger.Msg(holding
@@ -281,6 +298,38 @@ namespace GRC2.Injectors
                     ModLog.WarningThrottled("bga-sync-loop", $"[BGAPlayerHook] 동기화 모니터링 오류: {ex.Message}");
                 }
             }
+        }
+
+        private static bool HoldPreparedVideoPlayers(ref bool holding)
+        {
+            if (_videoPlayers == null)
+                return false;
+
+            bool anyAlive = false;
+            for (int i = 0; i < _videoPlayers.Length; i++)
+            {
+                var videoPlayer = _videoPlayers[i];
+                if (videoPlayer == null)
+                    continue;
+
+                anyAlive = true;
+                if (videoPlayer.isPrepared && videoPlayer.isPlaying)
+                {
+                    videoPlayer.Pause();
+                    SetSpeed(videoPlayer, 1f);
+                    holding = true;
+                }
+            }
+            return anyAlive;
+        }
+
+        private static void CleanupSyncCoroutineState()
+        {
+            _isSyncing = false;
+            _syncCoroutine = null;
+            _videoPlayers = null;
+            _bgmAudioSource = null;
+            _lastSeekRealtime = null;
         }
 
         private static void Apply(VideoPlayer videoPlayer, int index, BgaSyncDecision decision, double bgmTime)

@@ -173,6 +173,18 @@ namespace GRC2.Core
             }
         }
 
+        private static bool IsActiveArtworkRequest(string imagePath)
+        {
+            return isCustomChartSelected &&
+                   string.Equals(requestedArtworkPath, imagePath, StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static void ClearRequestedArtwork()
+        {
+            requestedArtworkPath = null;
+            customArtworkSprite = null;
+        }
+
         private static IEnumerator LoadArtworkCoroutine(string imagePath)
         {
             Sprite loadedSprite = null;
@@ -181,10 +193,7 @@ namespace GRC2.Core
             {
                 // 연속 스크롤 중 지나간 앨범 이미지는 디스크에서 읽지 않습니다.
                 yield return new WaitForSecondsRealtime(ArtworkSelectionDebounceSeconds);
-                if (!string.Equals(
-                    requestedArtworkPath,
-                    imagePath,
-                    StringComparison.OrdinalIgnoreCase))
+                if (!IsActiveArtworkRequest(imagePath))
                 {
                     yield break;
                 }
@@ -207,6 +216,11 @@ namespace GRC2.Core
                     using (request)
                     {
                         yield return request.SendWebRequest();
+
+                        if (!IsActiveArtworkRequest(imagePath))
+                        {
+                            yield break;
+                        }
 
                         try
                         {
@@ -236,11 +250,7 @@ namespace GRC2.Core
                     }
                 }
 
-                if (loadedSprite != null &&
-                    string.Equals(
-                        requestedArtworkPath,
-                        imagePath,
-                        StringComparison.OrdinalIgnoreCase))
+                if (loadedSprite != null && IsActiveArtworkRequest(imagePath))
                 {
                     SelectArtwork(loadedSprite);
                 }
@@ -329,8 +339,6 @@ namespace GRC2.Core
             }
         }
 
-        public static Sprite GetCustomArtwork() => customArtworkSprite;
-
         /// <summary>
         /// 현재 선택된 앨범의 아트워크를 반환합니다.
         /// 캐시 히트 시 선택 참조를 갱신하고, 이미지가 없으면 null로 비워 이전 곡 아트워크 누수를 막습니다.
@@ -357,8 +365,12 @@ namespace GRC2.Core
             return customArtworkSprite;
         }
 
-        public static void SetCustomChartSelected(bool selected) =>
+        public static void SetCustomChartSelected(bool selected)
+        {
             isCustomChartSelected = selected;
+            if (!selected)
+                ClearRequestedArtwork();
+        }
         public static bool IsCustomChartSelected() => isCustomChartSelected;
 
         public static bool IsSceneWhereInjectionDisallowed()

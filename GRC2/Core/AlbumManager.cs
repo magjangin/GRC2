@@ -42,8 +42,8 @@ namespace GRC2.Core
         private static readonly HashSet<string> ImageExtensions = new HashSet<string> { ".jpg", ".png", ".jpeg" };
         private static readonly HashSet<string> AudioExtensions = new HashSet<string> { ".mp3", ".wav", ".ogg" };
 
-        /// <summary>hwa 루트 앨범의 키입니다. AlbumName은 폴더 이름("hwa")이므로 이름이 아니라 이 키로 찾습니다.</summary>
-        private const string RootAlbumKey = "root";
+        /// <summary>hwa 루트 앨범의 키입니다. Windows 폴더명으로 나올 수 없는 값(":root")을 써서 hwa/root 하위 폴더와 겹치지 않게 합니다.</summary>
+        private const string RootAlbumKey = ":root";
 
         private static Dictionary<string, AlbumInfo> _albums = new Dictionary<string, AlbumInfo>(StringComparer.OrdinalIgnoreCase);
         private static string _hwaRootPath;
@@ -584,10 +584,13 @@ namespace GRC2.Core
         {
             try
             {
+                string trimmedPath = string.IsNullOrEmpty(albumFolderPath)
+                    ? albumFolderPath
+                    : albumFolderPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
                 var albumInfo = new AlbumInfo
                 {
-                    AlbumFolderPath = albumFolderPath,
-                    AlbumName = Path.GetFileName(albumFolderPath)
+                    AlbumFolderPath = trimmedPath,
+                    AlbumName = Path.GetFileName(trimmedPath)
                 };
 
                 if (!TryPopulateAlbumFiles(albumInfo))

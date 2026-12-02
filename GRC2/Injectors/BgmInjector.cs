@@ -20,7 +20,6 @@ namespace GRC2.Injectors
 
         public static bool IsInjected => _bgmInjected;
         public static bool IsExhausted => _bgmAttemptCount >= MaxAttemptCount;
-        public static int AttemptCount => _bgmAttemptCount;
 
         public static void Reset()
         {
@@ -33,16 +32,8 @@ namespace GRC2.Injectors
 
         public static IEnumerator TryInjectBgmCoroutine(string bgmFilePath)
         {
-            // 시도 횟수 제한
             if (_bgmAttemptCount >= MaxAttemptCount)
-            {
-                if (!_bgmLogShown)
-                {
-                    MelonLogger.Warning("[BgmInjector] BGM 주입 시도 횟수 초과. cBGMBeatManager를 찾을 수 없거나 로딩에 실패했습니다.");
-                    _bgmLogShown = true;
-                }
                 yield break;
-            }
 
             _bgmAttemptCount++;
             MelonLogger.Msg($"[BgmInjector] BGM 주입 시도 횟수: {_bgmAttemptCount}/{MaxAttemptCount}");
@@ -60,6 +51,12 @@ namespace GRC2.Injectors
                     bgmFilePath,
                     _bgmBeatManagerInstance,
                     (injected) => _bgmInjected = injected);
+            }
+
+            if (!_bgmInjected && _bgmAttemptCount >= MaxAttemptCount && !_bgmLogShown)
+            {
+                MelonLogger.Warning("[BgmInjector] BGM 주입 시도 횟수 초과. cBGMBeatManager를 찾을 수 없거나 로딩에 실패했습니다.");
+                _bgmLogShown = true;
             }
         }
 

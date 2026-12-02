@@ -4,6 +4,24 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.8.7] - 2026-12-02
+
+### 인젝터·코루틴 수명 및 리소스 안정성 강화
+
+- **`BgmBgaInjector` 재시도·느린 씬 전환 상태 리셋 누락 수정.** `StartInjection`이 `_injectionCoroutine != null` 조건 없이 항상 `StopInjection()`과 `PlaySceneArtworkInjector.ResetCache()`를 먼저 수행하도록 고쳐, 일시정지 Retry나 `PlayMovieScene` 지연 로드 시 이전 곡의 `IsInjected` 상태와 낡은 아트워크 캐시가 남아 BGM/BGA 재주입을 건너뛰던 문제를 해결했습니다.
+- **`BgaInjector` 무응답 소진 누락 및 `BgmInjector` 도달 불가 로그 수정.** `BgaInjector`에 `_emptySearchCount`(상한 `MaxEmptySearchCount = 10`)를 추가해 활성 `VideoPlayer`가 0개인 씬에서도 `IsExhausted`가 정상 동작하도록 고쳤으며, `BgmInjector`의 도달 불가였던 소진 경고 로그를 시도 완료 시점으로 이동하고 미사용 `AttemptCount` 속성을 제거했습니다.
+- **`BgaBgmSyncManager` 파괴된 `VideoPlayer` 누수 및 초기 `AudioSource == null` 중단 수정.** `StartSync`가 `_nextManagerSearchTime = 0f`를 초기화한 뒤 초기 `AudioSource`가 아직 없어도 `SyncCoroutine`을 시작하고, 대기 중 준비된 영상을 일시정지(`HoldPreparedVideoPlayers`)로 유지하며, 모든 `VideoPlayer`가 파괴된 씬 이탈 시 루프와 상태를 자동 정리하도록 수정했습니다.
+- **`BgmLoader`·`BgmFinishTimePolicy`·`BgmGameEndMonitor` 곡 종료 안전성 보강.** `BgmLoader`가 `samples <= 0 || length <= 0`인 손상 오디오 클립 주입을 거부·해제하게 막았고, `BgmFinishTimePolicy.CalculateFadeSamples`의 `maxReachable < 2` 분기에서 `endSample`이 `desiredEnd`보다 위로 덮어써지던 버그를 수정했습니다. `BgmGameEndMonitor`는 `BgmInjector.IsExhausted` 시 즉시 15초 대기를 중단하고 `ApplyTargetTime`에서 `lastNoteTime <= 0f`면 노트 배열로부터 재계산합니다.
+
+### 코어 UI·아트워크·앨범·설정 상태 누수 수정
+
+- **`GameHud`·`CustomAssetManager`·`PlaySceneArtworkInjector`·`TextMarquee` 수정.** `GameHud.Reset()`을 추가해 Retry 진입 시 이전 판정 틱/라벨/경고를 비우고 `0.0 ms` 표기에 `FAST`/`LATE`가 붙지 않게 수정했습니다. `CustomAssetManager`는 비선택(`SetCustomChartSelected(false)`)·무이미지 곡 전환(`ClearRequestedArtwork`) 시 `requestedArtworkPath`를 정리하고 웹 요청 완료 전후 모두 활성 요청 여부를 확인합니다. `PlaySceneArtworkInjector`에 `_injectionGeneration`·`StopInjection()`·`IsPlayScene()` 가드를 추가했고, `TextMarquee`는 기존 게임 소유 `RectMask2D`의 원래 `enabled`·`padding`을 보존·복원합니다.
+- **`AlbumManager`·`SceneDetector`·`CustomKeySettings`·`ResultScreenDiagnostics` 수정.** `AlbumManager.RootAlbumKey`를 `":root"`로 변경해 `hwa/root` 하위 폴더 충돌을 제거하고 `ScanAlbumFolder`의 후행 구분자를 정규화했습니다. `SceneDetector.RescanAlbumsIfChanged()`가 `NoteArrayHooks.UpdateBmsNotes`와 빈 앨범 상태 해제를 동기화하며, `CustomKeySettings.Load`는 알 수 없는 키만 있는 파일에서 전체 설정 초기화를 막고, `ResultScreenDiagnostics`에 `InvariantCulture`를 적용했습니다.
+
+### 검증
+
+- 게임 PC에서 클린 빌드(경고 0)·단위 테스트 통과(`AuditRound18Tests` 포함). **인게임 실행은 하지 않았습니다.**
+
 ## [0.8.6] - 2026-12-02
 
 ### 버그 수정 및 안정성 강화

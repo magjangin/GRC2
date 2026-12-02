@@ -117,7 +117,7 @@ namespace GRC2.Core
 
             float displayMs = Mathf.Abs(ms) < 0.05f ? 0f : ms;
             string sign = displayMs > 0f ? "+" : "";
-            string tag = ms > 0f ? " (FAST)" : (ms < 0f ? " (LATE)" : "");
+            string tag = displayMs > 0f ? " (FAST)" : (displayMs < 0f ? " (LATE)" : "");
             SetLabel(sign + displayMs.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + " ms · " + JudgeNames[judgeIndex] + tag, color, now);
         }
 
@@ -135,6 +135,14 @@ namespace GRC2.Core
         {
             _warningText = text;
             _warningUntil = Time.unscaledTime + seconds;
+        }
+
+        /// <summary>플레이 씬 재시작(Retry) 또는 이탈 시 이전 판정의 틱·라벨·경고를 비웁니다.</summary>
+        public static void Reset()
+        {
+            ClearHits();
+            _lastHitText = null;
+            ClearWarning();
         }
 
         private static void ClearWarning()

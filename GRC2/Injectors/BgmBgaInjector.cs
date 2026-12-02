@@ -35,15 +35,10 @@ namespace GRC2.Injectors
                 ModLog.Verbose($"[BgmBgaInjector] StartInjection 호출: 플레이 씬 상태 유지 (_isPlayScene=true)");
             }
             
-            // 재시작 시 주입 상태 리셋
-            if (_injectionCoroutine != null)
-            {
-                ModLog.Verbose($"[BgmBgaInjector] 기존 코루틴 중지 및 상태 리셋 (재시작)");
-                StopInjection();
-                
-                // 재시작 시 아트워크 캐시도 리셋 (플레이 씬 재로드 시 새로운 GameObject를 찾기 위해)
-                Core.PlaySceneArtworkInjector.ResetCache();
-            }
+            // 재시작 시 이전 코루틴이 이미 끝났더라도 주입 상태와 아트워크 캐시를 반드시 리셋합니다.
+            ModLog.Verbose("[BgmBgaInjector] 기존 주입 상태 및 아트워크 캐시 리셋 후 코루틴 시작");
+            StopInjection();
+            Core.PlaySceneArtworkInjector.ResetCache();
 
             // MelonCoroutines를 사용하여 코루틴 시작
             int generation = ++_injectionGeneration;
