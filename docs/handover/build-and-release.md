@@ -1,0 +1,40 @@
+# GRC2 — 빌드·테스트·배포 및 릴리스 규칙
+
+> 상위 허브 문서: [AGENTS.md](../../AGENTS.md)  
+> 이 문서는 `AGENTS.md` 분량 경량화를 위해 원문을 손실 없이 분리한 상세 문서입니다.
+
+---
+
+## 6. 빌드 명령 및 배포 경로
+
+- **솔루션:** `GRC2.sln`
+- **`GRC2\GRC2.csproj`:**
+  ```powershell
+  dotnet build "GRC2\GRC2.csproj" -c Release
+  ```
+  - 게임 경로 속성: `H:\GUNVOLT RECORDS Cychronicle hwa`(독립 사본, 2026-11-24부터 기본). `-p:GamePath=…`로 다른 설치 경로(예: 스팀 설치본)를 지정할 수 있다.
+- **`GRC2.Tests\GRC2.Tests.csproj`:**
+  ```powershell
+  dotnet build "GRC2.Tests\GRC2.Tests.csproj" -c Release
+  dotnet test "GRC2.Tests\GRC2.Tests.csproj"
+  ```
+  - `GamePath` 덮어쓰기는 `-p:GamePath=…` 또는 `$env:GRC2_GAME_PATH`로 지정한다.
+- **빌드/배포 스크립트:** `build_debug.bat`, `build_release.bat`, `test_debug.bat`(테스트 전에 `tools\check_game_version.ps1`로 설치본 버전을 먼저 비교, 다르면 경고만)
+- **게임 버전 점검만:**
+  ```powershell
+  powershell -NoProfile -ExecutionPolicy Bypass -File tools\check_game_version.ps1
+  ```
+  - 기준 값은 `GameCompatibility.cs`에서 읽으며 다르면 종료 코드 `1`을 반환한다.
+  - 기본 `-GamePath`는 `H:\GUNVOLT RECORDS Cychronicle hwa`이며, 사본에 `.acf`가 없어 Build ID를 건너뛰고 대신 `-SteamPath`(기본 스팀 설치본)의 Build ID를 `[참고]`로 보여 준다(종료 코드에는 포함하지 않음).
+- **배포 처리 및 위치:**
+  - 배포는 `build_debug.bat`, `build_release.bat` 스크립트가 처리한다(내용에 `Mods\` 경로 복사 포함).
+  - 기본 배포 위치: `H:\GUNVOLT RECORDS Cychronicle hwa\Mods\`(스크립트 기본값, 바탕화면 바로가기가 실행하는 독립 사본).
+  - 스팀 설치본 `H:\steam\steamapps\common\GUNVOLT RECORDS Cychronicle\Mods\`에는 `v0.7.1`이 그대로 있고 이후로는 자동으로 갱신되지 않는다. 스팀 설치본에 빌드·배포하려면 `-p:GamePath=…`, `$env:GRC2_GAME_PATH`, `-GamePath`로 덮어쓴다.
+
+---
+
+## GitHub 릴리스 배포 규칙
+
+- **GitHub 릴리스에 배포할 때는 빌드된 `.dll` 파일 자체를 릴리스 에셋으로 올린다.** zip으로 묶어 올리지 않는다.
+- 여러 DLL이 필요하면 각 `.dll`을 개별 에셋으로 첨부한다. (2026-12-01 사용자 지시)
+- 릴리스 절차: `GRC2/Properties/AssemblyInfo.cs`(AssemblyVersion·AssemblyFileVersion·MelonInfo)와 `CHANGELOG.md` 최상단 `## [버전]`을 같이 올리고 `main`에 머지한 뒤 `.\tools\release.ps1 -Publish` 실행. 첨부는 `GRC2.dll` 하나.
