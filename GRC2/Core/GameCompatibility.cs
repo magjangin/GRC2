@@ -2,13 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
-using IntiCreates;
-using IntiCreates.RythmGame;
-using IntiCreates.RythmGame.FairyMode;
 using MelonLoader;
-using TMPro;
-using UnityEngine;
-using UnityEngine.UI;
 
 namespace GRC2.Core
 {
@@ -95,11 +89,46 @@ namespace GRC2.Core
             }
         }
 
-        private static ConstantContract EnumContract<TEnum>(string memberName, int expected) where TEnum : struct
-            => new ConstantContract(typeof(TEnum).Name, memberName, expected, () => RuntimeEnumValue(typeof(TEnum), memberName));
+        private static Assembly FindLoadedOrLoadAssembly(string assemblyName)
+        {
+            foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                string name;
+                try { name = asm.GetName().Name; }
+                catch { continue; }
+                if (string.Equals(name, assemblyName, StringComparison.OrdinalIgnoreCase))
+                    return asm;
+            }
 
-        private static ConstantContract ConstContract(Type owner, string fieldName, int expected)
-            => new ConstantContract(owner.Name, fieldName, expected, () => RuntimeConstValue(owner, fieldName));
+            try { return Assembly.Load(assemblyName); }
+            catch { return null; }
+        }
+
+        private static Assembly FindGameAssembly() => FindLoadedOrLoadAssembly("Assembly-CSharp");
+
+        private static Type ResolveType(Assembly asm, string fullName)
+        {
+            if (asm == null || string.IsNullOrEmpty(fullName))
+                return null;
+            try { return asm.GetType(fullName, throwOnError: false); }
+            catch { return null; }
+        }
+
+        private static string ShortTypeName(string fullName)
+        {
+            if (string.IsNullOrEmpty(fullName))
+                return string.Empty;
+            int plus = fullName.LastIndexOf('+');
+            int dot = fullName.LastIndexOf('.');
+            int idx = Math.Max(plus, dot);
+            return idx >= 0 ? fullName.Substring(idx + 1) : fullName;
+        }
+
+        private static ConstantContract EnumContract(Assembly gameAsm, string ownerFullName, string memberName, int expected)
+            => new ConstantContract(ShortTypeName(ownerFullName), memberName, expected, () => RuntimeEnumValue(ResolveType(gameAsm, ownerFullName), memberName));
+
+        private static ConstantContract ConstContract(Assembly gameAsm, string ownerFullName, string fieldName, int expected)
+            => new ConstantContract(ShortTypeName(ownerFullName), fieldName, expected, () => RuntimeConstValue(ResolveType(gameAsm, ownerFullName), fieldName));
 
         private static readonly Lazy<ConstantContract[]> _constantContracts =
             new Lazy<ConstantContract[]>(BuildConstantContracts, System.Threading.LazyThreadSafetyMode.PublicationOnly);
@@ -107,50 +136,54 @@ namespace GRC2.Core
         /// <summary>
         /// 모드 코드가 이름으로 쓰는 게임 enum 멤버·const 전부. 소스에서 새 게임 enum 멤버를 쓰면
         /// <c>ConstantContracts_CoverEveryGameEnumMemberInSource</c> 테스트가 여기 한 줄 넣으라고 실패합니다.
-        /// 정적 생성자(.cctor)에서 typeof(게임타입)을 평가하면 타입 하나가 사라졌을 때 SetModReferenceScan·RecordHookFailure까지
-        /// TypeInitializationException으로 마비되므로 지연 생성합니다.
+        /// 정적 생성자(.cctor)나 단일 빌드 메서드에 <c>typeof(게임타입)</c> 토큰을 직접 박으면 타입 하나가 사라졌을 때
+        /// 전체 계약 배열과 진단 기능이 한꺼번에 TypeLoadException으로 마비되므로 이름으로 지연 해석합니다.
         /// </summary>
         public static ConstantContract[] ConstantContracts => _constantContracts.Value;
 
-        private static ConstantContract[] BuildConstantContracts() => new[]
+        private static ConstantContract[] BuildConstantContracts()
         {
-            // MusicID 범위(CustomMusicIdRegistry): 512 = 세이브 경계, 8000 이상 = 튜토리얼·미리보기 전용.
-            EnumContract<soRythmGameMusicDataMap.MusicID>("SAVEABLE_ID_END", 512),
-            EnumContract<soRythmGameMusicDataMap.MusicID>("UNIQUE_TOP", 8000),
-            // BGM 48kHz 전제(알려진_문제 B1).
-            ConstContract(typeof(cBGMBeatManager), "defaultFrequency", 48000),
-            // 노트 변환(EnumValueHelper·BmsNoteConverter): 값이 바뀌면 노트 종류·방향·레인이 엉뚱하게 주입됩니다.
-            EnumContract<NoteTypeId>("Touch", 0),
-            EnumContract<NoteTypeId>("Flick", 1),
-            EnumContract<NoteTypeId>("Fairy", 2),
-            EnumContract<NoteTypeId>("Hold", 3),
-            EnumContract<NoteTypeId>("Hold_Middle", 5),
-            EnumContract<NoteDirectionIndex>("LEFT_BOTTOM", 0),
-            EnumContract<NoteDirectionIndex>("CENTER_BOTTOM", 1),
-            EnumContract<NoteDirectionIndex>("RIGHT_BOTTOM", 2),
-            EnumContract<NoteDirectionIndex>("LEFT_MIDDLE", 3),
-            EnumContract<NoteDirectionIndex>("CENTER_MIDDLE", 4),
-            EnumContract<NoteDirectionIndex>("RIGHT_MIDDLE", 5),
-            EnumContract<NoteDirectionIndex>("LEFT_TOP", 6),
-            EnumContract<NoteDirectionIndex>("CENTER_TOP", 7),
-            EnumContract<NoteDirectionIndex>("RIGHT_TOP", 8),
-            EnumContract<NoteDirectionIndex>("NUM", 9), // slideEndFlickDirection "없음" 표시(NoteCreateDataBuilder)
-            EnumContract<NoteSubLaneType>("Lane_1", 0),
-            EnumContract<NoteSubLaneType>("Lane_2", 1),
-            EnumContract<NoteSubLaneType>("Lane_3", 2),
-            EnumContract<NoteLaneLeftRight>("Left", 0),
-            EnumContract<NoteLaneLeftRight>("Right", 1),
-            EnumContract<IntiCreates.RythmGame.TurnDirection>("Right", 0),
-            EnumContract<IntiCreates.RythmGame.TurnDirection>("Left", 1),
-            EnumContract<IntiCreates.RythmGame.NoteSize>("Scale1", 0),
-            // 판정(JudgePerfectPatch·AutoPlayPatch 등).
-            EnumContract<JudgeType>("PERFECT", 0),
-            EnumContract<JudgeType>("MISS", 4),
-            EnumContract<JudgeType>("INVALID", 5),
-            // 일시정지 상태 및 곡 출처 분류(SceneDetector·MusicScrollViewHooks, R16).
-            EnumContract<cRythmGamePauseMenuHud.State>("Active", 2),
-            EnumContract<soRythmGameMusicDataMap.SorceTitleID>("OTHER", 7),
-        };
+            var gameAsm = FindGameAssembly();
+            return new[]
+            {
+                // MusicID 범위(CustomMusicIdRegistry): 512 = 세이브 경계, 8000 이상 = 튜토리얼·미리보기 전용.
+                EnumContract(gameAsm, "IntiCreates.soRythmGameMusicDataMap+MusicID", "SAVEABLE_ID_END", 512),
+                EnumContract(gameAsm, "IntiCreates.soRythmGameMusicDataMap+MusicID", "UNIQUE_TOP", 8000),
+                // BGM 48kHz 전제(알려진_문제 B1).
+                ConstContract(gameAsm, "IntiCreates.cBGMBeatManager", "defaultFrequency", 48000),
+                // 노트 변환(EnumValueHelper·BmsNoteConverter): 값이 바뀌면 노트 종류·방향·레인이 엉뚱하게 주입됩니다.
+                EnumContract(gameAsm, "IntiCreates.RythmGame.FairyMode.NoteTypeId", "Touch", 0),
+                EnumContract(gameAsm, "IntiCreates.RythmGame.FairyMode.NoteTypeId", "Flick", 1),
+                EnumContract(gameAsm, "IntiCreates.RythmGame.FairyMode.NoteTypeId", "Fairy", 2),
+                EnumContract(gameAsm, "IntiCreates.RythmGame.FairyMode.NoteTypeId", "Hold", 3),
+                EnumContract(gameAsm, "IntiCreates.RythmGame.FairyMode.NoteTypeId", "Hold_Middle", 5),
+                EnumContract(gameAsm, "IntiCreates.RythmGame.NoteDirectionIndex", "LEFT_BOTTOM", 0),
+                EnumContract(gameAsm, "IntiCreates.RythmGame.NoteDirectionIndex", "CENTER_BOTTOM", 1),
+                EnumContract(gameAsm, "IntiCreates.RythmGame.NoteDirectionIndex", "RIGHT_BOTTOM", 2),
+                EnumContract(gameAsm, "IntiCreates.RythmGame.NoteDirectionIndex", "LEFT_MIDDLE", 3),
+                EnumContract(gameAsm, "IntiCreates.RythmGame.NoteDirectionIndex", "CENTER_MIDDLE", 4),
+                EnumContract(gameAsm, "IntiCreates.RythmGame.NoteDirectionIndex", "RIGHT_MIDDLE", 5),
+                EnumContract(gameAsm, "IntiCreates.RythmGame.NoteDirectionIndex", "LEFT_TOP", 6),
+                EnumContract(gameAsm, "IntiCreates.RythmGame.NoteDirectionIndex", "CENTER_TOP", 7),
+                EnumContract(gameAsm, "IntiCreates.RythmGame.NoteDirectionIndex", "RIGHT_TOP", 8),
+                EnumContract(gameAsm, "IntiCreates.RythmGame.NoteDirectionIndex", "NUM", 9), // slideEndFlickDirection "없음" 표시(NoteCreateDataBuilder)
+                EnumContract(gameAsm, "IntiCreates.RythmGame.FairyMode.NoteSubLaneType", "Lane_1", 0),
+                EnumContract(gameAsm, "IntiCreates.RythmGame.FairyMode.NoteSubLaneType", "Lane_2", 1),
+                EnumContract(gameAsm, "IntiCreates.RythmGame.FairyMode.NoteSubLaneType", "Lane_3", 2),
+                EnumContract(gameAsm, "IntiCreates.RythmGame.FairyMode.NoteLaneLeftRight", "Left", 0),
+                EnumContract(gameAsm, "IntiCreates.RythmGame.FairyMode.NoteLaneLeftRight", "Right", 1),
+                EnumContract(gameAsm, "IntiCreates.RythmGame.TurnDirection", "Right", 0),
+                EnumContract(gameAsm, "IntiCreates.RythmGame.TurnDirection", "Left", 1),
+                EnumContract(gameAsm, "IntiCreates.RythmGame.NoteSize", "Scale1", 0),
+                // 판정(JudgePerfectPatch·AutoPlayPatch 등).
+                EnumContract(gameAsm, "IntiCreates.RythmGame.JudgeType", "PERFECT", 0),
+                EnumContract(gameAsm, "IntiCreates.RythmGame.JudgeType", "MISS", 4),
+                EnumContract(gameAsm, "IntiCreates.RythmGame.JudgeType", "INVALID", 5),
+                // 일시정지 상태 및 곡 출처 분류(SceneDetector·MusicScrollViewHooks, R16).
+                EnumContract(gameAsm, "IntiCreates.cRythmGamePauseMenuHud+State", "Active", 2),
+                EnumContract(gameAsm, "IntiCreates.soRythmGameMusicDataMap+SorceTitleID", "OTHER", 7),
+            };
+        }
 
         /// <summary>enum 멤버의 값을 지금 로드된 게임 어셈블리에서 이름으로 읽습니다. 이름이 없으면 null.</summary>
         public static int? RuntimeEnumValue(Type enumType, string memberName)
@@ -213,15 +246,29 @@ namespace GRC2.Core
             public readonly Type Owner;
             public readonly string Name;
             public readonly Type FieldType;
+            private readonly string _ownerNameFallback;
+            private readonly string _fieldTypeNameFallback;
 
             public FieldContract(Type owner, string name, Type fieldType)
+                : this(owner, name, fieldType, owner?.Name, fieldType?.Name)
+            {
+            }
+
+            internal FieldContract(Type owner, string name, Type fieldType, string ownerNameFallback, string fieldTypeNameFallback)
             {
                 Owner = owner;
                 Name = name;
                 FieldType = fieldType;
+                _ownerNameFallback = ownerNameFallback;
+                _fieldTypeNameFallback = fieldTypeNameFallback;
             }
 
-            public override string ToString() => $"{Owner.Name}.{Name} ({FieldType.Name})";
+            public override string ToString()
+            {
+                string ownerName = Owner?.Name ?? _ownerNameFallback ?? "(없음)";
+                string fieldTypeName = FieldType?.Name ?? _fieldTypeNameFallback ?? "(없음)";
+                return $"{ownerName}.{Name} ({fieldTypeName})";
+            }
         }
 
         private static readonly Lazy<FieldContract[]> _fieldContracts =
@@ -229,80 +276,152 @@ namespace GRC2.Core
 
         public static FieldContract[] FieldContracts => _fieldContracts.Value;
 
-        private static FieldContract[] BuildFieldContracts() => new[]
+        private static FieldContract ResolveFieldContract(Type owner, string name, Type fieldType, string ownerFallback, string fieldTypeFallback)
+            => new FieldContract(owner, name, fieldType, ownerFallback, fieldTypeFallback);
+
+        private static FieldContract[] BuildFieldContracts()
         {
-            new FieldContract(typeof(cRythmGameManager), "mPauseMenuWork", typeof(cRythmGamePauseMenuHud)),
-            new FieldContract(typeof(cRythmGameManager), "mRythmGameMusicData", typeof(FairyNoteEditorLoader.MusicData)),
-            new FieldContract(typeof(cMusicSelectSceneUIUpdater), "mArtWorkAndMusicDetail", typeof(cMusicSelectArtWorkManager)),
-            new FieldContract(typeof(cMusicSelectSceneUIUpdater), "mPreviewAudioSorce", typeof(AudioSource)),
-            new FieldContract(typeof(cMusicSelectSceneUIUpdater), "mAmbientAudioSorce", typeof(AudioSource)),
-            new FieldContract(typeof(cMusicSelectArtWorkManager), "mArtWork", typeof(cMusicSelectArtWork)),
-            new FieldContract(typeof(cMusicSelectPreMusicStartWindowManager), "mArtworkImage", typeof(Image)),
-            new FieldContract(typeof(cMusicSelectScrollView), "mCellHaviableMusicDataList", typeof(List<MusicSelectScrollItemData>)),
-            new FieldContract(typeof(cFairyModeNotesManager), "mIsCurrentAutoPlay", typeof(bool)),
-            new FieldContract(typeof(cFairyModeNotesManager), "mFairyNoteCreateDataArray", typeof(FairyNoteEditorLoader.NoteCreateData[])),
-            new FieldContract(typeof(cFairyModeNotesManager), "tap_perfectJudgeRange", typeof(float)),
-            new FieldContract(typeof(cFairyModeNotesManager), "tap_greatJudgeRange", typeof(int)),
-            new FieldContract(typeof(cFairyModeNotesManager), "tap_goodJudgeRange", typeof(int)),
-            new FieldContract(typeof(cFairyModeNotesManager), "tap_badJudgeRange", typeof(int)),
-            new FieldContract(typeof(cFairyHoldNoteWork), "mIsJudgedFirst", typeof(bool)),
-            new FieldContract(typeof(cFairySlideNoteWork), "mIsJudgedFirstNote", typeof(bool)),
-            new FieldContract(typeof(cPlayMovieSceneManager), "mUpdateSwapCoroutine", typeof(Coroutine)),
-            new FieldContract(typeof(cRythmGameResultSceneUpdater), "mOldPlayHighScore", typeof(int)),
-            new FieldContract(typeof(cRythmGameResultSceneUpdater), "mSceneInitializeParam", typeof(cRythmGameResultSceneManageObject.InitializeParam)),
-            new FieldContract(typeof(cRythmGameResultSceneUpdater), "mMusicLVUI", typeof(cUIMusicLVLoopImage)),
-            new FieldContract(typeof(cRythmGameResultSceneUpdater), "mMusicNameText", typeof(TextMeshProUGUI)),
-            new FieldContract(typeof(cRythmGameResultSceneUpdater), "mArtWorkImage", typeof(Image)),
-            new FieldContract(typeof(cMusicSelectSceneSelectingMusicUI), "mMusicNameText", typeof(TextMeshProUGUI)),
-            // 세이브 슬롯 확장(CustomMusicIdRegistry.EnsureSaveSlots): 커스텀 MusicID 저장 필드 보호 (R9)
-            new FieldContract(typeof(sSaveDataDirector.PlayerMusicPlayData), "highScoreArray", typeof(int[])),
-            new FieldContract(typeof(sSaveDataDirector.PlayerMusicPlayData), "maxComboArray", typeof(int[])),
-            new FieldContract(typeof(sSaveDataDirector.PlayerMusicPlayData), "playCountArray", typeof(int[])),
-            new FieldContract(typeof(sSaveDataDirector.PlayerMusicPlayData), "playFlagArray", typeof(ResultClearBadge[])),
-            new FieldContract(typeof(sSaveDataDirector.PlayerMusicPlayData), "isNew", typeof(bool)),
-            // 게임 원본 곡 데이터(soRythmGameMusicDataMap.MusicData): 핵심 식별자 및 캐릭터/영상 필드 보호 (R10)
-            new FieldContract(typeof(soRythmGameMusicDataMap.MusicData), "id", typeof(soRythmGameMusicDataMap.MusicID)),
-            new FieldContract(typeof(soRythmGameMusicDataMap.MusicData), "charactorID", typeof(IntiCreates.PCD.MainCharactor)),
-            new FieldContract(typeof(soRythmGameMusicDataMap.MusicData), "movieClipFileName", typeof(string)),
-            // 곡 종료·페이드 샘플 데이터(FairyNoteEditorLoader.MusicData): BgmGameEndMonitor가 직접 쓰는 필드 보호 (14차 감사)
-            new FieldContract(typeof(FairyNoteEditorLoader.MusicData), "musicFadeOutStartSample", typeof(int)),
-            new FieldContract(typeof(FairyNoteEditorLoader.MusicData), "musicFadeOutEndSample", typeof(int)),
-            new FieldContract(typeof(FairyNoteEditorLoader.MusicData), "screenFadeOutStartSample", typeof(int)),
-            new FieldContract(typeof(FairyNoteEditorLoader.MusicData), "screenFadeOutEndSample", typeof(int)),
-            new FieldContract(typeof(FairyNoteEditorLoader.MusicData), "offset", typeof(int)),
-            // 게임 노트 데이터(FairyNoteEditorLoader.NoteCreateData): 노트 생성·주입 핵심 필드 보호 (R11·R16)
-            new FieldContract(typeof(FairyNoteEditorLoader.NoteCreateData), "perfectSample", typeof(int)),
-            new FieldContract(typeof(FairyNoteEditorLoader.NoteCreateData), "laneLeftRightID", typeof(NoteLaneLeftRight)),
-            new FieldContract(typeof(FairyNoteEditorLoader.NoteCreateData), "subLaneID", typeof(NoteSubLaneType)),
-            new FieldContract(typeof(FairyNoteEditorLoader.NoteCreateData), "noteTypeID", typeof(NoteTypeId)),
-            new FieldContract(typeof(FairyNoteEditorLoader.NoteCreateData), "noteSize", typeof(IntiCreates.RythmGame.NoteSize)),
-            new FieldContract(typeof(FairyNoteEditorLoader.NoteCreateData), "directionIndex", typeof(NoteDirectionIndex)),
-            new FieldContract(typeof(FairyNoteEditorLoader.NoteCreateData), "slideEndFlickDirection", typeof(NoteDirectionIndex)),
-            new FieldContract(typeof(FairyNoteEditorLoader.NoteCreateData), "turnDireciton", typeof(IntiCreates.RythmGame.TurnDirection)),
-            new FieldContract(typeof(FairyNoteEditorLoader.NoteCreateData), "connectNodeDataArray", typeof(FairyNoteEditorLoader.NoteCreateData[])),
-            new FieldContract(typeof(FairyNoteEditorLoader.NoteCreateData), "simultaneouslyNote", typeof(FairyNoteEditorLoader.NoteCreateData)),
-            new FieldContract(typeof(FairyNoteEditorLoader.NoteCreateData), "isSimultaneouslyNoteConnectNote", typeof(bool)),
-            new FieldContract(typeof(FairyNoteEditorLoader.NoteCreateData), "isSameTimingWithFlick", typeof(bool)),
-            new FieldContract(typeof(FairyNoteEditorLoader.NoteCreateData), "isNearByFrontFlick4TapOrHold", typeof(bool)),
-            new FieldContract(typeof(FairyNoteEditorLoader.NoteCreateData), "isNearByFrontSlideEnd4Flick", typeof(bool)),
-            new FieldContract(typeof(FairyNoteEditorLoader.NoteCreateData), "isLast", typeof(bool)),
-        };
+            var gameAsm = FindGameAssembly();
+            var audioAsm = FindLoadedOrLoadAssembly("UnityEngine.AudioModule");
+            var coreAsm = FindLoadedOrLoadAssembly("UnityEngine.CoreModule");
+            var uiAsm = FindLoadedOrLoadAssembly("UnityEngine.UI");
+            var tmpAsm = FindLoadedOrLoadAssembly("Unity.TextMeshPro");
+
+            Type Game(string fullName) => ResolveType(gameAsm, fullName);
+
+            var tPauseHud = Game("IntiCreates.cRythmGamePauseMenuHud");
+            var tFairyMusicData = Game("IntiCreates.FairyNoteEditorLoader+MusicData");
+            var tArtWorkManager = Game("IntiCreates.cMusicSelectArtWorkManager");
+            var tAudioSource = ResolveType(audioAsm, "UnityEngine.AudioSource");
+            var tArtWork = Game("IntiCreates.cMusicSelectArtWork");
+            var tImage = ResolveType(uiAsm, "UnityEngine.UI.Image");
+            var tScrollItemList = typeof(List<>);
+            var tScrollItemData = Game("IntiCreates.MusicSelectScrollItemData");
+            var tScrollItemListType = tScrollItemData != null ? tScrollItemList.MakeGenericType(tScrollItemData) : null;
+            var tNoteCreateData = Game("IntiCreates.FairyNoteEditorLoader+NoteCreateData");
+            var tNoteCreateDataArr = tNoteCreateData != null ? tNoteCreateData.MakeArrayType() : null;
+            var tCoroutine = ResolveType(coreAsm, "UnityEngine.Coroutine");
+            var tResultInitParam = Game("IntiCreates.cRythmGameResultSceneManageObject+InitializeParam");
+            var tMusicLvUI = Game("IntiCreates.cUIMusicLVLoopImage");
+            var tTmpText = ResolveType(tmpAsm, "TMPro.TextMeshProUGUI");
+            var tClearBadgeArr = ResolveType(gameAsm, "IntiCreates.RythmGame.ResultClearBadge")?.MakeArrayType();
+            var tMusicId = Game("IntiCreates.soRythmGameMusicDataMap+MusicID");
+            var tMainCharactor = Game("IntiCreates.PCD+MainCharactor");
+            var tNoteLane = Game("IntiCreates.RythmGame.FairyMode.NoteLaneLeftRight");
+            var tNoteSubLane = Game("IntiCreates.RythmGame.FairyMode.NoteSubLaneType");
+            var tNoteTypeId = Game("IntiCreates.RythmGame.FairyMode.NoteTypeId");
+            var tNoteSize = Game("IntiCreates.RythmGame.NoteSize");
+            var tNoteDir = Game("IntiCreates.RythmGame.NoteDirectionIndex");
+            var tTurnDir = Game("IntiCreates.RythmGame.TurnDirection");
+
+            var tRythmGameManager = Game("IntiCreates.cRythmGameManager");
+            var tSelectUiUpdater = Game("IntiCreates.cMusicSelectSceneUIUpdater");
+            var tPreMusicStart = Game("IntiCreates.cMusicSelectPreMusicStartWindowManager");
+            var tScrollView = Game("IntiCreates.cMusicSelectScrollView");
+            var tNotesManager = Game("IntiCreates.cFairyModeNotesManager");
+            var tHoldWork = Game("IntiCreates.cFairyHoldNoteWork");
+            var tSlideWork = Game("IntiCreates.cFairySlideNoteWork");
+            var tMovieManager = Game("IntiCreates.cPlayMovieSceneManager");
+            var tResultUpdater = Game("IntiCreates.cRythmGameResultSceneUpdater");
+            var tSelectingUi = Game("IntiCreates.cMusicSelectSceneSelectingMusicUI");
+            var tPlayerMusicPlayData = Game("IntiCreates.sSaveDataDirector+PlayerMusicPlayData");
+            var tMapMusicData = Game("IntiCreates.soRythmGameMusicDataMap+MusicData");
+
+            return new[]
+            {
+                ResolveFieldContract(tRythmGameManager, "mPauseMenuWork", tPauseHud, "cRythmGameManager", "cRythmGamePauseMenuHud"),
+                ResolveFieldContract(tRythmGameManager, "mRythmGameMusicData", tFairyMusicData, "cRythmGameManager", "MusicData"),
+                ResolveFieldContract(tSelectUiUpdater, "mArtWorkAndMusicDetail", tArtWorkManager, "cMusicSelectSceneUIUpdater", "cMusicSelectArtWorkManager"),
+                ResolveFieldContract(tSelectUiUpdater, "mPreviewAudioSorce", tAudioSource, "cMusicSelectSceneUIUpdater", "AudioSource"),
+                ResolveFieldContract(tSelectUiUpdater, "mAmbientAudioSorce", tAudioSource, "cMusicSelectSceneUIUpdater", "AudioSource"),
+                ResolveFieldContract(tArtWorkManager, "mArtWork", tArtWork, "cMusicSelectArtWorkManager", "cMusicSelectArtWork"),
+                ResolveFieldContract(tPreMusicStart, "mArtworkImage", tImage, "cMusicSelectPreMusicStartWindowManager", "Image"),
+                ResolveFieldContract(tScrollView, "mCellHaviableMusicDataList", tScrollItemListType, "cMusicSelectScrollView", "List`1"),
+                ResolveFieldContract(tNotesManager, "mIsCurrentAutoPlay", typeof(bool), "cFairyModeNotesManager", "Boolean"),
+                ResolveFieldContract(tNotesManager, "mFairyNoteCreateDataArray", tNoteCreateDataArr, "cFairyModeNotesManager", "NoteCreateData[]"),
+                ResolveFieldContract(tNotesManager, "tap_perfectJudgeRange", typeof(float), "cFairyModeNotesManager", "Single"),
+                ResolveFieldContract(tNotesManager, "tap_greatJudgeRange", typeof(int), "cFairyModeNotesManager", "Int32"),
+                ResolveFieldContract(tNotesManager, "tap_goodJudgeRange", typeof(int), "cFairyModeNotesManager", "Int32"),
+                ResolveFieldContract(tNotesManager, "tap_badJudgeRange", typeof(int), "cFairyModeNotesManager", "Int32"),
+                ResolveFieldContract(tHoldWork, "mIsJudgedFirst", typeof(bool), "cFairyHoldNoteWork", "Boolean"),
+                ResolveFieldContract(tSlideWork, "mIsJudgedFirstNote", typeof(bool), "cFairySlideNoteWork", "Boolean"),
+                ResolveFieldContract(tMovieManager, "mUpdateSwapCoroutine", tCoroutine, "cPlayMovieSceneManager", "Coroutine"),
+                ResolveFieldContract(tResultUpdater, "mOldPlayHighScore", typeof(int), "cRythmGameResultSceneUpdater", "Int32"),
+                ResolveFieldContract(tResultUpdater, "mSceneInitializeParam", tResultInitParam, "cRythmGameResultSceneUpdater", "InitializeParam"),
+                ResolveFieldContract(tResultUpdater, "mMusicLVUI", tMusicLvUI, "cRythmGameResultSceneUpdater", "cUIMusicLVLoopImage"),
+                ResolveFieldContract(tResultUpdater, "mMusicNameText", tTmpText, "cRythmGameResultSceneUpdater", "TextMeshProUGUI"),
+                ResolveFieldContract(tResultUpdater, "mArtWorkImage", tImage, "cRythmGameResultSceneUpdater", "Image"),
+                ResolveFieldContract(tSelectingUi, "mMusicNameText", tTmpText, "cMusicSelectSceneSelectingMusicUI", "TextMeshProUGUI"),
+                // 세이브 슬롯 확장(CustomMusicIdRegistry.EnsureSaveSlots): 커스텀 MusicID 저장 필드 보호 (R9)
+                ResolveFieldContract(tPlayerMusicPlayData, "highScoreArray", typeof(int[]), "PlayerMusicPlayData", "Int32[]"),
+                ResolveFieldContract(tPlayerMusicPlayData, "maxComboArray", typeof(int[]), "PlayerMusicPlayData", "Int32[]"),
+                ResolveFieldContract(tPlayerMusicPlayData, "playCountArray", typeof(int[]), "PlayerMusicPlayData", "Int32[]"),
+                ResolveFieldContract(tPlayerMusicPlayData, "playFlagArray", tClearBadgeArr, "PlayerMusicPlayData", "ResultClearBadge[]"),
+                ResolveFieldContract(tPlayerMusicPlayData, "isNew", typeof(bool), "PlayerMusicPlayData", "Boolean"),
+                // 게임 원본 곡 데이터(soRythmGameMusicDataMap.MusicData): 핵심 식별자 및 캐릭터/영상 필드 보호 (R10)
+                ResolveFieldContract(tMapMusicData, "id", tMusicId, "MusicData", "MusicID"),
+                ResolveFieldContract(tMapMusicData, "charactorID", tMainCharactor, "MusicData", "MainCharactor"),
+                ResolveFieldContract(tMapMusicData, "movieClipFileName", typeof(string), "MusicData", "String"),
+                // 곡 종료·페이드 샘플 데이터(FairyNoteEditorLoader.MusicData): BgmGameEndMonitor가 직접 쓰는 필드 보호 (14차 감사)
+                ResolveFieldContract(tFairyMusicData, "musicFadeOutStartSample", typeof(int), "MusicData", "Int32"),
+                ResolveFieldContract(tFairyMusicData, "musicFadeOutEndSample", typeof(int), "MusicData", "Int32"),
+                ResolveFieldContract(tFairyMusicData, "screenFadeOutStartSample", typeof(int), "MusicData", "Int32"),
+                ResolveFieldContract(tFairyMusicData, "screenFadeOutEndSample", typeof(int), "MusicData", "Int32"),
+                ResolveFieldContract(tFairyMusicData, "offset", typeof(int), "MusicData", "Int32"),
+                // 게임 노트 데이터(FairyNoteEditorLoader.NoteCreateData): 노트 생성·주입 핵심 필드 보호 (R11·R16)
+                ResolveFieldContract(tNoteCreateData, "perfectSample", typeof(int), "NoteCreateData", "Int32"),
+                ResolveFieldContract(tNoteCreateData, "laneLeftRightID", tNoteLane, "NoteCreateData", "NoteLaneLeftRight"),
+                ResolveFieldContract(tNoteCreateData, "subLaneID", tNoteSubLane, "NoteCreateData", "NoteSubLaneType"),
+                ResolveFieldContract(tNoteCreateData, "noteTypeID", tNoteTypeId, "NoteCreateData", "NoteTypeId"),
+                ResolveFieldContract(tNoteCreateData, "noteSize", tNoteSize, "NoteCreateData", "NoteSize"),
+                ResolveFieldContract(tNoteCreateData, "directionIndex", tNoteDir, "NoteCreateData", "NoteDirectionIndex"),
+                ResolveFieldContract(tNoteCreateData, "slideEndFlickDirection", tNoteDir, "NoteCreateData", "NoteDirectionIndex"),
+                ResolveFieldContract(tNoteCreateData, "turnDireciton", tTurnDir, "NoteCreateData", "TurnDirection"),
+                ResolveFieldContract(tNoteCreateData, "connectNodeDataArray", tNoteCreateDataArr, "NoteCreateData", "NoteCreateData[]"),
+                ResolveFieldContract(tNoteCreateData, "simultaneouslyNote", tNoteCreateData, "NoteCreateData", "NoteCreateData"),
+                ResolveFieldContract(tNoteCreateData, "isSimultaneouslyNoteConnectNote", typeof(bool), "NoteCreateData", "Boolean"),
+                ResolveFieldContract(tNoteCreateData, "isSameTimingWithFlick", typeof(bool), "NoteCreateData", "Boolean"),
+                ResolveFieldContract(tNoteCreateData, "isNearByFrontFlick4TapOrHold", typeof(bool), "NoteCreateData", "Boolean"),
+                ResolveFieldContract(tNoteCreateData, "isNearByFrontSlideEnd4Flick", typeof(bool), "NoteCreateData", "Boolean"),
+                ResolveFieldContract(tNoteCreateData, "isLast", typeof(bool), "NoteCreateData", "Boolean"),
+            };
+        }
 
         /// <summary>필드 계약 중 지금 게임 어셈블리에서 깨진 것(없거나 타입이 다름)을 설명 문자열로 돌려줍니다. 부작용이 없어 테스트에서도 씁니다.</summary>
         public static List<string> FindBrokenFieldContracts()
+            => FindBrokenFieldContracts(FieldContracts);
+
+        internal static List<string> FindBrokenFieldContracts(IEnumerable<FieldContract> contracts)
         {
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static |
                 BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.FlattenHierarchy;
 
             var broken = new List<string>();
-            foreach (var contract in FieldContracts)
+            if (contracts == null)
+                return broken;
+
+            foreach (var contract in contracts)
             {
+                if (contract.Owner == null)
+                {
+                    broken.Add($"{contract} - 소유 타입 없음(이름이 바뀌었거나 삭제됨)");
+                    continue;
+                }
+
+                if (contract.FieldType == null)
+                {
+                    broken.Add($"{contract} - 기대 필드 타입 없음(이름이 바뀌었거나 삭제됨)");
+                    continue;
+                }
+
                 FieldInfo field = null;
                 for (var type = contract.Owner; type != null && field == null; type = type.BaseType)
                     field = type.GetField(contract.Name, flags | BindingFlags.DeclaredOnly);
 
                 if (field == null)
                     broken.Add($"{contract} - 필드 없음(이름이 바뀌었거나 삭제됨)");
+                else if (field.IsStatic)
+                    broken.Add($"{contract} - 정적 필드로 변경됨(인스턴스 필드 기대)");
                 else if (field.FieldType != contract.FieldType)
                     broken.Add($"{contract} - 타입 변경: 현재 {field.FieldType.Name}");
             }
@@ -318,6 +437,18 @@ namespace GRC2.Core
 
         public static void SetModReferenceScan(Helpers.ModReferenceScanner.Result scan) => ModReferenceScan = scan;
 
+        internal static int CountModReferenceScanProblems(Helpers.ModReferenceScanner.Result scan, out bool warnUnreliable)
+        {
+            if (scan == null)
+            {
+                warnUnreliable = false;
+                return 0;
+            }
+
+            warnUnreliable = !scan.IsReliable;
+            return scan.Failures.Count + (warnUnreliable ? 1 : 0);
+        }
+
         /// <summary>
         /// 모드 참조 점검 결과를 로그로 남기고 문제 수를 돌려줍니다. 확정 실패 하나하나가 "그 메서드가 처음 불릴 때 JIT에서 실패"를 뜻합니다.
         /// 패치 클래스에 닿는 실패는 SceneDetector가 그 클래스를 적용하지 않고 훅 실패(<see cref="HookFailures"/>)로도 기록합니다.
@@ -331,18 +462,17 @@ namespace GRC2.Core
                 return 0;
             }
 
-            int problems = 0;
+            int problems = CountModReferenceScanProblems(scan, out bool warnUnreliable);
             for (int i = 0; i < scan.Failures.Count; i++)
             {
-                problems++;
                 if (i < MaxLoggedReferenceFailures)
                     MelonLogger.Error($"[호환성] 모드 코드가 찾지 못한 참조: {scan.Failures[i]} (이 메서드는 처음 불릴 때 실패합니다)");
             }
             if (scan.Failures.Count > MaxLoggedReferenceFailures)
                 MelonLogger.Error($"[호환성] 모드 코드가 찾지 못한 참조 {scan.Failures.Count - MaxLoggedReferenceFailures}건 더 있음(생략).");
 
-            if (scan.Failures.Count > 0 && !scan.IsReliable)
-                MelonLogger.Warning("[호환성] 참조 점검 실패가 비정상적으로 많아 훅을 끄지 않았습니다. 점검 자체를 의심하세요(런타임·MelonLoader 변경).");
+            if (warnUnreliable)
+                MelonLogger.Warning("[호환성] 참조 점검 신뢰도가 낮아(실패·미판정 과다 또는 해석 0건) 훅을 끄지 않았습니다. 점검 자체를 의심하세요(런타임·MelonLoader 변경).");
 
             if (scan.UnknownErrors > 0)
                 MelonLogger.Msg($"[호환성] 모드 참조 점검이 판단하지 못한 항목 {scan.UnknownErrors}개(문제로 세지 않음).");
@@ -451,7 +581,15 @@ namespace GRC2.Core
 
             RunStep("어셈블리 MVID", () =>
             {
-                var mvid = typeof(cRythmGameManager).Assembly.ManifestModule.ModuleVersionId.ToString();
+                var gameAsm = FindGameAssembly();
+                if (gameAsm == null)
+                {
+                    problems++;
+                    MelonLogger.Warning("[호환성] Assembly-CSharp 어셈블리를 찾지 못해 MVID를 확인할 수 없습니다.");
+                    return;
+                }
+
+                var mvid = gameAsm.ManifestModule.ModuleVersionId.ToString();
                 if (!string.Equals(mvid, TestedAssemblyMvid, StringComparison.OrdinalIgnoreCase))
                 {
                     problems++;
@@ -531,7 +669,7 @@ namespace GRC2.Core
                 else
                 {
                     MelonLogger.Warning($"[호환성] 문제 {problems}건. 곡 선택·결과 화면 등 일부 기능이 동작하지 않을 수 있습니다. " +
-                        "HOOK_MAP.md와 AGENTS.md의 '업데이트 대응 절차'를 따라 훅 시그니처부터 다시 확인하세요.");
+                        "HOOK_MAP.md와 GRC 리드미/maintenance/업데이트_대응_가이드.md의 절차를 따라 훅 시그니처부터 다시 확인하세요.");
                 }
             }
             catch (Exception ex)

@@ -115,7 +115,7 @@ namespace GRC2.Helpers
             public readonly HashSet<(int Method, string Problem)> ReportedProblems = new HashSet<(int, string)>();
             public readonly Dictionary<int, MethodBase> MethodsByToken = new Dictionary<int, MethodBase>();
             public readonly Dictionary<Type, List<MethodBase>> MethodsByType = new Dictionary<Type, List<MethodBase>>();
-            public readonly HashSet<int> CountedContextTokens = new HashSet<int>();
+            public readonly HashSet<int> CountedTokens = new HashSet<int>();
         }
 
         /// <param name="assembly">점검할 모드 어셈블리.</param>
@@ -415,25 +415,19 @@ namespace GRC2.Helpers
             }
 
             bool hasContext = typeArgs != null || methodArgs != null;
-            bool firstTime;
             CacheEntry entry;
-            if (!hasContext && ctx.TokenCache.TryGetValue(token, out entry))
+            if (!hasContext && ctx.TokenCache.TryGetValue(token, out var cached))
             {
-                firstTime = false;
+                entry = cached;
             }
             else
             {
                 entry = Resolve(ctx, token, typeArgs, methodArgs);
                 if (!hasContext)
-                {
                     ctx.TokenCache[token] = entry;
-                    firstTime = true;
-                }
-                else
-                {
-                    firstTime = ctx.CountedContextTokens.Add(token);
-                }
             }
+
+            bool firstTime = ctx.CountedTokens.Add(token);
 
             if (entry.Member == null)
             {
@@ -524,7 +518,7 @@ namespace GRC2.Helpers
             int key = method?.MetadataToken ?? 0;
             if (!ctx.ReportedProblems.Add((key, problem)))
                 return; // 같은 메서드가 같은 멤버를 여러 번 써도 한 번만 남깁니다.
-            if (!ctx.BrokenMethods.ContainsKey(key))
+            if (method != null && !ctx.BrokenMethods.ContainsKey(key))
                 ctx.BrokenMethods[key] = problem;
             ctx.Result.Failures.Add(new Failure { Method = method, Description = problem });
         }
@@ -662,18 +656,68 @@ namespace GRC2.Helpers
                         continue;
                     foreach (var callee in callees)
                     {
-                        if (visited.Contains(callee) || !ctx.MethodsByToken.TryGetValue(callee, out var calleeMethod))
+                        if (!ctx.MethodsByToken.TryGetValue(callee, out var calleeMethod))
+                        {
+                            string missingReason = TryGetBrokenCalleeReason(ctx, callee, outermost);
+                            if (missingReason != null)
+                            {
+                                reason = missingReason;
+                                break;
+                            }
                             continue;
+                        }
+
                         if (calleeMethod.DeclaringType == null || Outermost(calleeMethod.DeclaringType) != outermost)
                             continue;
-                        visited.Add(callee);
-                        queue.Enqueue(callee);
+
+                        if (TryGetBrokenHierarchyReason(ctx, calleeMethod.DeclaringType, outermost, out var hierarchyReason))
+                        {
+                            reason = hierarchyReason;
+                            break;
+                        }
+
+                        if (visited.Add(callee))
+                            queue.Enqueue(callee);
                     }
                 }
 
                 if (reason != null)
                     ctx.Result.BlockedPatchTypes[type] = reason;
             }
+        }
+
+        private static string TryGetBrokenCalleeReason(Context ctx, int calleeToken, Type outermost)
+        {
+            try
+            {
+                var resolved = ctx.Module.ResolveMethod(calleeToken);
+                if (resolved?.DeclaringType == null || Outermost(resolved.DeclaringType) != outermost)
+                    return null;
+
+                if (TryGetBrokenHierarchyReason(ctx, resolved.DeclaringType, outermost, out var brokenReason))
+                    return brokenReason;
+            }
+            catch (Exception ex)
+            {
+                if (IsDefinitive(ex))
+                    return ex.Message;
+            }
+
+            return null;
+        }
+
+        private static bool TryGetBrokenHierarchyReason(Context ctx, Type candidate, Type outermost, out string reason)
+        {
+            for (var t = candidate; t != null; t = t.DeclaringType)
+            {
+                if (ctx.BrokenTypes.TryGetValue(t, out reason))
+                    return true;
+                if (t == outermost)
+                    break;
+            }
+
+            reason = null;
+            return false;
         }
 
         private static Type Outermost(Type type)

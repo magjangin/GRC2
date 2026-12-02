@@ -16,9 +16,6 @@ namespace GRC2.Harmony
     /// </summary>
     public static class GameFlowHooks
     {
-        private static readonly LazyFieldRef<cMusicSelectPreMusicStartWindowManager, Image> PreMusicArtworkImageRef =
-            new LazyFieldRef<cMusicSelectPreMusicStartWindowManager, Image>("mArtworkImage");
-
         /// <summary>cMusicSelectSceneUIUpdater.initializePreDataLoad가 실행되는 동안에만 true입니다.</summary>
         private static bool _inMusicSelectPreDataLoad;
 
@@ -293,10 +290,10 @@ namespace GRC2.Harmony
                 if (string.IsNullOrWhiteSpace(imageFile))
                     return;
 
-                if (!PreMusicArtworkImageRef.IsAvailable)
+                if (!PreMusicStartWindowOpenedPatch.ArtworkImageRef.IsAvailable)
                     return;
 
-                Image artworkImage = PreMusicArtworkImageRef[__instance];
+                Image artworkImage = PreMusicStartWindowOpenedPatch.ArtworkImageRef[__instance];
                 if (artworkImage == null)
                     return;
 
@@ -381,6 +378,9 @@ namespace GRC2.Harmony
         [HarmonyPatch(typeof(cMusicSelectPreMusicStartWindowManager), "updateDispParam")]
         private static class PreMusicStartWindowOpenedPatch
         {
+            internal static readonly LazyFieldRef<cMusicSelectPreMusicStartWindowManager, Image> ArtworkImageRef =
+                new LazyFieldRef<cMusicSelectPreMusicStartWindowManager, Image>("mArtworkImage");
+
             [HarmonyPostfix]
             private static void Postfix(cMusicSelectPreMusicStartWindowManager __instance)
             {
