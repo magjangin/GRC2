@@ -32,6 +32,7 @@ namespace GRC2.Harmony
                 string imagePath = AlbumManager.GetCurrentImageFile();
                 if (string.IsNullOrEmpty(imagePath))
                 {
+                    CustomAssetManager.ClearRequestedArtwork();
                     return;
                 }
 

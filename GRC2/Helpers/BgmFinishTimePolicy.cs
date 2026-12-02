@@ -66,8 +66,10 @@ namespace GRC2.Helpers
                     long rawLimit = (long)clipSamples + startSampleOffset - 1L;
                     int reachableLimit = rawLimit >= 2 ? (int)Math.Min(int.MaxValue, rawLimit) : 2;
                     if (endSample > reachableLimit)
+                    {
+                        endSample = reachableLimit;
                         clamped = true;
-                    endSample = reachableLimit;
+                    }
                 }
             }
 

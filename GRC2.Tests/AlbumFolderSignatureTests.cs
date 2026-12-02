@@ -64,8 +64,9 @@ namespace GRC2.Tests
         [Fact]
         public void GetAlbumKey_DistinguishesHwaRootFromSubfolderNamedHwa()
         {
-            Assert.Equal("root", AlbumManager.GetAlbumKey(_hwa, _hwa));
+            Assert.Equal(":root", AlbumManager.GetAlbumKey(_hwa, _hwa));
             Assert.Equal("hwa", AlbumManager.GetAlbumKey(Path.Combine(_hwa, "hwa"), _hwa));
+            Assert.Equal("root", AlbumManager.GetAlbumKey(Path.Combine(_hwa, "root"), _hwa));
             Assert.Equal("song a", AlbumManager.GetAlbumKey(Path.Combine(_hwa, "song a"), _hwa));
         }
 

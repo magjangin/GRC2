@@ -162,9 +162,9 @@ namespace GRC2.Core
         }
 
         /// <summary>
-        /// 곡 중에 설정 파일을 고쳐도 바로 알 수 있도록 수정 여부만 주기적으로 확인해 로그를 남깁니다.
-        /// 값 반영은 하지 않습니다(다음 플레이 씬 진입 시 Reload에서 처리). 게임 시간이 멈추는
-        /// 일시정지 중에도 확인되도록 unscaledTime을 씁니다.
+        /// 비플레이 씬에서 설정 파일을 고쳐도 바로 알 수 있도록 수정 여부만 주기적으로 확인해 로그를 남깁니다.
+        /// 값 반영은 하지 않습니다(다음 씬 진입 시 Reload에서 처리). 일시정지/로딩과 무관하게
+        /// 일정 간격으로 확인되도록 unscaledTime을 씁니다.
         /// </summary>
         private void PollCustomKeySettingsFile()
         {
@@ -465,7 +465,13 @@ namespace GRC2.Core
             ClearBmsCache();
             ParsedBmsNotes = new List<BmsNote>();
             _lastParsedBmsFile = null;
+            NoteArrayHooks.UpdateBmsNotes(ParsedBmsNotes);
             SongInfo = AlbumManager.GetCurrentSongInfo() ?? new SongInfo();
+            if (AlbumManager.GetAllAlbums().Count == 0)
+            {
+                CustomAssetManager.SetCustomChartSelected(false);
+                TextPatch.EnableTextReplacement(false);
+            }
             MelonLogger.Msg($"[SceneDetector] hwa 폴더 변경 감지 - 앨범 다시 스캔: {AlbumManager.GetAllAlbums().Count}개 ({sw.ElapsedMilliseconds}ms)");
         }
         private void LoadCustomArtwork()
@@ -542,6 +548,7 @@ namespace GRC2.Core
         {
             if (sceneName == GameSceneNames.FairyMode)
             {
+                GameHud.Reset();
                 HandlePlayScene(sceneName);
                 BgmBgaInjector.StartInjection(isPlayScene: true);
                 BgmGameEndMonitor.AdjustMusicDataOnSceneLoad();
@@ -578,6 +585,7 @@ namespace GRC2.Core
             if (sceneName == ResultSceneName)
             {
                 MelonLogger.Msg($"[SceneDetector] 결과 씬 감지: {sceneName} - BGM 주입 중지");
+                PlaySceneArtworkInjector.StopInjection();
                 BgmBgaInjector.StopInjection();
                 BgmBgaInjector.ResetPlaySceneState();
                 return;
@@ -591,6 +599,7 @@ namespace GRC2.Core
                 // 화면으로 돌아와도 _isPlayScene이 꺼지지 않아, 방금 플레이하던 곡의
                 // 제목/아트워크 강제 치환이 곡 선택 화면에서도 계속 적용됩니다.
                 MelonLogger.Msg($"[SceneDetector] 곡 선택 씬 감지: {sceneName} - 플레이 씬 상태 해제");
+                PlaySceneArtworkInjector.StopInjection();
                 BgmBgaInjector.StopInjection();
                 BgmBgaInjector.ResetPlaySceneState();
                 AudioClipPatch.ResetHandledSelection();
@@ -602,6 +611,7 @@ namespace GRC2.Core
             if (GameSceneNames.IsInjectionDisallowed(sceneName))
             {
                 MelonLogger.Msg($"[SceneDetector] 씬 감지: {sceneName} - 커스텀 주입 비활성화 (플레이 씬 아님)");
+                PlaySceneArtworkInjector.StopInjection();
                 BgmBgaInjector.StopInjection();
                 BgmBgaInjector.ResetPlaySceneState();
                 AudioClipPatch.ResetHandledSelection();

@@ -32,6 +32,9 @@ namespace GRC2.Core
 
         private bool _captured;
         private bool _hasGameScrollText;
+        private bool _ownsSelfMask;
+        private bool _origMaskEnabled;
+        private Vector4 _origMaskPadding;
         private TextOverflowModes _origOverflow;
         private bool _origWrap;
         private HorizontalAlignmentOptions _origAlign;
@@ -163,7 +166,17 @@ namespace GRC2.Core
             _scrolling = false;
             _appliedOffset = 0f;
             if (_selfMask != null)
-                _selfMask.enabled = false;
+            {
+                if (_ownsSelfMask)
+                {
+                    _selfMask.enabled = false;
+                }
+                else
+                {
+                    _selfMask.enabled = _origMaskEnabled;
+                    _selfMask.padding = _origMaskPadding;
+                }
+            }
             if (!_captured || _text == null)
                 return;
             _text.overflowMode = _origOverflow;
@@ -223,7 +236,16 @@ namespace GRC2.Core
                 {
                     _selfMask = gameObject.GetComponent<RectMask2D>();
                     if (_selfMask == null)
+                    {
                         _selfMask = gameObject.AddComponent<RectMask2D>();
+                        _ownsSelfMask = true;
+                    }
+                    else
+                    {
+                        _ownsSelfMask = false;
+                        _origMaskEnabled = _selfMask.enabled;
+                        _origMaskPadding = _selfMask.padding;
+                    }
                 }
                 float h = _rect.rect.height;
                 _selfMask.padding = new Vector4(0f, -h, 0f, -h);

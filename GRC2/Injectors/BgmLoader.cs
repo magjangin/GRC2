@@ -136,6 +136,14 @@ namespace GRC2.Injectors
                     return;
                 }
 
+                if (audioClip.samples <= 0 || audioClip.length <= 0f)
+                {
+                    UnityEngine.Object.Destroy(audioClip);
+                    audioClip = null;
+                    MelonLogger.Warning($"[BgmLoader] 빈 오디오 클립(0 샘플/길이)이라 주입을 건너뜁니다: {Path.GetFileName(bgmFilePath)}");
+                    return;
+                }
+
                 var fileName = Path.GetFileNameWithoutExtension(bgmFilePath);
                 if (string.IsNullOrEmpty(audioClip.name))
                 {
@@ -207,7 +215,7 @@ namespace GRC2.Injectors
             }
         }
 
-        private static float CalcTimeoutSeconds(long fileSizeBytes)
+        internal static float CalcTimeoutSeconds(long fileSizeBytes)
         {
             if (fileSizeBytes <= 0) return BaseTimeoutSeconds;
             double fileSizeMB = fileSizeBytes / (1024.0 * 1024.0);

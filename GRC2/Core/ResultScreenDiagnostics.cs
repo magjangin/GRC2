@@ -153,7 +153,7 @@ namespace GRC2.Core
         }
 
         private static string GetFloat(Material mat, string name)
-            => mat.HasProperty(name) ? mat.GetFloat(name).ToString("0.###") : "-";
+            => mat.HasProperty(name) ? mat.GetFloat(name).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) : "-";
 
         /// <summary>글리프 칸의 알파 최댓값·평균. 0이면 아틀라스에 글자가 안 그려진 것.</summary>
         private static string DescribeAlpha(Texture2D atlas, UnityEngine.TextCore.GlyphRect r)
@@ -169,7 +169,7 @@ namespace GRC2.Core
                     if (p.a > max) max = p.a;
                     sum += p.a;
                 }
-                return $"최대 {max:0.00} 평균 {sum / pixels.Length:0.00}";
+                return string.Format(System.Globalization.CultureInfo.InvariantCulture, "최대 {0:0.00} 평균 {1:0.00}", max, sum / pixels.Length);
             }
             catch (Exception ex)
             {
