@@ -124,12 +124,19 @@ namespace GRC2.Tests
             Assert.NotNull(genField);
 
             int before = (int)genField.GetValue(null);
-            BgaInjector.Reset();
-            int after = (int)genField.GetValue(null);
+            try
+            {
+                BgaInjector.Reset();
+                int after = (int)genField.GetValue(null);
 
-            Assert.Equal(before + 1, after);
-            Assert.False(BgaInjector.IsInjected);
-            Assert.False(BgaInjector.IsExhausted);
+                Assert.Equal(before + 1, after);
+                Assert.False(BgaInjector.IsInjected);
+                Assert.False(BgaInjector.IsExhausted);
+            }
+            finally
+            {
+                genField.SetValue(null, before);
+            }
         }
 
         [Theory]

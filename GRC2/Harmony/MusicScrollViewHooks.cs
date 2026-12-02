@@ -305,6 +305,14 @@ namespace GRC2.Harmony
                 AlbumManager.RegisterOriginalTitle(templateMusicId, templateTitle);
         }
 
+        internal static void ResetForTest()
+        {
+            TemplateSongs.Clear();
+            _lastAllocatedAlbumsVersion = -1;
+            _lastAllocation = null;
+            _lastMaxAssignedId = 0;
+        }
+
         private sealed class TemplateSong
         {
             public MusicID MusicId;

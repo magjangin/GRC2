@@ -171,6 +171,8 @@ namespace GRC2.Tests
                 CustomAssetManager.SetCustomChartSelected(prevSelected);
                 TextPatch.EnableTextReplacement(false);
                 TextPatch.OnSceneLoaded(string.Empty);
+                MusicScrollViewHooks.ResetForTest();
+                AlbumManager.ResetForTest();
                 ModLog.VerboseOverride = prevVerbose;
             }
         }

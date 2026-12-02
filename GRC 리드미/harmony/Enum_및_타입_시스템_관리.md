@@ -16,7 +16,7 @@
 | `NoteSize` (`IntiCreates.RythmGame`) | Scale1=0, Scale1_5Right=1, Scale1_5Left=2, Scale2=3(=FullOfFairyLane), NUM=4 |
 | `JudgeType` (`IntiCreates.RythmGame`) | PERFECT=0, GREAT=1, GOOD=2, BAD=3, MISS=4 |
 | `ResultClearBadge` (`IntiCreates.RythmGame`) | NoPlayed=0, NoCleard=1, Cleard=2, FullCombo=3, AllPerfect=4 |
-| `PCD.MainCharactor` (`IntiCreates`) | Morpho=0, Roro=1, Luxair=2 |
+| `PCD.MainCharactor` (`IntiCreates`) | Morpho=0, Roro=1, Luxair=2, Num=3, Invalid=4 (`CharacterNames_CanonicalNamesExistInMainCharactorEnum` 검증) |
 
 `slideEndFlickDirection` 필드는 별도 enum이 아니라 `NoteDirectionIndex`입니다(기본값 `NUM`).
 

@@ -9,6 +9,15 @@ namespace GRC2.Tests
         private static bool _initialized;
         private static readonly object _lock = new object();
 
+        internal static string GamePath
+        {
+            get
+            {
+                var env = Environment.GetEnvironmentVariable("GRC2_GAME_PATH");
+                return string.IsNullOrWhiteSpace(env) ? @"H:\GUNVOLT RECORDS Cychronicle hwa" : env;
+            }
+        }
+
         public static void Ensure()
         {
             if (_initialized)
@@ -19,8 +28,7 @@ namespace GRC2.Tests
                 if (_initialized)
                     return;
 
-                var gamePath = Environment.GetEnvironmentVariable("GRC2_GAME_PATH")
-                    ?? @"H:\GUNVOLT RECORDS Cychronicle hwa";
+                var gamePath = GamePath;
                 var dirs = new[]
                 {
                     Path.Combine(gamePath, "GUNVOLT_RECORDS_Cychronicle_Data", "Managed"),

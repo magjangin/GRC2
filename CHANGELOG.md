@@ -4,6 +4,19 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.8.9] - 2026-12-02
+
+### 업데이트 내성·IL 참조 점검 및 씬 수명 격리 강화
+
+- **`GameCompatibility` 단일 실패 지점(SPOF) 제거 및 정적 필드·신뢰도 판정 보강.** `BuildConstantContracts`·`BuildFieldContracts`와 어셈블리 MVID 조회에서 직접 `typeof(...)` 토큰을 제거하고 `FindLoadedOrLoadAssembly`·`ResolveType`으로 이름 기반 지연 해석을 적용해, 게임 타입 하나가 삭제·변경돼도 전체 상수/필드 계약 점검이 `TypeLoadException`으로 통째로 마비되지 않게 했습니다. 또한 `FindBrokenFieldContracts`가 null 소유 타입·null 필드 타입·`field.IsStatic` 변경을 깨짐으로 보고하도록 고쳤고, `CountModReferenceScanProblems`/`LogModReferenceScan`이 `Failures.Count == 0`이어도 `!IsReliable`이면 경고를 남기고 문제 수에 포함하도록 수정했습니다.
+- **`ModReferenceScanner` 중복 카운트·계층 전파 및 `GameFlowHooks` `.cctor` 격리.** `CountedContextTokens`를 `CountedTokens`로 통일해 일반/제네릭 메서드에서 같은 토큰을 중복 집계하지 않게 하고, `RecordProblem`에 `method != null` 가드를 추가했으며, `FindBlockedPatchTypes`가 `BrokenTypes` 소속 바깥 타입의 메서드 호출·계층(`TryGetBrokenCalleeReason`·`TryGetBrokenHierarchyReason`)까지 차단하도록 보강했습니다. `GameFlowHooks.PreMusicArtworkImageRef`를 `PreMusicStartWindowOpenedPatch.ArtworkImageRef`로 옮겨 `cMusicSelectPreMusicStartWindowManager`가 사라져도 같은 클래스의 다른 패치(`BackToPreScreenPatch`, `StartRythmGamePatch` 등)가 `.cctor` 실패로 연쇄 중단되지 않도록 했습니다.
+- **`SceneDetector` 초기화·훅 브릿지 격리 및 스레드/테스트 격리 보강.** `OnInitializeMelon`의 `hwa` 폴더 생성과 `CustomMusicIdRegistry.Initialize`를 초기 에셋 `try/catch` 안으로 넣어 실패 시에도 `_isInitialized = true`와 씬 라우팅을 보장하고, `OnSceneWasLoaded`·`RouteSceneLoaded`가 `TextPatch`·`JudgmentBarPatch`·`NoteSpeedChaosPatch`·`AudioClipPatch`를 `[MethodImpl(NoInlining)]` 단발 비활성화 도우미로 감싸 호출하게 했습니다. `ModLog.VerboseOverride`에 `[ThreadStatic]`을 적용했고, `AlbumManager.ResetForTest()`·`MusicScrollViewHooks.ResetForTest()`와 `AuditRound13~16Tests` 전역 상태 복원을 보강했습니다.
+- **테스트 규칙 확장 및 `AuditRound20Tests` 추가.** `TestSourceHelper`로 주석 제거·소스 열거를 일원화하고 `GameCompatibilityTests`에 `Assembly-CSharp` 전수 enum 동적 수집·`[HarmonyTargetMethod]`/`[HarmonyTargetMethods]` 지원·`TargetMethod(s)` 매개변수/`__instance`/`___필드` 타입 검증·`CharacterNames_CanonicalNamesExistInMainCharactorEnum`을 추가했습니다. `SourceRulesTests`는 변수 인자 `StartsWith`/`EndsWith`/`IndexOf`/`LastIndexOf`·3인자 `string.Compare`·문자열 `.CompareTo("...")`·멀티라인 `Regex` `\d`·루프 내 `WaitForSeconds` 할당·`GetActiveScene().name` 직접 접근까지 검사합니다(`AuditRound20Tests` 포함 325개 테스트).
+
+### 검증
+
+- 게임 PC에서 클린 빌드(경고 0)·단위 테스트 통과(325개). **인게임 실행은 하지 않았습니다.**
+
 ## [0.8.8] - 2026-12-02
 
 ### 파서·변환기·프로세서 버그 수정
