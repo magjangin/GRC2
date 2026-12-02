@@ -110,7 +110,7 @@ Commands:
         for (int i = 1; i < args.Length; i++)
         {
             if (args[i] == "--min-lines" && i + 1 < args.Length)
-                minLines = int.Parse(args[++i]);
+                minLines = ParseIntOption(args[++i], "--min-lines");
             else if (args[i] == "--compact")
                 compact = true;
             else if (args[i] == "--pattern" && i + 1 < args.Length)
@@ -471,9 +471,9 @@ Commands:
         for (int i = 0; i < args.Length; i++)
         {
             if (args[i] == "--top" && i + 1 < args.Length)
-                topN = int.Parse(args[++i]);
+                topN = ParseIntOption(args[++i], "--top");
             else if (args[i] == "--min-lines" && i + 1 < args.Length)
-                minLines = int.Parse(args[++i]);
+                minLines = ParseIntOption(args[++i], "--min-lines");
             else if (args[i] == "--path" && i + 1 < args.Length)
                 targetPath = args[++i];
             else if (!args[i].StartsWith("-"))
@@ -540,6 +540,13 @@ Commands:
 
     #region Helpers
 
+    private static int ParseIntOption(string value, string optionName)
+    {
+        if (!int.TryParse(value, out int parsed) || parsed < 0)
+            throw new ArgumentException($"Invalid integer for {optionName}: '{value}'");
+        return parsed;
+    }
+
     private static List<string> GetFiles(string path, string pattern)
     {
         if (File.Exists(path))
@@ -549,10 +556,18 @@ Commands:
             return new List<string>();
 
         return Directory.GetFiles(path, pattern, SearchOption.AllDirectories)
-            .Where(f => !f.Contains(@"\obj\") && !f.Contains(@"/obj/") &&
-                        !f.Contains(@"\bin\") && !f.Contains(@"/bin/"))
+            .Where(f => !HasBuildArtifactSegment(f))
             .Select(Path.GetFullPath)
             .ToList();
+    }
+
+    private static bool HasBuildArtifactSegment(string filePath)
+    {
+        string normalized = filePath.Replace('\\', '/');
+        return normalized.Contains("/obj/", StringComparison.OrdinalIgnoreCase) ||
+               normalized.Contains("/bin/", StringComparison.OrdinalIgnoreCase) ||
+               normalized.EndsWith("/obj", StringComparison.OrdinalIgnoreCase) ||
+               normalized.EndsWith("/bin", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string GetRelative(string fullPath)

@@ -12,6 +12,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$GamePath = $GamePath.Trim('"', "'").TrimEnd('\', '/')
+$SteamPath = $SteamPath.Trim('"', "'").TrimEnd('\', '/')
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $compatSource = Join-Path $repoRoot 'GRC2\Core\GameCompatibility.cs'
 $assemblyPath = Join-Path $GamePath 'GUNVOLT_RECORDS_Cychronicle_Data\Managed\Assembly-CSharp.dll'
@@ -28,7 +30,7 @@ $acfPath = Get-AcfPath $GamePath
 
 if (-not (Test-Path $compatSource)) { Write-Host "GameCompatibility.cs 없음: $compatSource"; exit 2 }
 $source = Get-Content -Raw -Encoding UTF8 $compatSource
-$testedBuild = [regex]::Match($source, 'TestedBuildId\s*=\s*"(\d+)"').Groups[1].Value
+$testedBuild = [regex]::Match($source, 'TestedBuildId\s*=\s*"([0-9]+)"').Groups[1].Value
 $testedMvid = [regex]::Match($source, 'TestedAssemblyMvid\s*=\s*"([0-9a-fA-F-]+)"').Groups[1].Value
 $testedMelon = [regex]::Match($source, 'TestedMelonLoaderVersion\s*=\s*"([0-9.]+)"').Groups[1].Value
 $testedUnity = [regex]::Match($source, 'TestedUnityVersion\s*=\s*"([^"]+)"').Groups[1].Value
@@ -45,8 +47,8 @@ $ok = $true
 
 if ($acfPath -and (Test-Path $acfPath)) {
     $acf = Get-Content -Raw $acfPath
-    $build = [regex]::Match($acf, '"buildid"\s+"(\d+)"', 'IgnoreCase').Groups[1].Value
-    $autoUpdate = [regex]::Match($acf, '"AutoUpdateBehavior"\s+"(\d+)"', 'IgnoreCase').Groups[1].Value
+    $build = [regex]::Match($acf, '"buildid"\s+"([0-9]+)"', 'IgnoreCase').Groups[1].Value
+    $autoUpdate = [regex]::Match($acf, '"AutoUpdateBehavior"\s+"([0-9]+)"', 'IgnoreCase').Groups[1].Value
     $readOnly = (Get-Item $acfPath).IsReadOnly
     if ($build -eq $testedBuild) {
         Write-Host "[같음] Steam Build ID $build"
@@ -60,7 +62,7 @@ if ($acfPath -and (Test-Path $acfPath)) {
     # 사본을 점검할 때는 스팀 설치본이 업데이트됐는지만 참고로 알립니다(사본 버전에는 영향 없음).
     $steamAcf = Get-AcfPath $SteamPath
     if ($steamAcf -and (Test-Path $steamAcf)) {
-        $steamBuild = [regex]::Match((Get-Content -Raw $steamAcf), '"buildid"\s+"(\d+)"', 'IgnoreCase').Groups[1].Value
+        $steamBuild = [regex]::Match((Get-Content -Raw $steamAcf), '"buildid"\s+"([0-9]+)"', 'IgnoreCase').Groups[1].Value
         if ($steamBuild -eq $testedBuild) {
             Write-Host "[참고] 스팀 설치본 Build ID $steamBuild - 검증 빌드와 같음"
         } else {
@@ -72,7 +74,7 @@ if ($acfPath -and (Test-Path $acfPath)) {
 if (-not (Test-Path $assemblyPath)) { Write-Host "Assembly-CSharp.dll 없음: $assemblyPath"; exit 2 }
 # ReflectionOnly로 읽어 게임 코드를 실행하지 않습니다. 별도 프로세스라 파일 잠금도 남지 않습니다.
 $mvid = [Reflection.Assembly]::ReflectionOnlyLoadFrom($assemblyPath).ManifestModule.ModuleVersionId.ToString()
-if ($mvid -eq $testedMvid) {
+if ($mvid -ieq $testedMvid) {
     Write-Host "[같음] Assembly-CSharp MVID $mvid"
 } else {
     Write-Host "[다름] Assembly-CSharp MVID $mvid (검증 $testedMvid)"

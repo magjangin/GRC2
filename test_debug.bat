@@ -22,6 +22,9 @@ if errorlevel 1 (
     exit /b 1
 )
 
+if defined GRC2_GAME_PATH (
+    echo [INFO] Using GRC2_GAME_PATH: !GRC2_GAME_PATH!
+)
 echo [INFO] Checking installed game build against tested build...
 powershell -NoProfile -ExecutionPolicy Bypass -File "!SCRIPT_DIR!tools\check_game_version.ps1"
 if errorlevel 1 (

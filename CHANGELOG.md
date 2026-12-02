@@ -4,6 +4,18 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.8.10] - 2026-12-02
+
+### 빌드·배포 도구 안정화 및 문서 일괄 현행화
+
+- **스크립트·배치 파일 견고성 보강.** `tools/check_game_version.ps1`과 `tools/release.ps1`에서 `GamePath`·`SteamPath`의 끝 역슬래시/슬래시를 제거해 `Split-Path` 오동작을 막고, `.acf`/버전 정규식 `[0-9]+` 통일 및 MVID 대소문자 무관 비교(`-ieq`), `release.ps1` 종료 시 미설정 상태였던 `GRC2_GAME_PATH` 환경 변수 복원(`Remove-Item`)을 적용했습니다. `build_debug.bat`·`build_release.bat`은 끝 경로 구분자 정규화, `mkdir` 실패 확인, Visual Studio MSBuild 미설치 시 `dotnet build` 폴백을 지원하고, `test_debug.bat`은 `GRC2_GAME_PATH` 사용 시 안내 로그를 남깁니다.
+- **분석 도구(`CsSymbolTool`, `cs_outline.py`, `method_length_scan.py`) 파싱 정확도 개선.** `CsSymbolTool`의 `--min-lines`/`--top` 정수 파싱을 `ParseIntOption`(`int.TryParse`)으로 교체해 오류 메시지를 명확히 하고, `HasBuildArtifactSegment`로 `/obj`/`/bin` 경로 제외를 정규화했습니다. `cs_outline.py`의 `extract_block`은 문자열·주석 안의 중괄호를 무시하며 대상 누락 시 종료 코드 `1`을 반환하고, `method_length_scan.py`는 다중 행 `@"..."` 축어적 문자열을 추적합니다.
+- **문서 링크 파서 강화 및 비아카이브 문서 전체 현행화.** `AuditRound16Tests.ExtractRelativeMarkdownLinks`가 인라인 코드 스팬(`` `...` ``)을 제외하고 `[text](path "title")`·`<path>` 형식을 지원하도록 개선했습니다. `AGENTS.md`, `README.md`, `GRC 리드미/README.md`, `docs/handover/*`, `HOOK_MAP.md`, `알려진_문제.md`, `정리_이력.md`를 `v0.8.10` 기준으로 일괄 정돈했습니다(`AuditRound21Tests` 포함).
+
+### 검증
+
+- 게임 PC에서 클린 빌드(경고 0)·`CsSymbolTool` 빌드·도구 점검·단위 테스트 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.8.9] - 2026-12-02
 
 ### 업데이트 내성·IL 참조 점검 및 씬 수명 격리 강화

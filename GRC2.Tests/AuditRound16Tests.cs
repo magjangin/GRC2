@@ -28,12 +28,59 @@ namespace GRC2.Tests
             "obj"
         };
 
+        internal static IEnumerable<string> ExtractRelativeMarkdownLinks(string markdownText)
+        {
+            if (string.IsNullOrEmpty(markdownText))
+                yield break;
+
+            var fencedBlockRegex = new Regex(@"```.*?```", RegexOptions.Singleline);
+            var inlineCodeRegex = new Regex(@"`+[^`\r\n]*`+");
+            var linkRegex = new Regex(@"\[[^\]]*\]\(([^)]+)\)");
+
+            string stripped = fencedBlockRegex.Replace(markdownText, string.Empty);
+            stripped = inlineCodeRegex.Replace(stripped, string.Empty);
+
+            foreach (Match match in linkRegex.Matches(stripped))
+            {
+                string rawTarget = NormalizeMarkdownHref(match.Groups[1].Value);
+                if (string.IsNullOrEmpty(rawTarget) ||
+                    rawTarget.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                    rawTarget.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
+                    rawTarget.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase) ||
+                    rawTarget.StartsWith("#", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                int hashIdx = rawTarget.IndexOf('#');
+                string pathPart = hashIdx >= 0 ? rawTarget.Substring(0, hashIdx) : rawTarget;
+                if (!string.IsNullOrEmpty(pathPart))
+                    yield return Uri.UnescapeDataString(pathPart);
+            }
+        }
+
+        private static string NormalizeMarkdownHref(string href)
+        {
+            string trimmed = (href ?? string.Empty).Trim();
+            if (trimmed.StartsWith("<", StringComparison.Ordinal))
+            {
+                int close = trimmed.IndexOf('>');
+                if (close > 1)
+                    return trimmed.Substring(1, close - 1).Trim();
+            }
+
+            // [text](path "title") 또는 [text](path 'title')에서 선택적 제목 부분을 뗍니다.
+            var withTitle = Regex.Match(trimmed, @"^(.+?)\s+(?:""[^""]*""|'[^']*')\s*$");
+            if (withTitle.Success)
+                trimmed = withTitle.Groups[1].Value.Trim();
+
+            return trimmed;
+        }
+
         [Fact]
         public void MarkdownDocs_AllRelativeLinksResolveToExistingFiles()
         {
             string repoRoot = FindRepoRoot();
-            var linkRegex = new Regex(@"\[[^\]]*\]\(([^)]+)\)", RegexOptions.Compiled);
-            var fencedBlockRegex = new Regex(@"```.*?```", RegexOptions.Singleline | RegexOptions.Compiled);
             var broken = new List<string>();
             int checkedFiles = 0;
 
@@ -43,32 +90,15 @@ namespace GRC2.Tests
                     continue;
 
                 checkedFiles++;
-                string text = fencedBlockRegex.Replace(File.ReadAllText(mdPath), string.Empty);
                 string mdDir = Path.GetDirectoryName(mdPath) ?? repoRoot;
 
-                foreach (Match match in linkRegex.Matches(text))
+                foreach (string unescaped in ExtractRelativeMarkdownLinks(File.ReadAllText(mdPath)))
                 {
-                    string href = match.Groups[1].Value.Trim();
-                    if (string.IsNullOrEmpty(href) ||
-                        href.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
-                        href.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
-                        href.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase) ||
-                        href.StartsWith("#", StringComparison.Ordinal))
-                    {
-                        continue;
-                    }
-
-                    int hashIdx = href.IndexOf('#');
-                    string pathPart = hashIdx >= 0 ? href.Substring(0, hashIdx) : href;
-                    if (string.IsNullOrEmpty(pathPart))
-                        continue;
-
-                    string unescaped = Uri.UnescapeDataString(pathPart);
                     string targetPath = Path.GetFullPath(Path.Combine(mdDir, unescaped));
                     if (!File.Exists(targetPath) && !Directory.Exists(targetPath))
                     {
                         string rel = mdPath.Substring(repoRoot.Length).TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-                        broken.Add($"{rel} -> {href}");
+                        broken.Add($"{rel} -> {unescaped}");
                     }
                 }
             }
