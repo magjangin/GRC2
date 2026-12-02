@@ -16,16 +16,16 @@ namespace GRC2.Parsers
     {
         // 정규식 캐싱 (성능 최적화)
         // 헤더 명령(#BPM, #WAV)은 대소문자를 구분하지 않습니다(#wav001도 같은 키로 봅니다).
-        // #BPM: 140 콜론 표기를 허용하고, 토큰 전체를 잡아 TryParseBpm에 넘깁니다.
-        private static readonly Regex BpmRegex = new Regex(@"^#BPM(?::|\s)\s*(\S+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        // #BPM: 140 및 #BPM : 140 콜론 표기를 허용하고, 원자 그룹으로 구분자 백트래킹을 막습니다.
+        private static readonly Regex BpmRegex = new Regex(@"^#BPM(?>\s*:\s*|\s+)(\S+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         // #BPMxx 뒤의 콜론은 있어도 되고 없어도 됩니다(표준은 공백 구분, E1).
-        private static readonly Regex BpmIndexRegex = new Regex(@"^#BPM([0-9A-Fa-f]{2})(?::|\s)\s*(\S+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex BpmIndexRegex = new Regex(@"^#BPM([0-9A-Fa-f]{2})(?>\s*:\s*|\s+)(\S+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         // [0-9]인 이유: .NET의 \d는 전각·아랍 숫자 같은 유니코드 숫자도 잡아 int.Parse가 던지고, 그러면 파일의 노트를
         // 전부 버립니다(2026-11-25, SourceRulesTests가 \d를 막음).
         private static readonly Regex MeasureRegex = new Regex(@"^#([0-9]{3})([0-9]{2}):", RegexOptions.Compiled);
-        private static readonly Regex WavKeyRegex = new Regex(@"^#WAV([0-9A-Za-z]{2,3})(?:\s|:)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-        private static readonly Regex TitleHeaderRegex = new Regex(@"^#TITLE(?::|\s)\s*(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-        private static readonly Regex ArtistHeaderRegex = new Regex(@"^#ARTIST(?::|\s)\s*(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex WavKeyRegex = new Regex(@"^#WAV([0-9A-Fa-f]{2,3})(?:\s|:)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex TitleHeaderRegex = new Regex(@"^#TITLE(?>\s*:\s*|\s+)(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex ArtistHeaderRegex = new Regex(@"^#ARTIST(?>\s*:\s*|\s+)(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         private static readonly Comparison<BmsNote> CompareByTick = (a, b) => a.Tick.CompareTo(b.Tick);
         private static readonly string[] LineSeparators = { "\r\n", "\r", "\n" };
@@ -71,7 +71,9 @@ namespace GRC2.Parsers
                     }
                     else
                     {
-                        int lastNewline = Array.LastIndexOf(buffer, (byte)'\n', bytesRead - 1);
+                        int lastNewline = Math.Max(
+                            Array.LastIndexOf(buffer, (byte)'\n', bytesRead - 1),
+                            Array.LastIndexOf(buffer, (byte)'\r', bytesRead - 1));
                         if (lastNewline > 0)
                             bytesRead = lastNewline + 1;
                     }
@@ -90,11 +92,14 @@ namespace GRC2.Parsers
 
         private static int FindLastUtf16NewlineByteEnd(byte[] buffer, int evenLength, bool isLittleEndian)
         {
-            byte lo = isLittleEndian ? (byte)'\n' : (byte)0;
-            byte hi = isLittleEndian ? (byte)0 : (byte)'\n';
+            byte lfLo = isLittleEndian ? (byte)'\n' : (byte)0;
+            byte lfHi = isLittleEndian ? (byte)0 : (byte)'\n';
+            byte crLo = isLittleEndian ? (byte)'\r' : (byte)0;
+            byte crHi = isLittleEndian ? (byte)0 : (byte)'\r';
             for (int i = evenLength - 2; i >= 2; i -= 2)
             {
-                if (buffer[i] == lo && buffer[i + 1] == hi)
+                if ((buffer[i] == lfLo && buffer[i + 1] == lfHi) ||
+                    (buffer[i] == crLo && buffer[i + 1] == crHi))
                     return i + 2;
             }
             return -1;
@@ -124,8 +129,12 @@ namespace GRC2.Parsers
                         var m = TitleHeaderRegex.Match(trimmed);
                         if (m.Success)
                         {
-                            title = m.Groups[1].Value.Trim().Normalize(System.Text.NormalizationForm.FormC);
-                            if (artist != null) break;
+                            string val = m.Groups[1].Value.Trim().Normalize(System.Text.NormalizationForm.FormC);
+                            if (!string.IsNullOrEmpty(val))
+                            {
+                                title = val;
+                                if (artist != null) break;
+                            }
                             continue;
                         }
                     }
@@ -135,8 +144,12 @@ namespace GRC2.Parsers
                         var m = ArtistHeaderRegex.Match(trimmed);
                         if (m.Success)
                         {
-                            artist = m.Groups[1].Value.Trim().Normalize(System.Text.NormalizationForm.FormC);
-                            if (title != null) break;
+                            string val = m.Groups[1].Value.Trim().Normalize(System.Text.NormalizationForm.FormC);
+                            if (!string.IsNullOrEmpty(val))
+                            {
+                                artist = val;
+                                if (title != null) break;
+                            }
                             continue;
                         }
                     }
@@ -288,10 +301,15 @@ namespace GRC2.Parsers
         /// </summary>
         public static bool TryParseBpm(string text, out float bpm)
         {
-            return float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out bpm)
-                && bpm > 0f
-                && !float.IsInfinity(bpm)
-                && !float.IsNaN(bpm);
+            if (!float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out bpm) ||
+                bpm <= 0f || float.IsInfinity(bpm) || float.IsNaN(bpm))
+            {
+                return false;
+            }
+
+            // 1e-39 같은 극소 양수 BPM은 240f / bpm이 Infinity로 넘쳐 이후 시간 계산이 NaN이 됩니다.
+            float measureSec = 240f / bpm;
+            return measureSec > 0f && !float.IsInfinity(measureSec) && !float.IsNaN(measureSec);
         }
 
         /// <summary>
@@ -397,7 +415,8 @@ namespace GRC2.Parsers
             {
                 startTicks[m] = current;
                 float len = (measureLengths != null && measureLengths.TryGetValue(m, out float l)) ? l : 1.0f;
-                current += len;
+                float next = current + len;
+                current = (float.IsInfinity(next) || float.IsNaN(next)) ? float.MaxValue : next;
             }
             return startTicks;
         }
@@ -431,6 +450,11 @@ namespace GRC2.Parsers
                 {
                     currentMeasure = int.Parse(measureMatch.Groups[1].Value);
                     var channel = int.Parse(measureMatch.Groups[2].Value);
+                    bool isBpmChannel = channel == 0x03 || channel == 0x08;
+                    bool isNoteChannel = BmsNoteDataParser.ChannelToLaneMap.ContainsKey(channel);
+                    if (!isBpmChannel && !isNoteChannel)
+                        continue;
+
                     var data = trimmed.Substring(measureMatch.Length).Trim();
 
                     float startTick = (measureStartTicks != null && currentMeasure >= 0 && currentMeasure < measureStartTicks.Length)
@@ -441,13 +465,13 @@ namespace GRC2.Parsers
                         : 1.0f;
 
                     // BPM 변화 처리 (채널 03은 직접 BPM 값, 채널 08은 #BPMxx 인덱스. 04~07 BGA 채널은 건너뜁니다)
-                    if (channel == 0x03 || channel == 0x08)
+                    if (isBpmChannel)
                     {
                         ProcessBpmChange(channel, data, currentMeasure, bpmIndexTable, bpmChanges, startTick, lengthMultiplier);
                     }
 
                     // 노트 채널 처리 (11-12, 14-16, 18)
-                    if (BmsNoteDataParser.ChannelToLaneMap.ContainsKey(channel))
+                    if (isNoteChannel)
                     {
                         var parsedNotes = BmsNoteDataParser.ParseNoteData(currentMeasure, channel, data, noteValueWidth, startTick, lengthMultiplier);
                         // ⚡ 파싱된 노트에 BaseBpm 설정 (매칭 시간 오차 범위 계산용)
@@ -547,7 +571,7 @@ namespace GRC2.Parsers
         /// </summary>
         public static float CalculateTime(float tick, float baseBpm, float baseFreq, List<BpmChange> sortedBpmChanges)
         {
-            if (float.IsNaN(tick))
+            if (float.IsNaN(tick) || tick <= 0f)
                 return 0f;
 
             // BPM 변화가 없는 경우

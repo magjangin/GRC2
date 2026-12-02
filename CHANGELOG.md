@@ -4,6 +4,19 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.8.8] - 2026-12-02
+
+### 파서·변환기·프로세서 버그 수정
+
+- **`BmsParser` `#WAVCMD`/`#WAVVOL` 오인·공백 콜론·극소 BPM·경계 엣지 케이스 수정.** `WavKeyRegex`를 16진수(`[0-9A-Fa-f]{2,3}`)로 제한해 `#WAVCMD`/`#WAVVOL`이 3자리 노트 폭으로 오인되어 차트 전체 노트가 망가지는 버그를 해결했습니다. 또한 `BpmRegex`·`BpmIndexRegex`·`TitleHeaderRegex`·`ArtistHeaderRegex`에 원자 그룹 `(?>\s*:\s*|\s+)`을 적용해 `#BPM : 140`이나 빈 `#TITLE :` 줄의 백트래킹 오파싱을 막았고, `TryParseBpm`에서 `240f / bpm` 오버플로(`1e-39`) 차단, `BuildMeasureStartTicks` `Infinity`/`NaN` 클램프, 32KB 헤더 트렁케이션의 `\r` 줄 경계 지원, `BpmTimeline.ToSeconds`/`BmsParser.CalculateTime`의 음수 `tick <= 0f` 일관 반환(`0f`)을 적용했습니다.
+- **`SongInfoParser` 빈 템플릿 줄 백트래킹 수정 및 할당 정리.** 메타·크레딧 정규식에 원자 그룹 `(?>\s*[:=：]\s*|\s+)(.+)`을 적용해 `제목 :`·`작곡 =` 같은 빈 템플릿 줄이 `:`를 값으로 캡처해 폴백을 덮어쓰던 문제를 수정했습니다. 또한 `KeyValueSeparators` 정적 배열 승격과 중복 NFC 정규화 제거를 반영했습니다.
+- **`BmsNoteConverter`·`BmsSummaryPrinter` 음수 오프셋 페어리 오탐 및 2차 패스 중복 방문 수정.** `FindMissingEndNotes`와 `AllStartNotesHaveEnd`가 `startNote.EndNote` 참조 연결을 직접 인정해 허용 오차 안쪽의 `FairyEnd < Fairy` 차트가 잘못 거부되지 않게 했으며, `ApplyLoaderPostProcessing`의 홀드 끝 샘플 2차 패스에서 이미 시작 샘플 패스에서 처리된 반대 레인 홀드를 건너뛰어 원본 O(N²) 대칭성을 보존했습니다.
+- **`HoldNoteProcessor`·`FairyNoteProcessor` 매칭 안전성 및 GC 병목 해결.** `HoldNoteProcessor`가 `noteList`에 없는 `null` 시작 노트를 `holdStartMap`에 넣지 않도록 고쳐 같은 버킷/레인의 정상 홀드 차단을 해소했고, `BuildNoteListBySample`에 `IsHoldNoteCreateData` 사전 필터링(80~95% 할당 절감), `0, -1, +1, -2, +2` 오프셋 우선순위, `FindIndex` 클로저→`for` 루프 전환을 적용했습니다. `FairyNoteProcessor`는 `fairyEndNotes.Count == 0` 조기 반환, `BuildFairyStartLookup` `NoteTypeId.Fairy` 필터, LINQ 체인 제거·`StableSort` 전환 및 `NaN`/`Infinity` 방어를 적용했습니다. `BmsParser.ParseNotes`의 비관련 채널 `Substring` 생략, `SongInfoParser` 정적 구분자 배열·중복 정규화 제거, `NoteCreateDataBuilder` 초기 용량 지정, `NoteProcessorHelper` 미사용 `copyTurnDirection` 정리를 함께 반영했습니다.
+
+### 검증
+
+- 게임 PC에서 클린 빌드(경고 0)·단위 테스트 통과(`AuditRound19Tests` 포함). **인게임 실행은 하지 않았습니다.**
+
 ## [0.8.7] - 2026-12-02
 
 ### 인젝터·코루틴 수명 및 리소스 안정성 강화

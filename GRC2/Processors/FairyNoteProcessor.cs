@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using GRC2.Builders;
 using GRC2.Helpers;
 using GRC2.Parsers;
 using IntiCreates;
 using IntiCreates.RythmGame;
+using IntiCreates.RythmGame.FairyMode;
 using MelonLoader;
 
 namespace GRC2.Processors
@@ -17,6 +17,22 @@ namespace GRC2.Processors
         private const int StartLookupSampleSlack = 8;
         private const float PreferredMatchWindowSeconds = 4.0f;
         private const float MinFairyDurationSeconds = 0.005f;
+
+        private static readonly Comparison<BmsNote> ComparePrimaryMatch = (a, b) =>
+        {
+            int tickCmp = a.Tick.CompareTo(b.Tick);
+            if (tickCmp != 0)
+                return tickCmp;
+            int aRank = a.Type == NoteType.Fairy ? 0 : 1;
+            int bRank = b.Type == NoteType.Fairy ? 0 : 1;
+            return aRank.CompareTo(bRank);
+        };
+
+        private static readonly Comparison<BmsNote> CompareByTimeThenTick = (a, b) =>
+        {
+            int timeCmp = a.Time.CompareTo(b.Time);
+            return timeCmp != 0 ? timeCmp : a.Tick.CompareTo(b.Tick);
+        };
 
         public static void MatchFairyNotes(List<BmsNote> notes)
         {
@@ -31,37 +47,62 @@ namespace GRC2.Processors
         {
             if (notes == null || notes.Count == 0) return;
 
-            var fairyNotes = notes
-                .Where(n => n != null && (n.Type == NoteType.Fairy || n.Type == NoteType.FairyEnd))
-                .ToList();
+            var fairyNotes = new List<BmsNote>();
+            float bpm = NoteProcessorHelper.DefaultBpm;
+            bool foundBpm = false;
+
+            for (int i = 0; i < notes.Count; i++)
+            {
+                var n = notes[i];
+                if (n != null && (n.Type == NoteType.Fairy || n.Type == NoteType.FairyEnd))
+                {
+                    fairyNotes.Add(n);
+                    if (!foundBpm && n.BaseBpm > 0f)
+                    {
+                        bpm = n.BaseBpm;
+                        foundBpm = true;
+                    }
+                }
+            }
             if (fairyNotes.Count == 0) return;
 
-            float bpm = fairyNotes.FirstOrDefault(n => n.BaseBpm > 0f)?.BaseBpm ?? NoteProcessorHelper.DefaultBpm;
             float timeTolerance = NoteProcessorHelper.CalculateTimeTolerance(bpm);
 
             int invalidated = ClearInvalidFairyLinks(fairyNotes, timeTolerance);
             int recovered = 0;
             int forced = 0;
 
-            foreach (var group in fairyNotes.GroupBy(n => (n.Lane, n.IsLeft)))
+            var groups = new Dictionary<(int Lane, bool IsLeft), (List<BmsNote> Starts, List<BmsNote> UnmatchedEnds)>();
+            for (int i = 0; i < fairyNotes.Count; i++)
             {
-                var starts = group
-                    .Where(n => n.Type == NoteType.Fairy)
-                    .OrderBy(n => n.Time)
-                    .ThenBy(n => n.Tick)
-                    .ToList();
-                var ends = group
-                    .Where(n => n.Type == NoteType.FairyEnd)
-                    .OrderBy(n => n.Time)
-                    .ThenBy(n => n.Tick)
-                    .ToList();
+                var n = fairyNotes[i];
+                var key = (n.Lane, n.IsLeft);
+                if (!groups.TryGetValue(key, out var group))
+                {
+                    group = (new List<BmsNote>(), new List<BmsNote>());
+                    groups[key] = group;
+                }
 
-                var unmatchedEnds = ends.Where(n => n.StartNote == null).ToList();
-                if (unmatchedEnds.Count == 0) continue;
+                if (n.Type == NoteType.Fairy && n.EndNote == null)
+                    group.Starts.Add(n);
+                else if (n.Type == NoteType.FairyEnd && n.StartNote == null)
+                    group.UnmatchedEnds.Add(n);
+            }
+
+            foreach (var group in groups.Values)
+            {
+                var starts = group.Starts;
+                var unmatchedEnds = group.UnmatchedEnds;
+                if (starts.Count == 0 || unmatchedEnds.Count == 0)
+                    continue;
+
+                StableSort.SortInPlace(starts, CompareByTimeThenTick);
+                StableSort.SortInPlace(unmatchedEnds, CompareByTimeThenTick);
 
                 var usedEnds = new bool[unmatchedEnds.Count];
-                foreach (var start in starts.Where(n => n.EndNote == null))
+                for (int i = 0; i < starts.Count; i++)
                 {
+                    var start = starts[i];
                     int endIdx = FindBestEndCandidateIndex(start, unmatchedEnds, usedEnds, timeTolerance, PreferredMatchWindowSeconds, preferWindow: true);
                     if (endIdx < 0)
                         endIdx = FindBestEndCandidateIndex(start, unmatchedEnds, usedEnds, timeTolerance, float.MaxValue, preferWindow: false);
@@ -99,41 +140,54 @@ namespace GRC2.Processors
 
         private static void RunPrimaryFairyMatch(List<BmsNote> notes)
         {
-            var items = notes
-                .Where(n => n != null && (n.Type == NoteType.Fairy || n.Type == NoteType.FairyEnd))
-                .OrderBy(n => n.Tick)
-                .ThenByDescending(n => n.Type == NoteType.Fairy)
-                .ToList();
-
-            foreach (var group in items.GroupBy(n => (n.Lane, n.IsLeft)))
+            var items = new List<BmsNote>();
+            for (int i = 0; i < notes.Count; i++)
             {
-                var openStarts = new Queue<BmsNote>();
+                var n = notes[i];
+                if (n != null && (n.Type == NoteType.Fairy || n.Type == NoteType.FairyEnd))
+                    items.Add(n);
+            }
+            if (items.Count == 0) return;
 
-                foreach (var note in group)
+            StableSort.SortInPlace(items, ComparePrimaryMatch);
+
+            var queuesByLane = new Dictionary<(int Lane, bool IsLeft), Queue<BmsNote>>();
+            for (int i = 0; i < items.Count; i++)
+            {
+                var note = items[i];
+                var key = (note.Lane, note.IsLeft);
+                if (!queuesByLane.TryGetValue(key, out var openStarts))
                 {
-                    if (note.Type == NoteType.Fairy)
-                    {
-                        openStarts.Enqueue(note);
-                        continue;
-                    }
-
-                    if (openStarts.Count == 0) continue;
-
-                    // 같은 Tick에 Fairy와 FairyEnd가 공존할 때 유효한 시작 노트를 Dequeue로 버리지 않도록 Peek으로 먼저 확인합니다.
-                    if (note.Tick <= openStarts.Peek().Tick) continue;
-
-                    var start = openStarts.Dequeue();
-                    LinkFairyPair(start, note, useTimeDuration: false, timeTolerance: 0f);
+                    openStarts = new Queue<BmsNote>();
+                    queuesByLane[key] = openStarts;
                 }
+
+                if (note.Type == NoteType.Fairy)
+                {
+                    openStarts.Enqueue(note);
+                    continue;
+                }
+
+                if (openStarts.Count == 0) continue;
+
+                // 같은 Tick에 Fairy와 FairyEnd가 공존할 때 유효한 시작 노트를 Dequeue로 버리지 않도록 Peek으로 먼저 확인합니다.
+                if (note.Tick <= openStarts.Peek().Tick) continue;
+
+                var start = openStarts.Dequeue();
+                LinkFairyPair(start, note, useTimeDuration: false, timeTolerance: 0f);
             }
         }
 
-        private static int ClearInvalidFairyLinks(IEnumerable<BmsNote> fairyNotes, float timeTolerance)
+        private static int ClearInvalidFairyLinks(List<BmsNote> fairyNotes, float timeTolerance)
         {
             int invalidated = 0;
 
-            foreach (var start in fairyNotes.Where(n => n.Type == NoteType.Fairy && n.EndNote != null).ToList())
+            for (int i = 0; i < fairyNotes.Count; i++)
             {
+                var start = fairyNotes[i];
+                if (start == null || start.Type != NoteType.Fairy || start.EndNote == null)
+                    continue;
+
                 var end = start.EndNote;
                 if (end == null || end.Type != NoteType.FairyEnd)
                 {
@@ -150,7 +204,7 @@ namespace GRC2.Processors
                 }
 
                 float timeDelta = end.Time - start.Time;
-                if (timeDelta < -timeTolerance)
+                if (float.IsNaN(timeDelta) || float.IsInfinity(timeDelta) || timeDelta < -timeTolerance)
                 {
                     UnlinkFairyPair(start, end);
                     invalidated++;
@@ -181,7 +235,7 @@ namespace GRC2.Processors
                     continue;
 
                 float delta = end.Time - start.Time;
-                if (delta < -timeTolerance)
+                if (float.IsNaN(delta) || float.IsInfinity(delta) || delta < -timeTolerance)
                     continue;
                 if (preferWindow && delta > windowSeconds)
                     continue;
@@ -210,6 +264,7 @@ namespace GRC2.Processors
         {
             if (start == null || end == null) return false;
             float delta = end.Time - start.Time;
+            if (float.IsNaN(delta) || float.IsInfinity(delta)) return false;
             return delta >= -timeTolerance && delta <= preferredWindow;
         }
 
@@ -305,7 +360,7 @@ namespace GRC2.Processors
 
             foreach (var noteObj in noteList)
             {
-                if (noteObj == null) continue;
+                if (noteObj == null || noteObj.noteTypeID != NoteTypeId.Fairy) continue;
 
                 var bmsNote = NoteCreateDataBuilder.GetBmsNoteFromNoteCreateData(noteObj, allBmsNotes);
                 if (bmsNote == null || bmsNote.Type != NoteType.Fairy) continue;
@@ -336,12 +391,20 @@ namespace GRC2.Processors
             List<BmsNote> fairyEndNotes,
             List<BmsNote> allBmsNotes)
         {
-            if (noteList == null || fairyEndNotes == null || allBmsNotes == null) return;
+            if (noteList == null || fairyEndNotes == null || fairyEndNotes.Count == 0 || allBmsNotes == null) return;
 
             ModLog.Verbose($"[FairyNoteProcessor] 페어리 끝 노트 처리 시작: {fairyEndNotes.Count}개");
             ModLog.Verbose($"[FairyNoteProcessor] noteList 개수: {noteList.Count}개");
 
-            float bpm = fairyEndNotes.FirstOrDefault(n => n?.BaseBpm > 0f)?.BaseBpm ?? NoteProcessorHelper.DefaultBpm;
+            float bpm = NoteProcessorHelper.DefaultBpm;
+            for (int i = 0; i < fairyEndNotes.Count; i++)
+            {
+                if (fairyEndNotes[i] != null && fairyEndNotes[i].BaseBpm > 0f)
+                {
+                    bpm = fairyEndNotes[i].BaseBpm;
+                    break;
+                }
+            }
             float timeTolerance = NoteProcessorHelper.CalculateTimeTolerance(bpm);
 
             var startNoteMap = BuildFairyStartLookup(noteList, allBmsNotes);
@@ -382,8 +445,7 @@ namespace GRC2.Processors
                         startNoteObj,
                         fairyEnd,
                         endDirection: NoteDirectionIndex.CENTER_TOP,
-                        processorName: "FairyNoteProcessor",
-                        copyTurnDirection: true);
+                        processorName: "FairyNoteProcessor");
 
                     success++;
                 }

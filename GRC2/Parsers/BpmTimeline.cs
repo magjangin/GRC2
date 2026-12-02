@@ -53,7 +53,7 @@ namespace GRC2.Parsers
         /// <summary>마디 단위 tick을 초로 바꿉니다. <see cref="BmsParser.CalculateTime"/>과 같은 값입니다.</summary>
         public float ToSeconds(float tick)
         {
-            if (float.IsNaN(tick))
+            if (float.IsNaN(tick) || tick <= 0f)
                 return 0f;
 
             if (_changeTicks.Length == 0)
