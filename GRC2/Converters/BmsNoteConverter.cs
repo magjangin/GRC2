@@ -300,11 +300,14 @@ namespace GRC2.Converters
             if (startNotes == null || startNotes.Count == 0)
                 return missingEnds;
 
+            var linkedEndSet = BmsSummaryPrinter.BuildEndNoteSet(endNotes);
             var lookup = new EndNoteTimeLookup(endNotes);
             for (int i = 0; i < startNotes.Count; i++)
             {
                 var startNote = startNotes[i];
                 if (startNote == null) continue;
+                if (startNote.EndNote != null && linkedEndSet.Contains(startNote.EndNote))
+                    continue;
                 if (startNote.Duration <= 0f)
                 {
                     missingEnds.Add(startNote);
@@ -386,13 +389,13 @@ namespace GRC2.Converters
                 // 동시 노트 연결은 perfectSample / 홀드 끝 perfectSample이 정확히 일치하는 후보만 버킷에서 조회해 O(N)으로 처리합니다(P36).
                 if (flag)
                 {
-                    LinkSimultaneousFromBuckets(note4, noteList, notesBySample, holdsByEndSample, note4.perfectSample);
+                    LinkSimultaneousFromBuckets(note4, noteList, notesBySample, holdsByEndSample, note4.perfectSample, skipAlreadyVisitedByStart: false);
 
                     if (note4.noteTypeID == NoteTypeId.Hold)
                     {
                         var end4 = FirstConnectNode(note4);
                         if (end4 != null && end4.perfectSample != note4.perfectSample)
-                            LinkSimultaneousFromBuckets(note4, noteList, notesBySample, holdsByEndSample, end4.perfectSample);
+                            LinkSimultaneousFromBuckets(note4, noteList, notesBySample, holdsByEndSample, end4.perfectSample, skipAlreadyVisitedByStart: true);
                     }
                 }
             }
@@ -441,7 +444,8 @@ namespace GRC2.Converters
             List<NoteCreateData> notes,
             Dictionary<int, List<int>> notesBySample,
             Dictionary<int, List<int>> holdsByEndSample,
-            int sample)
+            int sample,
+            bool skipAlreadyVisitedByStart)
         {
             notesBySample.TryGetValue(sample, out var byStart);
             holdsByEndSample.TryGetValue(sample, out var byEnd);
@@ -468,8 +472,22 @@ namespace GRC2.Converters
                 }
 
                 var note5 = notes[idx];
-                if (note4.laneLeftRightID != note5.laneLeftRightID)
-                    LinkSimultaneousNotes(note4, note5);
+                if (note4.laneLeftRightID == note5.laneLeftRightID)
+                    continue;
+
+                if (skipAlreadyVisitedByStart)
+                {
+                    if (note5.perfectSample == note4.perfectSample)
+                        continue;
+                    if (note5.noteTypeID == NoteTypeId.Hold)
+                    {
+                        var end5 = FirstConnectNode(note5);
+                        if (end5 != null && end5.perfectSample == note4.perfectSample)
+                            continue;
+                    }
+                }
+
+                LinkSimultaneousNotes(note4, note5);
             }
         }
 

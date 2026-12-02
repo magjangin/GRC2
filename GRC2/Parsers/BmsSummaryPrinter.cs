@@ -15,6 +15,9 @@ namespace GRC2.Parsers
         /// </summary>
         public static void PrintParseSummary(List<BmsNote> notes, string filePath)
         {
+            if (notes == null)
+                return;
+
             try
             {
                 string songTitle = ResolveSongTitle(filePath);
@@ -29,6 +32,7 @@ namespace GRC2.Parsers
 
                 foreach (var note in notes)
                 {
+                    if (note == null) continue;
                     switch (note.Type)
                     {
                         case NoteType.Touch: touchNotes++; break;
@@ -85,11 +89,14 @@ namespace GRC2.Parsers
             if (starts == null || starts.Count == 0)
                 return true;
 
+            var linkedEndSet = BuildEndNoteSet(ends);
             var lookup = new EndNoteTimeLookup(ends);
             for (int i = 0; i < starts.Count; i++)
             {
                 var start = starts[i];
                 if (start == null) continue;
+                if (start.EndNote != null && linkedEndSet.Contains(start.EndNote))
+                    continue;
                 if (start.Duration <= 0f)
                     return false;
                 float expectedEnd = start.Time + start.Duration;
@@ -98,6 +105,18 @@ namespace GRC2.Parsers
             }
 
             return true;
+        }
+
+        internal static HashSet<BmsNote> BuildEndNoteSet(IReadOnlyList<BmsNote> ends)
+        {
+            var set = new HashSet<BmsNote>();
+            if (ends == null) return set;
+            for (int i = 0; i < ends.Count; i++)
+            {
+                if (ends[i] != null)
+                    set.Add(ends[i]);
+            }
+            return set;
         }
 
         private static void LogEndNoteValidation(
