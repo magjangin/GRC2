@@ -2,7 +2,7 @@
 
 플레이 씬에서 커스텀 BGM(음악)과 BGA(배경 영상)를 넣고 서로 맞추는 방식을 설명합니다.
 곡 선택 화면의 프리뷰 BGM은 [커스텀_에셋_로딩_시스템.md](커스텀_에셋_로딩_시스템.md)를 봅니다.
-게임 쪽 설명은 `Decompiled/`의 원본 코드로 확인한 내용입니다. (2026-12-01 v0.8.4 기준)
+게임 쪽 설명은 `Decompiled/`의 원본 코드로 확인한 내용입니다. (2026-12-02 v0.8.7 기준)
 
 ## 게임 원본: `cBGMBeatManager`
 
@@ -55,8 +55,8 @@
 
 ## BGA 주입: `BgaInjector`
 
-1. 활성화된 모든 `VideoPlayer`를 찾습니다(없으면 조용히 종료 → 다음 루프에서 재시도, 최대 10회 `IsExhausted`).
-2. 모두에 `source = Url`, `url = new Uri(Path.GetFullPath(bgaFilePath)).AbsoluteUri`, `isLooping = true`를 넣고 `Prepare()`합니다.
+1. 활성화된 모든 `VideoPlayer`를 찾습니다(없으면 빈 검색 카운트를 1 올리고 다음 루프에서 재시도; 준비 시도 최대 **5회** `MaxAttemptCount = 5` 또는 빈 검색 최대 **10회** `MaxEmptySearchCount = 10` 도달 시 `IsExhausted`).
+2. `BuildBgaFileUrl()`로 경로를 조합합니다(`#`, `%`, `?`가 포함된 경로만 `new Uri(Path.GetFullPath(bgaFilePath)).AbsoluteUri`, 나머지는 `"file://" + path.Replace("\\", "/")`). 모두에 `source = Url`, `url`, `isLooping = true`를 넣고 `Prepare()`합니다.
 3. 준비될 때까지 기다립니다(실제 시간 기준 기본 5초 + 100MB당 1초, 최대 60초). 일부만 준비돼도 준비된 것부터 재생합니다.
 4. 0.5초 뒤 실제로 재생 중이면 주입 완료로 보고:
    - `BgaCrossfadePatch.TryStopSwapCoroutine()`: 원본의 BGA 자동 교체 코루틴(`coUpdateMovieInARow`)을 멈춥니다.

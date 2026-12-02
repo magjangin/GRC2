@@ -90,6 +90,18 @@ namespace GRC2.Core
         /// <summary>곡·노트마다 찍히는 상세 로그를 남길지(ModLog.Verbose). 문제를 조사할 때만 켭니다.</summary>
         public static bool VerboseLog { get; private set; } = DefaultVerboseLog;
 
+        private static void SafeMsg(string message)
+        {
+            try { MelonLogger.Msg(message); }
+            catch { }
+        }
+
+        private static void SafeWarn(string message)
+        {
+            try { MelonLogger.Warning(message); }
+            catch { }
+        }
+
         public static void Initialize(string gameFolder)
         {
             try
@@ -98,26 +110,26 @@ namespace GRC2.Core
                 if (!Directory.Exists(folder))
                 {
                     Directory.CreateDirectory(folder);
-                    MelonLogger.Msg($"[CustomKeySettings] {FolderName} 폴더 생성 완료: {folder}");
+                    SafeMsg($"[CustomKeySettings] {FolderName} 폴더 생성 완료: {folder}");
                 }
 
                 var filePath = Path.Combine(folder, FileName);
                 if (!File.Exists(filePath))
                 {
                     File.WriteAllLines(filePath, DefaultLines);
-                    MelonLogger.Msg($"[CustomKeySettings] 기본 설정 파일 생성: {filePath}");
+                    SafeMsg($"[CustomKeySettings] 기본 설정 파일 생성: {filePath}");
                 }
 
                 _filePath = filePath;
 
                 if (!Load(filePath))
                 {
-                    MelonLogger.Warning("[CustomKeySettings] 설정 파일에서 유효한 항목을 찾지 못했습니다. 기본값으로 진행합니다.");
+                    SafeWarn("[CustomKeySettings] 설정 파일에서 유효한 항목을 찾지 못했습니다. 기본값으로 진행합니다.");
                 }
 
                 _loadedWriteTimeUtc = GetWriteTimeUtcOrDefault(filePath);
                 _announcedWriteTimeUtc = _loadedWriteTimeUtc;
-                MelonLogger.Msg("[CustomKeySettings] 로드 완료: " + DescribeSettings());
+                SafeMsg("[CustomKeySettings] 로드 완료: " + DescribeSettings());
             }
             catch (Exception ex)
             {
@@ -139,7 +151,7 @@ namespace GRC2.Core
             {
                 if (!File.Exists(_filePath))
                 {
-                    MelonLogger.Warning($"[CustomKeySettings] 설정 파일이 없어 다시 읽기를 건너뜁니다: {_filePath}");
+                    SafeWarn($"[CustomKeySettings] 설정 파일이 없어 다시 읽기를 건너뜁니다: {_filePath}");
                     return;
                 }
 
@@ -151,13 +163,13 @@ namespace GRC2.Core
                 // ReadAllLines가 던지면 값이 반쯤 바뀐 상태로 남지 않습니다.
                 if (!Load(_filePath))
                 {
-                    MelonLogger.Warning("[CustomKeySettings] 설정 파일에서 유효한 항목을 찾지 못해 이전 값을 유지합니다.");
+                    SafeWarn("[CustomKeySettings] 설정 파일에서 유효한 항목을 찾지 못해 이전 값을 유지합니다.");
                     return;
                 }
 
                 _loadedWriteTimeUtc = writeTimeUtc;
                 _announcedWriteTimeUtc = writeTimeUtc;
-                MelonLogger.Msg("[CustomKeySettings] 설정 다시 읽음: " + DescribeSettings());
+                SafeMsg("[CustomKeySettings] 설정 다시 읽음: " + DescribeSettings());
             }
             catch (Exception ex)
             {
@@ -189,7 +201,7 @@ namespace GRC2.Core
                 }
 
                 _announcedWriteTimeUtc = writeTimeUtc;
-                MelonLogger.Msg("[CustomKeySettings] 설정 파일 변경 감지 - 다음 플레이부터 적용됩니다.");
+                SafeMsg("[CustomKeySettings] 설정 파일 변경 감지 - 다음 플레이부터 적용됩니다.");
             }
             catch
             {
@@ -293,7 +305,7 @@ namespace GRC2.Core
         {
             string text = Helpers.TextFileDecoder.Decode(File.ReadAllBytes(filePath), out bool isValidUtf8);
             if (!isValidUtf8)
-                MelonLogger.Warning($"[CustomKeySettings] 설정 파일이 UTF-8이 아닙니다({filePath}). 한글 설정값이 깨질 수 있으므로 UTF-8로 저장하세요.");
+                SafeWarn($"[CustomKeySettings] 설정 파일이 UTF-8이 아닙니다({filePath}). 한글 설정값이 깨질 수 있으므로 UTF-8로 저장하세요.");
 
             var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             using (var reader = new StringReader(text))
@@ -316,7 +328,8 @@ namespace GRC2.Core
             if (values.Count == 0)
                 return false;
 
-            WarnUnknownKeys(values);
+            if (!WarnUnknownKeysAndCheckKnown(values))
+                return false;
 
             AutoPlay = ParseBool(values, "AutoPlay", DefaultAutoPlay);
             AllPerfect = ParseBool(values, "AllPerfect", DefaultAllPerfect);
@@ -338,14 +351,18 @@ namespace GRC2.Core
             return true;
         }
 
-        /// <summary>오타나 옛 키를 조용히 무시하면 설정이 안 먹는 이유를 알 수 없으므로 한 번씩 알립니다(H3).</summary>
-        private static void WarnUnknownKeys(Dictionary<string, string> values)
+        /// <summary>오타나 옛 키를 조용히 무시하면 설정이 안 먹는 이유를 알 수 없으므로 한 번씩 알리고, 유효한 키가 하나라도 있는지 반환합니다(H3).</summary>
+        private static bool WarnUnknownKeysAndCheckKnown(Dictionary<string, string> values)
         {
+            bool hasKnownKey = false;
             foreach (var key in values.Keys)
             {
-                if (!KnownKeys.Contains(key))
-                    MelonLogger.Warning($"[CustomKeySettings] 알 수 없는 설정 키를 무시합니다: {key}");
+                if (KnownKeys.Contains(key))
+                    hasKnownKey = true;
+                else
+                    SafeWarn($"[CustomKeySettings] 알 수 없는 설정 키를 무시합니다: {key}");
             }
+            return hasKnownKey;
         }
 
         /// <summary>
@@ -362,7 +379,7 @@ namespace GRC2.Core
                 return value;
 
             if (!string.IsNullOrWhiteSpace(raw))
-                MelonLogger.Warning($"[CustomKeySettings] {key}={raw} 은(는) 알 수 없는 값이라 기본값 {fallback}을 씁니다.");
+                SafeWarn($"[CustomKeySettings] {key}={raw} 은(는) 알 수 없는 값이라 기본값 {fallback}을 씁니다.");
 
             return fallback;
         }
@@ -427,14 +444,14 @@ namespace GRC2.Core
             if (!float.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed) ||
                 float.IsNaN(parsed) || float.IsInfinity(parsed))
             {
-                MelonLogger.Warning($"[CustomKeySettings] {key}={raw} 은(는) 숫자가 아니라 기본값 {Num(fallback)}을 씁니다.");
+                SafeWarn($"[CustomKeySettings] {key}={raw} 은(는) 숫자가 아니라 기본값 {Num(fallback)}을 씁니다.");
                 return fallback;
             }
 
             if (parsed < min || parsed > max)
             {
                 float clamped = Math.Max(min, Math.Min(max, parsed));
-                MelonLogger.Warning($"[CustomKeySettings] {key}={raw} 은(는) 허용 범위 {Num(min)}~{Num(max)}를 벗어나 {Num(clamped)}로 맞춥니다.");
+                SafeWarn($"[CustomKeySettings] {key}={raw} 은(는) 허용 범위 {Num(min)}~{Num(max)}를 벗어나 {Num(clamped)}로 맞춥니다.");
                 return clamped;
             }
 
