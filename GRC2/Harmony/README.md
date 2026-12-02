@@ -10,7 +10,8 @@
 이 폴더의 모든 파일은 네임스페이스 `GRC2.Harmony` 하나를 씁니다.
 `GRC2.csproj`가 게임의 `Assembly-CSharp.dll`을 직접 참조합니다.
 `Core/SceneDetector.cs`의 `InitializeHarmony()`가 모드 초기화 때 `PatchAll()`을
-한 번 호출해 모드 어셈블리에 선언된 모든 Harmony 특성을 자동 등록합니다.
+한 번 호출해 모드 어셈블리에 선언된 모든 Harmony 특성을 자동 등록하며,
+격리 대상이 있거나 `PatchAll()`이 실패하면 `PatchTypesOneByOne(skip)`으로 클래스별 격리 적용합니다.
 
 그 전에 `Helpers/ModReferenceScanner`가 모드 IL의 게임 참조를 전부 해석해 봅니다(2026-11-29, R12).
 게임 업데이트로 사라진 멤버에 닿는 패치 클래스는 적용하지 않습니다(적용하면 JIT 실패가 원본 게임 메서드로 새어 나감).
@@ -24,7 +25,7 @@
 ## 파일 구성
 
 `Harmony/` 아래에는 게임 메서드에 붙는 `[HarmonyPatch]` 클래스와, 그 패치가
-쓰는 보조 클래스(`CustomBgmPlayer`, `PreviewAudioManager`)가 함께 있습니다.
+쓰는 보조 클래스(`CustomBgmPlayer`, `PreviewAudioManager`, `ArtworkUpdater`)가 함께 있습니다.
 
 2026-08-09 이전에는 이 폴더가 `Hooks/`와 `Handlers/` 둘로 나뉘어 있었지만
 두 폴더를 가르는 규칙이 코드상 존재하지 않았고(양쪽 모두 `[HarmonyPatch]`

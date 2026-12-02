@@ -184,13 +184,14 @@ Owner files:
 Patched game targets:
 
 - `IntiCreates.cMusicSelectSceneUIUpdater.noticeChangedMusic`
+- `IntiCreates.cMusicSelectSceneUIUpdater.initalizeForFirstScreen` (postfix)
 - `IntiCreates.cMusicSelectSceneUIUpdater.startRythmGame`
 - `IntiCreates.cMusicSelectSceneUIUpdater.coOpenPreMusicStartWindow`
-- `IntiCreates.cMusicSelectSceneUIUpdater.backToPreScreen`
+- `IntiCreates.cMusicSelectSceneUIUpdater.backToPreScreen` (prefix + postfix)
 - `IntiCreates.cMusicSelectSceneUIUpdater.setCurrentSelectDataToGameData`
 - `IntiCreates.cMusicSelectSceneUIUpdater.initializePreDataLoad` (prefix + finalizer;
   only raises/clears the flag below)
-- `IntiCreates.cMusicSelectPreMusicStartWindowManager.requestOpenWindow`
+- `IntiCreates.cMusicSelectPreMusicStartWindowManager.updateDispParam` (postfix)
 - `IntiCreates.soRythmGameMusicDataMap.getIsUsableMusicID`
 
 Purpose:
@@ -465,7 +466,8 @@ Owner file:
 
 Patched game target:
 
-- `IntiCreates.cRythmGameResultSceneUpdater.initializePreFade`
+- `IntiCreates.cRythmGameResultSceneUpdater.initializePreFade` (prefix + postfix + finalizer)
+- `IntiCreates.cRythmGameResultSceneUpdater.coLoadAssets` (prefix)
 
 Purpose:
 
@@ -478,6 +480,11 @@ Purpose:
   runs. The prefix rewrites `sceneInitParam.musicData.id` to the real custom
   id so the score/clear-badge read-compare-write targets the custom chart's
   own save slot instead of overwriting an unrelated real song's saved score.
+- **coLoadAssets prefix + finalizer**: `coLoadAssets` receives a struct copy of
+  `MusicData`; its prefix restores the template id so Addressables does not
+  query `"ArtWork_<customId>"` (and coverless songs keep template artwork), while
+  the `initializePreFade` finalizer guarantees `sceneInitParam.musicData.id` is
+  restored to the template id even on exceptions so Retry never crashes.
 
 Removal risk:
 
@@ -797,7 +804,14 @@ of the current source baseline:
 
 ## Cleanup Log
 
-### 2026-12-01 (14th audit, v0.8.3)
+### 2026-12-02 (17th audit, v0.8.6)
+
+- `AudioClipPatch` / `PreviewAudioManager`: adds `initalizeForFirstScreen` postfix so re-entering Music Select on a custom song syncs preview/artwork/selection state; clears null `clip` `AudioSource` before `coChangePreviewBGM`; tracks `WasPlaying` to resume stopped previews on fast `<0.12s` switches; guards pooled `AudioSource` reuse inside `MuteSource`.
+- `GameFlowHooks` / `TextPatch` / `SceneDetector`: adds `backToPreScreen` postfix to clear custom state after saving `lastPlayedMusicID`; guards `TextPatch.SetTextPrefix` with `IsCustomChartSelected()`; isolates standalone `PlayMovieScene` (`MoviePlayer_MovieSelect`) from gameplay injection; retargets `PreMusicStartWindowOpenedPatch` to `updateDispParam`.
+- `ResultSceneUpdaterPatch` / `RecordBlockPatch`: restores template `MusicID` in `coLoadAssets` prefix and moves `initializePreFade` restoration (template ID and 4 save fields) to `[HarmonyFinalizer]`.
+- `MusicScrollViewHooks` / hot hooks: preserves `songTitleRubyDirect` for Japanese title sort; adds `IsPlayScene()` guard in `JudgmentBarPatch`; switches `NoteSpeedChaosPatch` / `NoteSwayPatch` to `ReferenceEquals`.
+
+### 2026-12-01 (14th–16th audits, v0.8.3–v0.8.5)
 
 - `ResultSceneUpdaterPatch.InitializePreFadePrefix/Postfix`: restores borrowed template `MusicID` after `initializePreFade` so Retry loads valid Addressables keys.
 - `GameFlowHooks.CoOpenPreMusicStartWindowPrefix/Postfix`: restores `mCurentMusicId` when the pre-start popup is canceled instead of launching the rhythm game.

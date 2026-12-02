@@ -12,7 +12,7 @@ namespace GRC2.Harmony
     public static class TextPatch
     {
         /// <summary>
-        /// 텍스트 교체 활성화 여부 (coOpen에서 커스텀 차트 감지 시 활성화)
+        /// 텍스트 교체 활성화 여부 (AudioClipPatch에서 커스텀 차트 선택 동기화 시 활성화)
         /// </summary>
         private static bool _isTextReplacementEnabled = false;
 
@@ -147,7 +147,7 @@ namespace GRC2.Harmony
             try
             {
                 // 전역 set_text 훅이므로 가장 싼 상태 플래그부터 먼저 검사합니다(P37).
-                if (!_isTextReplacementEnabled || !IsPlayOrLoadingScene()) return;
+                if (!_isTextReplacementEnabled || !IsPlayOrLoadingScene() || !CustomAssetManager.IsCustomChartSelected()) return;
                 if (string.IsNullOrWhiteSpace(value)) return;
 
                 var currentSongInfo = AlbumManager.GetCurrentSongInfo();

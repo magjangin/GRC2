@@ -67,6 +67,22 @@ namespace GRC2.Harmony
             }
         }
 
+        public static void BackToPreScreenPostfix()
+        {
+            try
+            {
+                // 원본 backToPreScreen이 setCurrentSelectDataToGameData(false)로 lastPlayedMusicID를 저장한 뒤에
+                // 커스텀 선택·텍스트 치환을 꺼서, 이후 MainMenu -> Gallery(튜토리얼) 등으로 새지 않게 합니다.
+                AudioClipPatch.ResetHandledSelection();
+                CustomAssetManager.SetCustomChartSelected(false);
+                TextPatch.EnableTextReplacement(false);
+            }
+            catch (Exception ex)
+            {
+                MelonLogger.Warning($"[GameFlowHooks] backToPreScreen 후처리 정리 오류: {ex.Message}");
+            }
+        }
+
         public static void StartRythmGamePrefix()
         {
             try
@@ -323,6 +339,12 @@ namespace GRC2.Harmony
             {
                 BackToPreScreenPrefix();
             }
+
+            [HarmonyPostfix]
+            private static void Postfix()
+            {
+                BackToPreScreenPostfix();
+            }
         }
 
         [HarmonyPatch(typeof(cMusicSelectSceneUIUpdater), "startRythmGame")]
@@ -356,7 +378,7 @@ namespace GRC2.Harmony
             }
         }
 
-        [HarmonyPatch(typeof(cMusicSelectPreMusicStartWindowManager), "requestOpenWindow")]
+        [HarmonyPatch(typeof(cMusicSelectPreMusicStartWindowManager), "updateDispParam")]
         private static class PreMusicStartWindowOpenedPatch
         {
             [HarmonyPostfix]

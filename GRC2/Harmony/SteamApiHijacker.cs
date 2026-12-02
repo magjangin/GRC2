@@ -50,8 +50,8 @@ namespace GRC2.Harmony
         }
 
         /// <summary>
-        /// Init이 실패한 환경(스팀 미실행, Goldberg 없음)에서는 Steamworks가 언어를 읽을 수 없어 예외가 납니다.
-        /// 그때만 OS 언어로 대신 답합니다. Init을 아직 호출하지 않았다면 원본을 그대로 씁니다.
+        /// Init이 성공하지 않은 환경(스팀 미실행, Goldberg 없음, Init 실패 또는 미호출)에서는 Steamworks가 언어를
+        /// 읽을 수 없어 예외가 납니다. 그때 OS 언어로 대신 답합니다.
         /// </summary>
         public static string FallbackGameLanguage()
         {

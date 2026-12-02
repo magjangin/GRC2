@@ -234,9 +234,10 @@ namespace GRC2.Harmony
             data.songTitle = title;
             data.songTitleForSort = title;
             // 루비는 일본어 제목의 읽기 표기용이며 목록에서 제목 위에 작게 노출됩니다.
-            // 커스텀 곡에는 별도 읽기 표기를 사용하지 않으므로 비워 둡니다.
+            // 커스텀 곡에는 별도 읽기 표기를 사용하지 않으므로 표시용은 비워 두고,
+            // 일본어 로케일 곡명 정렬(SortMethod.MusicName)이 사용하는 songTitleRubyDirect에는 제목을 넣습니다.
             data.songTitleRuby = string.Empty;
-            data.songTitleRubyDirect = string.Empty;
+            data.songTitleRubyDirect = title;
         }
 
         private static void ApplyDifficultyLevels(ref MusicSelectData data, AlbumInfo album)

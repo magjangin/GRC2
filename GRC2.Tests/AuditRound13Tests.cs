@@ -119,6 +119,7 @@ namespace GRC2.Tests
         public void TextPatch_PartialReplacement_QueriesTemplateMappingAndAvoidsDoubleReplacement()
         {
             bool? prevVerbose = ModLog.VerboseOverride;
+            bool prevSelected = CustomAssetManager.IsCustomChartSelected();
             ModLog.VerboseOverride = false;
             try
             {
@@ -141,6 +142,7 @@ namespace GRC2.Tests
                 typeof(MusicScrollViewHooks).GetMethod("RegisterTemplateSongForTest", BindingFlags.NonPublic | BindingFlags.Static)
                     .Invoke(null, new[] { customId, templateId, originalTitle });
 
+                CustomAssetManager.SetCustomChartSelected(true);
                 TextPatch.OnSceneLoaded(GameSceneNames.FairyMode);
                 TextPatch.EnableTextReplacement(true);
 
@@ -166,6 +168,7 @@ namespace GRC2.Tests
             }
             finally
             {
+                CustomAssetManager.SetCustomChartSelected(prevSelected);
                 TextPatch.EnableTextReplacement(false);
                 TextPatch.OnSceneLoaded(string.Empty);
                 ModLog.VerboseOverride = prevVerbose;

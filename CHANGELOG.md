@@ -4,6 +4,19 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.8.6] - 2026-12-02
+
+### 버그 수정 및 안정성 강화
+
+- **곡 선택 첫 진입 커스텀 곡 동기화 누락 및 소프트락 수정 (`AudioClipPatch`, `PreviewAudioManager`).** `lastPlayedMusicID`가 커스텀 곡인 상태로 곡 선택에 진입하면 `noticeChangedMusic`이 불리지 않아 프리뷰 무음·아트워크·커스텀 플래그가 어긋나고 시작 창에서 `IndexOutOfRangeException`으로 멈추던 문제를 `initalizeForFirstScreen` Postfix 추가로 해결했습니다. 또한 `NoticeChangedMusicPrefix`에서 `clip == null`로 남은 프리뷰 `AudioSource`를 비워 `coChangePreviewBGM`의 `NullReferenceException`을 차단하고, 0.12초 미만 빠른 스크롤 복귀 시 `WasPlaying` 추적 기반 `source.Play()` 복원 및 `MuteSource` 풀 재사용 조기 반환 가드를 추가했습니다.
+- **튜토리얼·무비 플레이어 커스텀 상태 누출 및 팝업 옵션 아트워크 덮어쓰기 차단 (`GameFlowHooks`, `TextPatch`, `SceneDetector`).** `backToPreScreen` Postfix에서 `lastPlayedMusicID` 저장이 끝난 뒤 `CustomAssetManager.SetCustomChartSelected(false)`·`TextPatch.EnableTextReplacement(false)`·`AudioClipPatch.ResetHandledSelection()`을 정리하고 `TextPatch.SetTextPrefix`에 `CustomAssetManager.IsCustomChartSelected()` 가드를 추가했습니다. `PlayMovieScene`은 `BgmBgaInjector.IsPlayScene()`일 때만 플레이 BGA로 취급해 `MoviePlayer_MovieSelect`에서 커스텀 제목/HUD가 끼어드는 현상을 막았으며, `PreMusicStartWindowOpenedPatch`를 `updateDispParam`으로 옮겨 팝업 내 옵션 창을 닫아도 커스텀 아트워크가 유지되도록 수정했습니다.
+- **결과 화면 `coLoadAssets` 잘못된 키 조회 및 `Finalizer` 안전성 보강 (`ResultSceneUpdaterPatch`, `RecordBlockPatch`).** `coLoadAssets` Prefix에서 구조체 복사본의 `musicData.id`를 템플릿 원본 ID로 되돌려 `"ArtWork_<customId>"` `InvalidKeyException`과 무이미지 곡 빈 아트워크 덮어쓰기를 방지했습니다. `ResultSceneUpdaterPatch`와 `RecordBlockPatch`의 `initializePreFade` 복원을 `[HarmonyFinalizer]`로 이동해 중간 예외 시에도 템플릿 ID와 4개 세이브 필드가 안전히 복원되도록 했으며, `ResultSceneUpdaterPatch`의 불필요한 `mSceneInitializeParam` 리플렉션을 제거했습니다.
+- **일본어 로케일 곡명 정렬 복구 및 핫 훅 최적화 (`MusicScrollViewHooks`, `JudgmentBarPatch`, `NoteSpeedChaosPatch`, `NoteSwayPatch`, `CustomBgmPlayer`, `NoteArrayHooks`, `SteamApiHijacker`).** `ApplyTitleFields`에서 `songTitleRubyDirect`에 제목을 유지해 `SortMethod.MusicName` 정렬이 뭉개지지 않게 고쳤고, `JudgmentBarPatch`에 `!BgmBgaInjector.IsPlayScene()` 가드를 추가해 옵션 미리보기 노트의 헛된 문자열 할당을 막았습니다. `NoteSpeedChaosPatch`·`NoteSwayPatch`의 `ReferenceEquals` 전환, `CustomBgmPlayer`·`NoteArrayHooks`·`SteamApiHijacker` 주석·데드코드를 정리했습니다.
+
+### 검증
+
+- 게임 PC에서 클린 빌드(경고 0)·단위 테스트 통과(`AuditRound17Tests` 신규 5개 포함). **인게임 실행은 하지 않았습니다.**
+
 ## [0.8.5] - 2026-12-01
 
 ### 테스트 게이트 및 빌드·도구 정비
