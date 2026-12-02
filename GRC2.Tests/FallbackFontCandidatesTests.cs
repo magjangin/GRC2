@@ -28,6 +28,27 @@ namespace GRC2.Tests
         }
 
         [Fact]
+        public void Resolve_PutsBundledFontsBetweenUserAndSystemFonts_WithoutDuplicates()
+        {
+            const string Bundled = @"G:\Game\UserData\GRC2\fonts\Sunflower-Light.ttf";
+            var userFiles = new[] { UserDir + @"\A.ttf" };
+            var existing = new HashSet<string> { SysDir + @"\malgun.ttf" };
+
+            var result = FallbackFontCandidates.Resolve(UserDir, new[] { Bundled, null, Bundled.ToUpperInvariant() }, SysDir, _ => userFiles, existing.Contains);
+
+            Assert.Equal(new[] { UserDir + @"\A.ttf", Bundled, SysDir + @"\malgun.ttf" }, result);
+        }
+
+        [Fact]
+        public void BundledFonts_AreEmbeddedWithTheirLicense()
+        {
+            var names = typeof(FallbackFontCandidates).Assembly.GetManifestResourceNames();
+            foreach (var file in GRC2.Core.BundledFonts.FontFileNames.Concat(GRC2.Core.BundledFonts.LicenseFileNames))
+                Assert.Contains("GRC2.Fonts." + file, names);
+            Assert.NotEmpty(GRC2.Core.BundledFonts.LicenseFileNames);
+        }
+
+        [Fact]
         public void Resolve_IgnoresMissingOrBrokenUserFolder()
         {
             var result = FallbackFontCandidates.Resolve(UserDir, SysDir,

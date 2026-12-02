@@ -51,8 +51,8 @@ namespace GRC2.Tests
         }
 
         [Theory]
-        [InlineData("ko", "추가 곡")]
-        [InlineData("ko-KR", "추가 곡")]
+        [InlineData("ko", "커스텀 곡")]
+        [InlineData("ko-KR", "커스텀 곡")]
         [InlineData("ja", "カスタム")]
         [InlineData("zh-Hans", "自定义")]
         [InlineData("zh-CN", "自定义")]

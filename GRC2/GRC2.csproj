@@ -57,4 +57,9 @@
       <Private>false</Private>
     </Reference>
   </ItemGroup>
+  <ItemGroup>
+    <!-- 게임 한국어 글꼴(정적 아틀라스)에 없는 글자를 비슷한 모양으로 그릴 내장 fallback 글꼴(SIL OFL 1.1). Core/BundledFonts가 꺼냅니다. -->
+    <EmbeddedResource Include="Fonts\Sunflower-Light.ttf" LogicalName="GRC2.Fonts.Sunflower-Light.ttf" />
+    <EmbeddedResource Include="Fonts\Sunflower-OFL.txt" LogicalName="GRC2.Fonts.Sunflower-OFL.txt" />
+  </ItemGroup>
 </Project>

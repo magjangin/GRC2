@@ -70,7 +70,7 @@ swaps per-locale Static font assets (`cLocalizedTMPFontEvent`, `PCDMainFontAsset
 that only contain the game's own characters.
 
 How: on the first scene load it builds Dynamic `TMP_FontAsset`s from font files
-(`hwa/fonts/*.ttf|otf|ttc` first, then `msyh`, `msjh`, `YuGothM`, `meiryo`, `malgun`,
+(`hwa/fonts/*.ttf|otf|ttc` first, then the bundled `Sunflower-Light.ttf`, then `msyh`, `msjh`, `YuGothM`, `meiryo`, `malgun`,
 `seguisym` from the Windows font folder) with `new Font(path)` +
 `TMP_FontAsset.CreateFontAsset(..., AtlasPopulationMode.Dynamic)`, and appends them to
 `TMP_Settings.fallbackFontAssets`. TMP searches current font → its fallbacks → this
@@ -90,6 +90,15 @@ Locale font swaps need no hook because the global list survives them. If
   metadata the game fonts already have (one `[폰트] 곡 정보의 비ASCII 글자 …` line). The per-glyph owner list,
   which asks each fallback with `HasCharacter(..., tryAddCharacter: true)` and therefore rasterises every glyph into
   the dynamic atlas, now runs only with `VerboseLog=1` (2026-11-23, 알려진_문제 P12).
+- Bundled font (2026-12-02, `GRC2/Core/BundledFonts.cs`): the Korean game font
+  `FOTK-YDBackjaeM SDF` is a thin, out-of-square (탈네모꼴) static atlas of 942 glyphs, so
+  syllables such as `텀`, `탬`, `블` were drawn with Malgun Gothic and stood out.
+  `GRC2/Fonts/Sunflower-Light.ttf` (Google Fonts "Sunflower", SIL OFL 1.1, closest
+  shape and stroke weight among the tried free fonts) is embedded in the DLL and
+  extracted with its `Sunflower-OFL.txt` to `UserData/GRC2/fonts/` (rewritten only
+  when the size differs). It has no Han or kana glyphs, so Chinese/Japanese text still
+  goes to YaHei/JhengHei/Yu Gothic. Confirmed in game: `fallback 폰트 6/6개 준비`, and the
+  filter label `커스텀 곡` renders `텀` without a visible style break.
 - Removal: safe to delete; text simply falls back to `□` again.
 
 The Music Select scene's actual Unity scene file name is `MusicSelectScene_Hasegawa`,
@@ -413,7 +422,7 @@ Patched game targets:
 
 Purpose:
 
-- adds a "추가 곡 / カスタム / 自定义 / 自定義 / Custom" item to the series row of
+- adds a "커스텀 곡 / カスタム / 自定义 / 自定義 / Custom" item to the series row of
   the filter tab, so only custom charts are listed.
 - `CustomValue` = largest `FilterMethod_Series` value + 1 (4 in Build `13530823`).
   The game's series lambda returns `false` (keep everything) for unknown values,
