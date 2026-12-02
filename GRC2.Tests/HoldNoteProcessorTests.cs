@@ -29,8 +29,7 @@ namespace GRC2.Tests
         [Fact]
         public void ApplyLoaderPostProcessing_SortsAndLinksSimultaneousNotes_AndSetsIsLast()
         {
-            // Force GameCompatibilityTests static constructor to register AssemblyResolve for Assembly-CSharp
-            _ = new GameCompatibilityTests();
+            TestAssemblyResolver.Ensure();
 
             var result = BmsPostProcessingSmokeHelper.RunSamplePostProcessing();
             Assert.Equal(new[] { 10000, 10000, 20000 }, result.SortedSamples);

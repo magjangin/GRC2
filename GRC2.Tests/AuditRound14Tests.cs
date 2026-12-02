@@ -193,6 +193,8 @@ namespace GRC2.Tests
                 CustomAssetManager.SetCustomChartSelected(prevSelected);
                 TextPatch.EnableTextReplacement(false);
                 TextPatch.OnSceneLoaded(string.Empty);
+                MusicScrollViewHooks.ResetForTest();
+                AlbumManager.ResetForTest();
                 ModLog.VerboseOverride = prevVerbose;
                 if (Directory.Exists(tempDirA)) Directory.Delete(tempDirA, true);
                 if (Directory.Exists(tempDirB)) Directory.Delete(tempDirB, true);

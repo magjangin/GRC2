@@ -820,6 +820,21 @@ namespace GRC2.Core
             catch { }
         }
 
+        internal static void ResetForTest()
+        {
+            _albums.Clear();
+            _hwaRootPath = null;
+            AlbumsVersion = 0;
+            _sortedAlbumsVersion = -1;
+            _sortedAlbums.Clear();
+            _currentAlbum = null;
+            _musicIdToAlbumMap.Clear();
+            _musicIdToOriginalTitleMap.Clear();
+            _allOriginalTitles.Clear();
+            _albumToMusicId.Clear();
+            _artistIdToFirstSong.Clear();
+        }
+
         #endregion
     }
 }

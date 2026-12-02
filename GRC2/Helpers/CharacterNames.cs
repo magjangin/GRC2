@@ -19,6 +19,8 @@ namespace GRC2.Helpers
                 { "Luxair", "Luxair" }
             };
 
+        internal static IReadOnlyDictionary<string, string> KnownAliases => Aliases;
+
         /// <summary>
         /// 앞뒤 공백을 지우고 알려진 별칭이면 enum 이름으로 바꿉니다.
         /// 비어 있거나 공백뿐인 값은 그대로 돌려줍니다. 모르는 값은 공백만 지운 채 돌려줍니다.

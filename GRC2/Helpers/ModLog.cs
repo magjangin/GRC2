@@ -14,6 +14,7 @@ namespace GRC2.Helpers
     public static class ModLog
     {
         /// <summary>테스트나 설정 로드 전처럼 CustomKeySettings를 거치지 않고 켜고 끌 때 씁니다.</summary>
+        [ThreadStatic]
         internal static bool? VerboseOverride;
 
         public static bool IsVerbose => VerboseOverride ?? CustomKeySettings.VerboseLog;

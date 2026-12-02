@@ -26,6 +26,10 @@ namespace GRC2.Core
 
         private bool _isInitialized = false;
         private bool _pauseInputDisabled = false;
+        private bool _textPatchDisabled = false;
+        private bool _judgmentBarDisabled = false;
+        private bool _noteSpeedDisabled = false;
+        private bool _audioClipResetDisabled = false;
         private float _nextSettingsPollTime;
         private string _hwaFolderPath;
         private string _gameFolder;
@@ -98,18 +102,18 @@ namespace GRC2.Core
                 GameCompatibility.LogStartupReport(gameFolder);
                 Mark("호환성");
 
-                if (!Directory.Exists(_hwaFolderPath))
-                {
-                    Directory.CreateDirectory(_hwaFolderPath);
-                    MelonLogger.Msg($"[SceneDetector] hwa 폴더 생성: {_hwaFolderPath}");
-                }
-
-                CustomMusicIdRegistry.Initialize(gameFolder);
-
                 // 하위 단계 하나가 예외를 내도 _isInitialized가 켜지도록 감쌉니다(H12).
                 // Harmony 패치는 이미 적용된 상태라, 여기서 _isInitialized가 false로 남으면 패치만 돌고 씬 라우팅이 멈춥니다.
                 try
                 {
+                    if (!Directory.Exists(_hwaFolderPath))
+                    {
+                        Directory.CreateDirectory(_hwaFolderPath);
+                        MelonLogger.Msg($"[SceneDetector] hwa 폴더 생성: {_hwaFolderPath}");
+                    }
+
+                    CustomMusicIdRegistry.Initialize(gameFolder);
+
                     AlbumManager.ScanAlbums(_hwaFolderPath);
                     _albumSignature = AlbumManager.ComputeFolderSignature(_hwaFolderPath);
                     Mark($"앨범 {AlbumManager.GetAllAlbums().Count}개");
@@ -505,7 +509,7 @@ namespace GRC2.Core
         public override void OnSceneWasLoaded(int buildIndex, string sceneName)
         {
             MelonLogger.Msg($"[SceneDetector] 씬 로드: {sceneName} (BuildIndex: {buildIndex})");
-            TextPatch.OnSceneLoaded(sceneName);
+            SafeNotifyTextPatchSceneLoaded(sceneName);
 
             if (!_isInitialized)
             {
@@ -530,8 +534,8 @@ namespace GRC2.Core
                 sceneName != GameSceneNames.PlayMovie &&
                 sceneName != GameSceneNames.RenderCutin)
             {
-                JudgmentBarPatch.ClearSceneReferences();
-                NoteSpeedChaosPatch.ClearSceneCache();
+                SafeClearJudgmentBarReferences();
+                SafeClearNoteSpeedCache();
             }
 
             try
@@ -602,7 +606,7 @@ namespace GRC2.Core
                 PlaySceneArtworkInjector.StopInjection();
                 BgmBgaInjector.StopInjection();
                 BgmBgaInjector.ResetPlaySceneState();
-                AudioClipPatch.ResetHandledSelection();
+                SafeResetAudioClipSelection();
                 RescanAlbumsIfChanged();
                 FontFallback.LogCoverageDiagnostics();
                 return;
@@ -614,8 +618,8 @@ namespace GRC2.Core
                 PlaySceneArtworkInjector.StopInjection();
                 BgmBgaInjector.StopInjection();
                 BgmBgaInjector.ResetPlaySceneState();
-                AudioClipPatch.ResetHandledSelection();
-                TextPatch.EnableTextReplacement(false);
+                SafeResetAudioClipSelection();
+                SafeDisableTextReplacement();
                 CustomAssetManager.SetCustomChartSelected(false);
                 return;
             }
@@ -653,6 +657,91 @@ namespace GRC2.Core
                 ErrorLogger.LogException(ex, "[SceneDetector]", $"{sceneName} 처리 실패");
             }
         }
+
+        private void SafeNotifyTextPatchSceneLoaded(string sceneName)
+        {
+            if (_textPatchDisabled) return;
+            try
+            {
+                InvokeTextPatchOnSceneLoaded(sceneName);
+            }
+            catch (Exception ex)
+            {
+                _textPatchDisabled = true;
+                ErrorLogger.LogException(ex, "[SceneDetector]", "TextPatch 씬 전환 알림 실패(이후 비활성화)");
+            }
+        }
+
+        private void SafeDisableTextReplacement()
+        {
+            if (_textPatchDisabled) return;
+            try
+            {
+                InvokeTextPatchDisable();
+            }
+            catch (Exception ex)
+            {
+                _textPatchDisabled = true;
+                ErrorLogger.LogException(ex, "[SceneDetector]", "TextPatch 비활성화 실패(이후 비활성화)");
+            }
+        }
+
+        private void SafeClearJudgmentBarReferences()
+        {
+            if (_judgmentBarDisabled) return;
+            try
+            {
+                InvokeJudgmentBarClear();
+            }
+            catch (Exception ex)
+            {
+                _judgmentBarDisabled = true;
+                ErrorLogger.LogException(ex, "[SceneDetector]", "JudgmentBarPatch 참조 정리 실패(이후 비활성화)");
+            }
+        }
+
+        private void SafeClearNoteSpeedCache()
+        {
+            if (_noteSpeedDisabled) return;
+            try
+            {
+                InvokeNoteSpeedClear();
+            }
+            catch (Exception ex)
+            {
+                _noteSpeedDisabled = true;
+                ErrorLogger.LogException(ex, "[SceneDetector]", "NoteSpeedChaosPatch 캐시 정리 실패(이후 비활성화)");
+            }
+        }
+
+        private void SafeResetAudioClipSelection()
+        {
+            if (_audioClipResetDisabled) return;
+            try
+            {
+                InvokeAudioClipReset();
+            }
+            catch (Exception ex)
+            {
+                _audioClipResetDisabled = true;
+                ErrorLogger.LogException(ex, "[SceneDetector]", "AudioClipPatch 선택 상태 초기화 실패(이후 비활성화)");
+            }
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void InvokeTextPatchOnSceneLoaded(string sceneName) => TextPatch.OnSceneLoaded(sceneName);
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void InvokeTextPatchDisable() => TextPatch.EnableTextReplacement(false);
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void InvokeJudgmentBarClear() => JudgmentBarPatch.ClearSceneReferences();
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void InvokeNoteSpeedClear() => NoteSpeedChaosPatch.ClearSceneCache();
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void InvokeAudioClipReset() => AudioClipPatch.ResetHandledSelection();
 
         #endregion
     }
