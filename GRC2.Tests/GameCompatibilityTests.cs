@@ -50,8 +50,7 @@ namespace GRC2.Tests
             Assert.DoesNotContain("korean", strings);
         }
 
-        private static string GamePath =>
-            Environment.GetEnvironmentVariable("GRC2_GAME_PATH") ?? @"H:\GUNVOLT RECORDS Cychronicle hwa";
+        private static string GamePath => TestAssemblyResolver.GamePath;
 
         [Theory]
         [InlineData("0.7.3.0", "0.7.3")]
@@ -136,11 +135,8 @@ namespace GRC2.Tests
         [Fact]
         public void FieldContracts_CoverEveryNamedFieldRefInSource()
         {
-            var root = FindRepoRoot();
-            var modSources = Directory.GetFiles(Path.Combine(root, "GRC2"), "*.cs", SearchOption.AllDirectories)
-                .Where(p => !p.Contains(@"\obj\") && !p.Contains("/obj/") &&
-                            !p.Contains(@"\bin\") && !p.Contains("/bin/") &&
-                            !p.EndsWith("GameCompatibility.cs", StringComparison.OrdinalIgnoreCase));
+            var modSources = TestSourceHelper.EnumerateModSourceFiles()
+                .Where(p => !p.EndsWith("GameCompatibility.cs", StringComparison.OrdinalIgnoreCase));
 
             var known = GameCompatibility.FieldContracts
                 .Select(c => (Owner: c.Owner.Name, c.Name))
@@ -148,7 +144,7 @@ namespace GRC2.Tests
 
             var pattern = new Regex(@"(?:FieldRefAccess|LazyFieldRef)<([^,<>]+),\s*(?:[^<>]|<[^>]*>)+>\(""(\w+)""\)", RegexOptions.Singleline);
             var missing = modSources
-                .SelectMany(p => pattern.Matches(StripComments(File.ReadAllText(p))).Cast<Match>())
+                .SelectMany(p => pattern.Matches(TestSourceHelper.StripComments(File.ReadAllText(p))).Cast<Match>())
                 .Select(m => (Owner: SimpleTypeName(m.Groups[1].Value), Name: m.Groups[2].Value))
                 .Distinct()
                 .Where(pair => !known.Contains(pair))
@@ -168,21 +164,50 @@ namespace GRC2.Tests
 
         /// <summary>
         /// 모드 소스가 쓰는 게임 enum 멤버(빌드 때 숫자로 박힘)가 전부 ConstantContracts에 있는지 확인합니다.
-        /// 계약 표에 없는 멤버는 게임이 값을 바꿔도 시작 로그가 알려 주지 못합니다.
+        /// Assembly-CSharp에서 모든 enum 타입을 동적으로 수집하므로 새 게임 enum을 쓰기 시작해도 빠뜨리지 않습니다.
         /// </summary>
         [Fact]
         public void ConstantContracts_CoverEveryGameEnumMemberInSource()
         {
-            var gameEnums = new[] { "NoteTypeId", "NoteDirectionIndex", "NoteSubLaneType", "NoteLaneLeftRight", "JudgeType", "MusicID", "TurnDirection", "NoteSize", "SorceTitleID", "cRythmGamePauseMenuHud.State" };
-            var known = GameCompatibility.ConstantContracts.Select(c => c.Description).ToHashSet();
+            var gameAsm = Assembly.Load("Assembly-CSharp");
+            Type[] allTypes;
+            try
+            {
+                allTypes = gameAsm.GetTypes();
+            }
+            catch (ReflectionTypeLoadException ex)
+            {
+                allTypes = ex.Types.Where(t => t != null).ToArray();
+            }
 
-            var root = FindRepoRoot();
+            var allEnumTypes = allTypes.Where(t => t.IsEnum).ToList();
+            var duplicateShortNames = allEnumTypes
+                .GroupBy(t => t.Name, StringComparer.Ordinal)
+                .Where(g => g.Count() > 1)
+                .Select(g => g.Key)
+                .ToHashSet(StringComparer.Ordinal);
+
+            var gameEnums = allEnumTypes
+                .SelectMany(t =>
+                {
+                    var list = new List<string>();
+                    if (t.DeclaringType != null)
+                        list.Add($"{t.DeclaringType.Name}.{t.Name}");
+                    if (!duplicateShortNames.Contains(t.Name))
+                        list.Add(t.Name);
+                    return list;
+                })
+                .Distinct(StringComparer.Ordinal)
+                .OrderByDescending(s => s.Length)
+                .ToArray();
+
+            Assert.True(gameEnums.Length >= 100, $"동적으로 수집한 게임 enum 수가 너무 적습니다: {gameEnums.Length}");
+
+            var known = GameCompatibility.ConstantContracts.Select(c => c.Description).ToHashSet();
             var pattern = new Regex(@"\b(" + string.Join("|", gameEnums.Select(Regex.Escape)) + @")\.([A-Za-z_]\w*)\b");
-            var missing = Directory.GetFiles(Path.Combine(root, "GRC2"), "*.cs", SearchOption.AllDirectories)
-                .Where(p => !p.Contains(@"\obj\") && !p.Contains("/obj/") &&
-                            !p.Contains(@"\bin\") && !p.Contains("/bin/") &&
-                            !p.EndsWith("GameCompatibility.cs", StringComparison.OrdinalIgnoreCase))
-                .SelectMany(p => pattern.Matches(StripComments(File.ReadAllText(p))).Cast<Match>())
+            var missing = TestSourceHelper.EnumerateModSourceFiles()
+                .Where(p => !p.EndsWith("GameCompatibility.cs", StringComparison.OrdinalIgnoreCase))
+                .SelectMany(p => pattern.Matches(TestSourceHelper.StripComments(File.ReadAllText(p))).Cast<Match>())
                 .Select(m => SimpleTypeName(m.Groups[1].Value) + "." + m.Groups[2].Value)
                 .Distinct()
                 .Where(n => !known.Contains(n))
@@ -190,6 +215,22 @@ namespace GRC2.Tests
 
             Assert.True(missing.Count == 0,
                 "GameCompatibility.ConstantContracts에 없는 게임 enum 멤버: " + string.Join(", ", missing));
+        }
+
+        [Fact]
+        public void CharacterNames_CanonicalNamesExistInMainCharactorEnum()
+        {
+            var mainCharactor = Assembly.Load("Assembly-CSharp").GetType("IntiCreates.PCD+MainCharactor");
+            Assert.NotNull(mainCharactor);
+            var validNames = Enum.GetNames(mainCharactor).ToHashSet(StringComparer.Ordinal);
+
+            var invalid = GRC2.Helpers.CharacterNames.KnownAliases.Values
+                .Distinct(StringComparer.Ordinal)
+                .Where(v => !validNames.Contains(v))
+                .ToList();
+
+            Assert.True(invalid.Count == 0,
+                "CharacterNames 정규화 결과가 PCD.MainCharactor에 없습니다: " + string.Join(", ", invalid));
         }
 
         [Fact]
@@ -209,14 +250,17 @@ namespace GRC2.Tests
             Assert.Contains("현재 없음", missing.ToString());
         }
 
-        private static string StripComments(string source)
-        {
-            return Regex.Replace(
-                source,
-                @"(@""(?:""""|[^""])*""|""(?:\\.|[^""\\])*"")|/\*.*?\*/|//[^\n]*",
-                m => m.Groups[1].Success ? m.Groups[1].Value : "",
-                RegexOptions.Singleline);
-        }
+        private static string StripComments(string source) => TestSourceHelper.StripComments(source);
+
+        private static MethodInfo FindTargetMethodResolver(MethodInfo[] methods) =>
+            methods.FirstOrDefault(m =>
+                m.GetParameters().Length == 0 &&
+                (m.Name == "TargetMethod" || m.GetCustomAttributes(typeof(HarmonyTargetMethod), false).Length > 0));
+
+        private static MethodInfo FindTargetMethodsResolver(MethodInfo[] methods) =>
+            methods.FirstOrDefault(m =>
+                m.GetParameters().Length == 0 &&
+                (m.Name == "TargetMethods" || m.GetCustomAttributes(typeof(HarmonyTargetMethods), false).Length > 0));
 
         /// <summary>
         /// 패치 대상(원본 메서드)이 게임 어셈블리에 아직 존재하는지 확인합니다. 테스트 호스트에서는 Unity 내부 호출 때문에
@@ -239,20 +283,20 @@ namespace GRC2.Tests
 
                 try
                 {
-                    var targetMethod = methods.FirstOrDefault(m => m.Name == "TargetMethod" && m.GetParameters().Length == 0);
-                    var targetMethods = methods.FirstOrDefault(m => m.Name == "TargetMethods" && m.GetParameters().Length == 0);
+                    var targetMethod = FindTargetMethodResolver(methods);
+                    var targetMethods = FindTargetMethodsResolver(methods);
                     if (targetMethod != null)
                     {
                         checkedTargets++;
                         if (targetMethod.Invoke(null, null) == null)
-                            unresolved.Add($"{type.FullName}.TargetMethod() -> null");
+                            unresolved.Add($"{type.FullName}.{targetMethod.Name}() -> null");
                     }
                     else if (targetMethods != null)
                     {
                         var list = ((System.Collections.IEnumerable)targetMethods.Invoke(null, null)).Cast<object>().ToList();
                         checkedTargets += list.Count;
                         if (list.Count == 0 || list.Any(m => m == null))
-                            unresolved.Add($"{type.FullName}.TargetMethods() -> 비었거나 null 포함");
+                            unresolved.Add($"{type.FullName}.{targetMethods.Name}() -> 비었거나 null 포함");
                     }
                     else
                     {
@@ -315,8 +359,8 @@ namespace GRC2.Tests
         }
 
         /// <summary>
-        /// 패치 메서드의 매개변수(__instance/__result/__state/___필드 제외)가 대상 메서드의 같은 이름·같은 타입 매개변수와 맞는지 확인합니다.
-        /// 이름이 다르면 Harmony가 게임 안에서 패치 적용 시 예외를 냅니다.
+        /// 패치 메서드의 매개변수(__instance/__result/__state/___필드 포함)가 대상 메서드의 같은 이름·같은 타입 매개변수와 맞는지 확인합니다.
+        /// TargetMethod/TargetMethods 패치 클래스까지 포함해 검사하며, 이름이 다르거나 타입이 어긋나면 Harmony가 게임 안에서 예외를 냅니다.
         /// </summary>
         [Fact]
         public void PatchMethodParameters_MatchTargetMethodSignatures()
@@ -332,8 +376,22 @@ namespace GRC2.Tests
                 var methods = type.GetMethods(all);
                 if (classAttrs.Count == 0 && !methods.Any(m => HarmonyInfos(m).Count > 0))
                     continue;
-                if (methods.Any(m => m.Name == "TargetMethod" || m.Name == "TargetMethods"))
-                    continue;
+
+                var targetMethodResolver = FindTargetMethodResolver(methods);
+                var targetMethodsResolver = FindTargetMethodsResolver(methods);
+                List<MethodBase> customTargets = null;
+                if (targetMethodResolver != null)
+                {
+                    var single = targetMethodResolver.Invoke(null, null) as MethodBase;
+                    customTargets = single != null ? new List<MethodBase> { single } : new List<MethodBase>();
+                }
+                else if (targetMethodsResolver != null)
+                {
+                    customTargets = ((System.Collections.IEnumerable)targetMethodsResolver.Invoke(null, null))
+                        .Cast<MethodBase>()
+                        .Where(t => t != null)
+                        .ToList();
+                }
 
                 foreach (var m in methods)
                 {
@@ -344,51 +402,87 @@ namespace GRC2.Tests
                     if (!byAttr && !patchNames.Contains(m.Name))
                         continue;
 
-                    var merged = HarmonyMethod.Merge(classAttrs.Concat(HarmonyInfos(m)).ToList());
-                    if (merged.declaringType == null)
-                        continue;
-                    var target = ResolveOriginal(merged);
-                    if (target == null)
+                    IEnumerable<MethodBase> targets;
+                    if (customTargets != null)
+                    {
+                        targets = customTargets;
+                    }
+                    else
+                    {
+                        var merged = HarmonyMethod.Merge(classAttrs.Concat(HarmonyInfos(m)).ToList());
+                        if (merged.declaringType == null)
+                            continue;
+                        var singleTarget = ResolveOriginal(merged);
+                        if (singleTarget == null)
+                            continue;
+                        targets = new[] { singleTarget };
+                    }
+
+                    bool isTranspiler = m.GetCustomAttributes(typeof(HarmonyTranspiler), false).Length > 0 || m.Name == "Transpiler";
+                    if (isTranspiler)
                         continue;
 
-                    var targetParams = target.GetParameters();
-                    foreach (var p in m.GetParameters())
+                    foreach (var target in targets)
                     {
-                        var name = p.Name;
-                        checkedParams++;
-                        if (name == "__instance" || name == "__result" || name == "__state" || name == "__originalMethod"
-                            || name == "__runOriginal" || name.StartsWith("___") || name == "__args")
-                            continue;
-                        if (name.StartsWith("__") && int.TryParse(name.Substring(2), out var idx))
+                        var targetParams = target.GetParameters();
+                        foreach (var p in m.GetParameters())
                         {
-                            if (idx >= targetParams.Length)
-                                problems.Add($"{type.Name}.{m.Name}: {name} 인덱스가 대상 매개변수 수({targetParams.Length})를 넘음");
-                            continue;
+                            var name = p.Name;
+                            checkedParams++;
+                            var pType = p.ParameterType.IsByRef ? p.ParameterType.GetElementType() : p.ParameterType;
+
+                            if (name == "__instance")
+                            {
+                                if (target.IsStatic)
+                                    problems.Add($"{type.Name}.{m.Name}: 정적 메서드 {target.DeclaringType?.Name}.{target.Name}에 __instance를 선언함");
+                                else if (target.DeclaringType != null && !pType.IsAssignableFrom(target.DeclaringType))
+                                    problems.Add($"{type.Name}.{m.Name}: __instance 타입 {pType.Name}이(가) {target.DeclaringType.Name}과 호환되지 않음");
+                                continue;
+                            }
+
+                            if (name == "__result" || name == "__state" || name == "__originalMethod"
+                                || name == "__runOriginal" || name.StartsWith("___") || name == "__args")
+                                continue;
+
+                            if (name.StartsWith("__") && int.TryParse(name.Substring(2), out var idx))
+                            {
+                                if (idx >= targetParams.Length)
+                                    problems.Add($"{type.Name}.{m.Name}: {name} 인덱스가 대상 매개변수 수({targetParams.Length})를 넘음");
+                                continue;
+                            }
+
+                            var tp = targetParams.FirstOrDefault(x => x.Name == name);
+                            if (tp == null)
+                                problems.Add($"{type.Name}.{m.Name}: 매개변수 '{name}'이(가) {target.DeclaringType?.Name}.{target.Name}에 없음 (실제: {string.Join(", ", targetParams.Select(x => x.Name))})");
+                            else if ((tp.ParameterType.IsByRef ? tp.ParameterType.GetElementType() : tp.ParameterType) != pType)
+                                problems.Add($"{type.Name}.{m.Name}: 매개변수 '{name}' 타입 {p.ParameterType.Name} != 대상 {tp.ParameterType.Name}");
                         }
 
-                        var tp = targetParams.FirstOrDefault(x => x.Name == name);
-                        if (tp == null)
-                            problems.Add($"{type.Name}.{m.Name}: 매개변수 '{name}'이(가) {target.DeclaringType?.Name}.{target.Name}에 없음 (실제: {string.Join(", ", targetParams.Select(x => x.Name))})");
-                        else if (tp.ParameterType.IsByRef ? tp.ParameterType.GetElementType() != (p.ParameterType.IsByRef ? p.ParameterType.GetElementType() : p.ParameterType)
-                                                          : tp.ParameterType != (p.ParameterType.IsByRef ? p.ParameterType.GetElementType() : p.ParameterType))
-                            problems.Add($"{type.Name}.{m.Name}: 매개변수 '{name}' 타입 {p.ParameterType.Name} != 대상 {tp.ParameterType.Name}");
-                    }
+                        // __result 타입 확인
+                        var resultParam = m.GetParameters().FirstOrDefault(x => x.Name == "__result");
+                        if (resultParam != null && target is MethodInfo mi)
+                        {
+                            var rt = resultParam.ParameterType.IsByRef ? resultParam.ParameterType.GetElementType() : resultParam.ParameterType;
+                            if (!rt.IsAssignableFrom(mi.ReturnType))
+                                problems.Add($"{type.Name}.{m.Name}: __result 타입 {rt.Name}이(가) 대상 반환형 {mi.ReturnType.Name}과 호환되지 않음");
+                        }
 
-                    // __result 타입 확인
-                    var resultParam = m.GetParameters().FirstOrDefault(x => x.Name == "__result");
-                    if (resultParam != null && target is MethodInfo mi)
-                    {
-                        var rt = resultParam.ParameterType.IsByRef ? resultParam.ParameterType.GetElementType() : resultParam.ParameterType;
-                        if (rt != mi.ReturnType)
-                            problems.Add($"{type.Name}.{m.Name}: __result 타입 {rt.Name} != 대상 반환형 {mi.ReturnType.Name}");
-                    }
-
-                    // ___필드 확인
-                    foreach (var fp in m.GetParameters().Where(x => x.Name.StartsWith("___")))
-                    {
-                        var fieldName = fp.Name.Substring(3);
-                        if (AccessTools.Field(target.DeclaringType, fieldName) == null)
-                            problems.Add($"{type.Name}.{m.Name}: 필드 '{fieldName}'을(를) {target.DeclaringType?.Name}에서 찾지 못함");
+                        // ___필드 존재 및 타입 확인
+                        foreach (var fp in m.GetParameters().Where(x => x.Name.StartsWith("___")))
+                        {
+                            var fieldName = fp.Name.Substring(3);
+                            var fi = AccessTools.Field(target.DeclaringType, fieldName);
+                            if (fi == null)
+                            {
+                                problems.Add($"{type.Name}.{m.Name}: 필드 '{fieldName}'을(를) {target.DeclaringType?.Name}에서 찾지 못함");
+                            }
+                            else
+                            {
+                                var fpType = fp.ParameterType.IsByRef ? fp.ParameterType.GetElementType() : fp.ParameterType;
+                                if (!fpType.IsAssignableFrom(fi.FieldType))
+                                    problems.Add($"{type.Name}.{m.Name}: 필드 '{fieldName}' 매개변수 타입 {fpType.Name}이(가) 실제 필드 타입 {fi.FieldType.Name}과 호환되지 않음");
+                            }
+                        }
                     }
                 }
             }
@@ -414,15 +508,6 @@ namespace GRC2.Tests
                 case MethodType.Constructor: return AccessTools.DeclaredConstructor(info.declaringType, info.argumentTypes);
                 default: return AccessTools.DeclaredMethod(info.declaringType, info.methodName, info.argumentTypes);
             }
-        }
-
-        private static string FindRepoRoot()
-        {
-            var dir = new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory);
-            while (dir != null && !File.Exists(Path.Combine(dir.FullName, "GRC2.sln")))
-                dir = dir.Parent;
-            Assert.NotNull(dir);
-            return dir.FullName;
         }
     }
 }

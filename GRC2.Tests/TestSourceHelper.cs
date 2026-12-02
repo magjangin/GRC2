@@ -1,0 +1,57 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using Xunit;
+
+namespace GRC2.Tests
+{
+    /// <summary>
+    /// 소스 규칙·호환성 테스트가 공용으로 쓰는 저장소 경로·소스 열거·주석 제거 도우미입니다.
+    /// </summary>
+    internal static class TestSourceHelper
+    {
+        private static readonly Regex CommentOrStringPattern = new Regex(
+            @"(@""(?:""""|[^""])*""|""(?:\\.|[^""\\])*"")|/\*.*?\*/|//[^\n]*",
+            RegexOptions.Singleline | RegexOptions.Compiled);
+
+        private static readonly Regex NonNewlinePattern = new Regex(@"[^\n]", RegexOptions.Compiled);
+
+        public static string FindRepoRoot()
+        {
+            var dir = new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory);
+            while (dir != null && !File.Exists(Path.Combine(dir.FullName, "GRC2.sln")))
+                dir = dir.Parent;
+            Assert.NotNull(dir);
+            return dir.FullName;
+        }
+
+        public static IEnumerable<string> EnumerateModSourceFiles()
+        {
+            var modDir = Path.Combine(FindRepoRoot(), "GRC2");
+            return Directory.EnumerateFiles(modDir, "*.cs", SearchOption.AllDirectories)
+                .Where(p => !p.Contains(@"\obj\") && !p.Contains("/obj/") &&
+                            !p.Contains(@"\bin\") && !p.Contains("/bin/"));
+        }
+
+        /// <summary>
+        /// 문자열 리터럴(일반·축어적 @"...")은 보존하고 블록(/*...*/)과 줄(//...) 주석을 제거합니다.
+        /// 블록 주석 안의 줄바꿈(\n)은 유지하므로 줄 번호가 어긋나지 않습니다.
+        /// </summary>
+        public static string StripComments(string source)
+        {
+            if (string.IsNullOrEmpty(source))
+                return source;
+
+            return CommentOrStringPattern.Replace(source, m =>
+            {
+                if (m.Groups[1].Success)
+                    return m.Groups[1].Value;
+
+                // 줄바꿈만 남겨 뒤쪽 코드 줄 번호를 보존합니다.
+                return NonNewlinePattern.Replace(m.Value, string.Empty);
+            });
+        }
+    }
+}

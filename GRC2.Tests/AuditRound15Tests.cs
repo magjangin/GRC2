@@ -328,6 +328,8 @@ namespace GRC2.Tests
             }
             finally
             {
+                MusicScrollViewHooks.ResetForTest();
+                AlbumManager.ResetForTest();
                 ModLog.VerboseOverride = prevVerbose;
                 if (Directory.Exists(tempHwa)) Directory.Delete(tempHwa, true);
             }

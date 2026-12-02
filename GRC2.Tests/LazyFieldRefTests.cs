@@ -39,19 +39,14 @@ namespace GRC2.Tests
         [Fact]
         public void ModSourceDoesNotResolveGameFieldsInStaticInitializers()
         {
-            var dir = new DirectoryInfo(System.AppDomain.CurrentDomain.BaseDirectory);
-            while (dir != null && !File.Exists(Path.Combine(dir.FullName, "GRC2.sln")))
-                dir = dir.Parent;
-            Assert.NotNull(dir);
-
-            var offenders = Directory.GetFiles(Path.Combine(dir.FullName, "GRC2"), "*.cs", SearchOption.AllDirectories)
-                .Where(p => !p.Contains(@"\obj\") && !p.Contains("/obj/"))
-                .Where(p => Regex.IsMatch(File.ReadAllText(p), @"static\s+readonly\s+AccessTools\.FieldRef<"))
+            var pattern = new Regex(@"static\s+(?:readonly\s+)?AccessTools\.(?:FieldRef<|FieldRefAccess<)", RegexOptions.Compiled);
+            var offenders = TestSourceHelper.EnumerateModSourceFiles()
+                .Where(p => pattern.IsMatch(TestSourceHelper.StripComments(File.ReadAllText(p))))
                 .Select(Path.GetFileName)
                 .ToList();
 
             Assert.True(offenders.Count == 0,
-                "static readonly AccessTools.FieldRef 대신 LazyFieldRef를 쓰세요: " + string.Join(", ", offenders));
+                "정적 초기화에서 AccessTools.FieldRef/FieldRefAccess 대신 LazyFieldRef를 쓰세요: " + string.Join(", ", offenders));
         }
     }
 }
