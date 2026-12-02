@@ -18,11 +18,19 @@ namespace GRC2.Harmony
     /// 홀드 노트(cFairyHoldNoteWork)는 이 패치가 적용되지 않습니다. 이 노트들은 이미 고유한
     /// 커서 추종/곡선 이동 로직을 갖고 있어 "직선으로 내려오는 노트"라는 전제가 맞지 않습니다.
     /// </summary>
-    [HarmonyPatch(typeof(cNotecWorkBase), "simulate")]
     public static class NoteSwayPatch
     {
-        [HarmonyPostfix]
-        private static void Postfix(cNotecWorkBase __instance, int currentSample)
+        [HarmonyPatch(typeof(cNotecWorkBase), "simulate")]
+        private static class SimulatePatch
+        {
+            [HarmonyPostfix]
+            private static void Postfix(cNotecWorkBase __instance, int currentSample)
+            {
+                ApplySway(__instance, currentSample);
+            }
+        }
+
+        private static void ApplySway(cNotecWorkBase __instance, int currentSample)
         {
             if (!CustomKeySettings.NoteSway || ReferenceEquals(__instance, null))
                 return;

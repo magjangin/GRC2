@@ -49,22 +49,32 @@ SceneDetector.OnInitializeMelon()
 
 ## 패치 선언 방식
 
-대상이 하나인 클래스는 클래스에 직접 특성을 붙입니다.
+대상이 하나뿐이어도 최상위 클래스에는 특성을 붙이지 않고, 게임 메서드마다 중첩
+`private static class <원본메서드명>Patch`를 둡니다(2026-12-02 통일, 규칙은
+[`GRC2/Harmony/README.md`](../../GRC2/Harmony/README.md)의 "패치 작성 규칙").
 
 ```csharp
-[HarmonyPatch(typeof(cMusicSelectArtWork), "requestSetArtworkSprite")]
 public static class ArtWorkPatch
 {
-    [HarmonyPrefix]
-    public static void RequestSetArtworkSpritePrefix(ref Sprite useSprite)
+    [HarmonyPatch(typeof(cMusicSelectArtWork), "requestSetArtworkSprite")]
+    private static class RequestSetArtworkSpritePatch
+    {
+        [HarmonyPrefix]
+        private static void Prefix(ref Sprite useSprite)
+        {
+            RequestSetArtworkSpritePrefix(ref useSprite);
+        }
+    }
+
+    private static void RequestSetArtworkSpritePrefix(ref Sprite useSprite)
     {
         // 패치 본문
     }
 }
 ```
 
-한 기능 클래스가 여러 게임 메서드를 다룰 때는 대상별 중첩 패치
-클래스를 두고 기존 처리 메서드로 위임합니다.
+한 기능 클래스가 여러 게임 메서드를 다룰 때도 같은 방식으로 대상별 중첩 패치
+클래스를 두고 처리 메서드로 위임합니다.
 
 ```csharp
 [HarmonyPatch(typeof(cMusicSelectSceneUIUpdater), "backToPreScreen")]

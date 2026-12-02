@@ -10,10 +10,29 @@ namespace GRC2.Harmony
     /// <summary>
     /// 원본 noticeChangedMusic 완료 후 커스텀 선택 상태와 프리뷰를 동기화합니다.
     /// </summary>
-    [HarmonyPatch(typeof(cMusicSelectSceneUIUpdater), "noticeChangedMusic")]
     public static class AudioClipPatch
     {
         private static soRythmGameMusicDataMap.MusicID? _lastHandledMusicId;
+
+        [HarmonyPatch(typeof(cMusicSelectSceneUIUpdater), "noticeChangedMusic")]
+        private static class NoticeChangedMusicPatch
+        {
+            [HarmonyPrefix]
+            private static void Prefix(
+                cMusicSelectSceneUIUpdater __instance,
+                soRythmGameMusicDataMap.MusicID nextMusicID)
+            {
+                NoticeChangedMusicPrefix(__instance, nextMusicID);
+            }
+
+            [HarmonyPostfix]
+            private static void Postfix(
+                cMusicSelectSceneUIUpdater __instance,
+                soRythmGameMusicDataMap.MusicID nextMusicID)
+            {
+                NoticeChangedMusicPostfix(__instance, nextMusicID);
+            }
+        }
 
         private static bool IsAlreadyHandledCustomSong(soRythmGameMusicDataMap.MusicID nextMusicID)
         {
@@ -28,8 +47,7 @@ namespace GRC2.Harmony
         /// 원본이 실행되기 전에 음소거를 풀어 clip을 돌려놓습니다. 커스텀 곡이면 postfix에서 다시 음소거합니다.
         /// 이미 처리된 같은 커스텀 곡의 중복 호출이면 음소거 유지 코루틴을 끊지 않도록 건너뜁니다.
         /// </summary>
-        [HarmonyPrefix]
-        public static void NoticeChangedMusicPrefix(
+        private static void NoticeChangedMusicPrefix(
             cMusicSelectSceneUIUpdater __instance,
             soRythmGameMusicDataMap.MusicID nextMusicID)
         {
@@ -58,8 +76,7 @@ namespace GRC2.Harmony
             _lastHandledMusicId = null;
         }
 
-        [HarmonyPostfix]
-        public static void NoticeChangedMusicPostfix(
+        private static void NoticeChangedMusicPostfix(
             cMusicSelectSceneUIUpdater __instance,
             soRythmGameMusicDataMap.MusicID nextMusicID)
         {
