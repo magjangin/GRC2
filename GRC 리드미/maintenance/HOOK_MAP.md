@@ -389,6 +389,43 @@ Removal risk:
 
 - long titles are cut again; nothing else depends on it.
 
+### Custom songs filter (music select filter window)
+
+Owner files:
+
+- `GRC2/Harmony/CustomSeriesFilterPatch.cs`
+- `GRC2/Core/GameCompatibility.cs` (enum contracts `FilterMethodKind.Sorce_Series`,
+  `FilterMethod_Series.VARAETY`, `cUICommonSelectableUIManager.SelectMoveDirection`)
+
+Patched game targets:
+
+- `IntiCreates.cMusicSelectSortAndFilterUIWindowManager.requestOpenWindow` (prefix):
+  when `firstFilterMap` is not null (music select, not the gallery), clones the
+  last series button (`フィルター/作品/GVA`) once as `GRC2_CustomSeriesFilter`,
+  registers its toggle as index `CustomValue` in the series layer, links
+  keyboard navigation (Left/Right/Up/Bottom) and replaces the clone's
+  `gui_changeFilterEnable_*` persistent call with `gui_changeFilterEnable_Sorce(CustomValue)`.
+  The game's own `requestSetOnDirect` then lights the clone when the saved value
+  is `CustomValue`.
+- `IntiCreates.cMusicSelectScrollView.doFilterMusicList` (postfix): when the
+  call changed the list (`__result`) and the series slot is `CustomValue`,
+  removes every cell whose `musicID` is outside `CustomMusicIdRegistry`'s range.
+
+Purpose:
+
+- adds a "추가 곡 / カスタム / 自定义 / 自定義 / Custom" item to the series row of
+  the filter tab, so only custom charts are listed.
+- `CustomValue` = largest `FilterMethod_Series` value + 1 (4 in Build `13530823`).
+  The game's series lambda returns `false` (keep everything) for unknown values,
+  so the postfix does all the filtering; the value is saved with the filter map.
+
+Removal risk:
+
+- a save that still holds series = 4 shows no lit series toggle and the full
+  list (the game ignores the unknown value); nothing breaks.
+- if the game adds a series value, `CustomValue` moves up by itself; a saved 4
+  would then mean the new game series.
+
 ### Credit text (artist, lyricist, composer, arranger, charter, CD, game)
 
 Owner file:
@@ -803,6 +840,15 @@ of the current source baseline:
   replaces it, so the manifest is currently writable)
 
 ## Cleanup Log
+
+### 2026-12-02 (custom songs filter, after v0.8.10)
+
+- Added `CustomSeriesFilterPatch` (2 hooks, patched methods 44 → 46). In-game check on the `hwa` copy: button appears at the right end of the series row, pressing it lights only the custom toggle, closing shows custom songs only (filter label "유"), reopening keeps it lit, and choosing 미지정 restores the full list. Keyboard navigation was wired but not pressed in game.
+
+### 2026-12-02 (patch style unification, after v0.8.10)
+
+- Every Harmony patch is now a nested `private static class <TargetMethod>Patch` with `Prefix`/`Postfix`/`Finalizer` methods; top-level classes no longer carry `[HarmonyPatch]`. Converted: `ArtWorkPatch`, `AudioClipPatch` (`noticeChangedMusic`), `BgaCrossfadePatch`, `JudgePerfectPatch`, `JudgmentBarPatch`, `MusicScrollViewHooks`, `NoteArrayHooks`, `NoteSwayPatch`, `ResultSceneUpdaterPatch` (`initializePreFade`), `SongTitleMarqueePatch`, `BgmGameEndMonitor`. Hook targets, priorities and behavior are unchanged; `GRC2.Tests/PatchConventionTests` enforces the rule.
+- Verified against a fresh ilspycmd 11.2 dump of Build `13530823`: all 29 `Assembly-CSharp` targets exist with a single overload, and injected parameter names match. `JudgePerfectPatch` comment corrected (`cFairyHoldMiddleNoteWork` calls base only on its first judgment; `cOptionLanePreviewNoteWork` is an empty preview override).
 
 ### 2026-12-02 (18th–21st audits, v0.8.7–v0.8.10)
 

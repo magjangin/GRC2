@@ -182,6 +182,15 @@ namespace GRC2.Core
                 // 일시정지 상태 및 곡 출처 분류(SceneDetector·MusicScrollViewHooks, R16).
                 EnumContract(gameAsm, "IntiCreates.cRythmGamePauseMenuHud+State", "Active", 2),
                 EnumContract(gameAsm, "IntiCreates.soRythmGameMusicDataMap+SorceTitleID", "OTHER", 7),
+                // 곡 선택 시리즈 필터(CustomSeriesFilterPatch). 커스텀 값은 FilterMethod_Series 최댓값 + 1(현재 4)이라
+                // 게임이 시리즈 값을 늘리면 세이브에 남은 커스텀 값의 뜻이 바뀔 수 있어 확인합니다.
+                EnumContract(gameAsm, "IntiCreates.cMusicSelectScrollView+FilterMethodKind", "Sorce_Series", 1),
+                EnumContract(gameAsm, "IntiCreates.cMusicSelectScrollView+FilterMethod_Series", "VARAETY", 3),
+                // 커스텀 필터 버튼의 키보드/패드 이동 연결(CustomSeriesFilterPatch).
+                EnumContract(gameAsm, "IntiCreates.cUICommonSelectableUIManager+SelectMoveDirection", "Left", 0),
+                EnumContract(gameAsm, "IntiCreates.cUICommonSelectableUIManager+SelectMoveDirection", "Right", 1),
+                EnumContract(gameAsm, "IntiCreates.cUICommonSelectableUIManager+SelectMoveDirection", "Up", 2),
+                EnumContract(gameAsm, "IntiCreates.cUICommonSelectableUIManager+SelectMoveDirection", "Bottom", 3),
             };
         }
 

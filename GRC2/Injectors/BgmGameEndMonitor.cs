@@ -118,7 +118,6 @@ namespace GRC2.Injectors
     /// 지역 변수로 캡처하므로, 원본 IEnumerator의 첫 MoveNext() 전에 ApplyTargetTime을
     /// 호출해야 커스텀 종료 시간이 반영됩니다.
     /// </summary>
-    [HarmonyPatch(typeof(cRythmGameManager), "coMonitorGameEnd")]
     internal static class BgmGameEndMonitor
     {
         private const float TimingWaitTimeout = 15f;
@@ -141,11 +140,20 @@ namespace GRC2.Injectors
             }
         }
 
+        [HarmonyPatch(typeof(cRythmGameManager), "coMonitorGameEnd")]
+        private static class CoMonitorGameEndPatch
+        {
+            [HarmonyPostfix]
+            private static void Postfix(cRythmGameManager __instance, ref IEnumerator __result)
+            {
+                MonitorGameEndPostfix(__instance, ref __result);
+            }
+        }
+
         /// <summary>
         /// IEnumerator 팩터리의 반환값을 감싸되 원본 자체는 건너뛰지 않습니다.
         /// </summary>
-        [HarmonyPostfix]
-        public static void MonitorGameEndPostfix(cRythmGameManager __instance, ref IEnumerator __result)
+        private static void MonitorGameEndPostfix(cRythmGameManager __instance, ref IEnumerator __result)
         {
             try
             {

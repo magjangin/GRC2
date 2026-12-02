@@ -22,6 +22,17 @@
 - 패치 클래스를 잘게 나눌수록 업데이트 때 꺼지는 범위가 작아집니다(같은 클래스의 Prefix/Postfix는 함께 꺼짐).
 - 특성 판정은 `Helpers/HarmonyPatchClasses.IsPatchClass` 하나만 씁니다(클래스별 적용과 참조 점검이 같은 기준).
 
+## 패치 작성 규칙 (2026-12-02 통일)
+
+모든 패치가 한 가지 모양을 따릅니다. `GRC2.Tests/PatchConventionTests`가 이 규칙을 검사합니다.
+
+- **최상위 `public static class 기능명`** 에는 상태, 도우미, 다른 곳에서 부르는 API만 둡니다. 최상위 클래스에는 `[HarmonyPatch]`를 붙이지 않습니다.
+- **게임 메서드 하나당 중첩 `private static class <원본메서드명>Patch`** 하나를 두고, 여기에 `[HarmonyPatch(typeof(대상), "메서드")]`를 붙입니다.
+- 패치 메서드 이름은 `Prefix` / `Postfix` / `Finalizer`(동적 대상이면 `TargetMethods`)만 쓰고 `private static`으로 둡니다.
+- 본문이 짧으면 중첩 클래스 안에 그대로 쓰고, 길거나 테스트·다른 코드가 부르는 로직은 바깥 메서드(예: `InitializePreFadePrefix`)로 두고 위임합니다.
+- 같은 게임 메서드를 여러 기능이 패치할 때(`createAllNote` ×3, `onJudgeMent` ×2, `initializePreFade` ×2)는 순서와 무관하게 작성합니다. 순서가 필요하면 `JudgmentBarPatch`처럼 `[HarmonyPriority]`로 밝힙니다.
+- 파일·클래스 이름(`*Patch`, `*Hooks`, `SteamApiHijacker`)은 로그 태그, 문서, 테스트가 그 이름을 쓰므로 바꾸지 않았습니다. 새 파일은 `기능명Patch.cs`로 짓습니다.
+
 ## 파일 구성
 
 `Harmony/` 아래에는 게임 메서드에 붙는 `[HarmonyPatch]` 클래스와, 그 패치가

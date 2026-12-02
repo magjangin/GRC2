@@ -20,7 +20,6 @@ namespace GRC2.Harmony
     /// - 슬라이드 끝: 판정 범위(300~450ms)가 막대(탭 BAD 경계)보다 훨씬 넓어 라벨만 띄웁니다.
     /// 나머지(탭, 플릭, 롱노트 시작)는 막대에 틱을 찍습니다.
     /// </summary>
-    [HarmonyPatch(typeof(cNotecWorkBase), "onJudgeMent")]
     public static class JudgmentBarPatch
     {
         // 두 플래그 모두 각 override가 base.onJudgeMent 호출 뒤에 켜므로, 베이스의 Postfix에서는 이번 호출 전 값이 보입니다.
@@ -47,16 +46,25 @@ namespace GRC2.Harmony
             _rangeSource = null;
         }
 
-        /// <summary>AllPerfect(JudgePerfectPatch)가 등급을 PERFECT로 바꾸기 전에 실제 등급을 잡아 둡니다.</summary>
-        [HarmonyPrefix]
-        [HarmonyPriority(Priority.First)]
-        private static void Prefix(cNotecWorkBase.OnJudgeParam judgeParam, out JudgeType __state)
+        [HarmonyPatch(typeof(cNotecWorkBase), "onJudgeMent")]
+        private static class OnJudgeMentPatch
         {
-            __state = judgeParam != null ? judgeParam.judgeType : JudgeType.INVALID;
+            /// <summary>AllPerfect(JudgePerfectPatch)가 등급을 PERFECT로 바꾸기 전에 실제 등급을 잡아 둡니다.</summary>
+            [HarmonyPrefix]
+            [HarmonyPriority(Priority.First)]
+            private static void Prefix(cNotecWorkBase.OnJudgeParam judgeParam, out JudgeType __state)
+            {
+                __state = judgeParam != null ? judgeParam.judgeType : JudgeType.INVALID;
+            }
+
+            [HarmonyPostfix]
+            private static void Postfix(cNotecWorkBase __instance, cNotecWorkBase.OnJudgeParam judgeParam, JudgeType __state)
+            {
+                ReportJudgment(__instance, judgeParam, __state);
+            }
         }
 
-        [HarmonyPostfix]
-        private static void Postfix(cNotecWorkBase __instance, cNotecWorkBase.OnJudgeParam judgeParam, JudgeType __state)
+        private static void ReportJudgment(cNotecWorkBase __instance, cNotecWorkBase.OnJudgeParam judgeParam, JudgeType __state)
         {
             if (!CustomKeySettings.EnableJudgmentBar || judgeParam == null || !BgmBgaInjector.IsPlayScene())
                 return;

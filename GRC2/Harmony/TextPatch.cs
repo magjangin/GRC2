@@ -214,8 +214,3 @@ namespace GRC2.Harmony
         }
     }
 }
-
-
-
-
-

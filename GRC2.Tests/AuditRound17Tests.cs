@@ -19,9 +19,16 @@ namespace GRC2.Tests
         [Fact]
         public void ResultSceneUpdaterPatch_HasFinalizerAndCoLoadAssetsPatch()
         {
-            var finalizer = typeof(ResultSceneUpdaterPatch).GetMethod(
+            Assert.NotNull(typeof(ResultSceneUpdaterPatch).GetMethod(
                 "InitializePreFadeFinalizer",
-                BindingFlags.Public | BindingFlags.Static);
+                BindingFlags.Public | BindingFlags.Static));
+
+            var preFadePatch = typeof(ResultSceneUpdaterPatch).GetNestedType(
+                "InitializePreFadePatch",
+                BindingFlags.NonPublic);
+            Assert.NotNull(preFadePatch);
+            Assert.Equal("initializePreFade", preFadePatch.GetCustomAttribute<HarmonyPatch>().info.methodName);
+            var finalizer = preFadePatch.GetMethod("Finalizer", BindingFlags.NonPublic | BindingFlags.Static);
             Assert.NotNull(finalizer);
             Assert.NotNull(finalizer.GetCustomAttribute<HarmonyFinalizer>());
 
