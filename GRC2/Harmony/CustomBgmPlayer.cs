@@ -25,7 +25,6 @@ namespace GRC2.Harmony
         private static readonly Helpers.RecentKeys CacheOrder = new Helpers.RecentKeys(MaxCachedClips, StringComparer.OrdinalIgnoreCase);
 
         private static AudioSource _customBgmAudioSource;
-        private static GameObject _customBgmGameObject;
         private static UnityWebRequest _activeRequest;
         private static string _currentPath;
         private static int _requestVersion;
@@ -152,10 +151,10 @@ namespace GRC2.Harmony
                 return;
             }
 
-            _customBgmGameObject = new GameObject("CustomPreviewBGM");
-            UnityEngine.Object.DontDestroyOnLoad(_customBgmGameObject);
+            var customBgmGameObject = new GameObject("CustomPreviewBGM");
+            UnityEngine.Object.DontDestroyOnLoad(customBgmGameObject);
 
-            _customBgmAudioSource = _customBgmGameObject.AddComponent<AudioSource>();
+            _customBgmAudioSource = customBgmGameObject.AddComponent<AudioSource>();
             _customBgmAudioSource.playOnAwake = false;
             _customBgmAudioSource.loop = true;
             _customBgmAudioSource.volume = 1f;

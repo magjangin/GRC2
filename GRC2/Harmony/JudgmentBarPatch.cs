@@ -1,5 +1,6 @@
 using GRC2.Core;
 using GRC2.Helpers;
+using GRC2.Injectors;
 using HarmonyLib;
 using IntiCreates;
 using IntiCreates.RythmGame;
@@ -57,7 +58,7 @@ namespace GRC2.Harmony
         [HarmonyPostfix]
         private static void Postfix(cNotecWorkBase __instance, cNotecWorkBase.OnJudgeParam judgeParam, JudgeType __state)
         {
-            if (!CustomKeySettings.EnableJudgmentBar || judgeParam == null)
+            if (!CustomKeySettings.EnableJudgmentBar || judgeParam == null || !BgmBgaInjector.IsPlayScene())
                 return;
 
             try

@@ -20,8 +20,7 @@ namespace GRC2.Harmony
     [HarmonyPatch(typeof(cRythmGameResultSceneUpdater), "initializePreFade")]
     public static class ResultSceneUpdaterPatch
     {
-        private static readonly LazyFieldRef<cRythmGameResultSceneUpdater, cRythmGameResultSceneManageObject.InitializeParam> SceneInitParamRef =
-            new LazyFieldRef<cRythmGameResultSceneUpdater, cRythmGameResultSceneManageObject.InitializeParam>("mSceneInitializeParam");
+        private static soRythmGameMusicDataMap.MusicID? _activeTemplateMusicId;
 
         private static readonly LazyFieldRef<cRythmGameResultSceneUpdater, cUIMusicLVLoopImage> MusicLvUiRef =
             new LazyFieldRef<cRythmGameResultSceneUpdater, cUIMusicLVLoopImage>("mMusicLVUI");
@@ -45,6 +44,7 @@ namespace GRC2.Harmony
             out soRythmGameMusicDataMap.MusicID? __state)
         {
             __state = null;
+            _activeTemplateMusicId = null;
             try
             {
                 if (sceneInitParam == null || !CustomAssetManager.IsCustomChartSelected())
@@ -55,8 +55,10 @@ namespace GRC2.Harmony
                     return;
 
                 // 결과 화면 Retry 시 mSceneInitializeParam.musicData를 그대로 FairyModeScene으로
-                // 넘기므로, 세이브 갱신이 끝난 뒤 Postfix에서 템플릿 원본 ID로 되돌릴 수 있게 기억해 둡니다.
+                // 넘기므로, 세이브 갱신이 끝난 뒤 Finalizer에서 템플릿 원본 ID로 되돌릴 수 있게 기억해 둡니다.
+                // 또한 coLoadAssets 코루틴 시작 시 구조체 복사본의 id도 템플릿으로 되돌릴 수 있게 보관합니다.
                 __state = sceneInitParam.musicData.id;
+                _activeTemplateMusicId = __state;
                 sceneInitParam.musicData.id = customMusicId.Value;
             }
             catch (Exception ex)
@@ -68,7 +70,7 @@ namespace GRC2.Harmony
         [HarmonyPostfix]
         public static void InitializePreFadePostfix(
             cRythmGameResultSceneUpdater __instance,
-            soRythmGameMusicDataMap.MusicID? __state)
+            cRythmGameResultSceneManageObject.InitializeParam sceneInitParam)
         {
             try
             {
@@ -78,31 +80,38 @@ namespace GRC2.Harmony
                 MelonLogger.Msg("[ResultSceneUpdaterPatch] initializePreFade 후킹 진입");
 
                 ApplyMusicNameText(__instance);
-                ApplyDifficultyLevel(__instance);
+                ApplyDifficultyLevel(__instance, sceneInitParam);
                 QueueArtwork(__instance);
             }
             catch (Exception ex)
             {
                 ErrorLogger.LogException(ex, "[ResultSceneUpdaterPatch]", "InitializePreFadePostfix 오류");
             }
-            finally
-            {
-                RestoreTemplateMusicId(__instance, __state);
-            }
         }
 
-        private static void RestoreTemplateMusicId(
-            cRythmGameResultSceneUpdater updater,
+        /// <summary>
+        /// initializePreFade 중간에 예외가 나더라도 sceneInitParam.musicData.id를 템플릿 원본 ID로 복원해
+        /// Retry 시 Addressables 키 조회 실패가 나지 않도록 Finalizer로 보장합니다.
+        /// </summary>
+        [HarmonyFinalizer]
+        public static void InitializePreFadeFinalizer(
+            cRythmGameResultSceneManageObject.InitializeParam sceneInitParam,
+            soRythmGameMusicDataMap.MusicID? __state)
+        {
+            _activeTemplateMusicId = null;
+            RestoreTemplateMusicId(sceneInitParam, __state);
+        }
+
+        internal static void RestoreTemplateMusicId(
+            cRythmGameResultSceneManageObject.InitializeParam sceneInitParam,
             soRythmGameMusicDataMap.MusicID? originalTemplateId)
         {
-            if (updater == null || !originalTemplateId.HasValue || !SceneInitParamRef.IsAvailable)
+            if (sceneInitParam == null || !originalTemplateId.HasValue)
                 return;
 
             try
             {
-                var sceneInitParam = SceneInitParamRef[updater];
-                if (sceneInitParam != null)
-                    sceneInitParam.musicData.id = originalTemplateId.Value;
+                sceneInitParam.musicData.id = originalTemplateId.Value;
             }
             catch (Exception ex)
             {
@@ -110,21 +119,38 @@ namespace GRC2.Harmony
             }
         }
 
+        internal static void RestoreCoLoadAssetsMusicId(ref soRythmGameMusicDataMap.MusicData musicData)
+        {
+            if (_activeTemplateMusicId.HasValue)
+            {
+                musicData.id = _activeTemplateMusicId.Value;
+            }
+        }
+
+        [HarmonyPatch(typeof(cRythmGameResultSceneUpdater), "coLoadAssets")]
+        private static class CoLoadAssetsPatch
+        {
+            [HarmonyPrefix]
+            private static void Prefix(ref soRythmGameMusicDataMap.MusicData musicData)
+            {
+                RestoreCoLoadAssetsMusicId(ref musicData);
+            }
+        }
+
         /// <summary>
         /// 실제로 플레이한 난이도 "하나"의 레벨 숫자만 mMusicLVUI.setLV(int)로 덮어씁니다.
         /// (기존 ResultSceneInjector 폴백은 4개 난이도를 모두 이어붙여 mDifficultyText에 덮어쓰는 버그가 있었음)
         /// </summary>
-        private static void ApplyDifficultyLevel(cRythmGameResultSceneUpdater updater)
+        private static void ApplyDifficultyLevel(
+            cRythmGameResultSceneUpdater updater,
+            cRythmGameResultSceneManageObject.InitializeParam sceneInitParam)
         {
             try
             {
                 var songInfo = AlbumManager.GetCurrentSongInfo();
                 if (songInfo?.DifficultyNumbers == null || songInfo.DifficultyNumbers.Count == 0) return;
 
-                if (!SceneInitParamRef.IsAvailable || !MusicLvUiRef.IsAvailable) return;
-
-                var sceneInitParam = SceneInitParamRef[updater];
-                if (sceneInitParam == null) return;
+                if (sceneInitParam == null || !MusicLvUiRef.IsAvailable) return;
 
                 int difficultyIndex = (int)sceneInitParam.difficulty;
                 if (difficultyIndex < 0 || difficultyIndex >= SongInfo.DifficultyKeys.Length) return;
