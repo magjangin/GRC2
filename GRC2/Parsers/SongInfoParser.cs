@@ -31,19 +31,20 @@ namespace GRC2.Parsers
         };
 
         private static readonly char[] DifficultySeparators = { ',', '，', '|', ';' };
+        private static readonly char[] KeyValueSeparators = { ':', '=', '：' };
 
         private static readonly Regex TitleRegex =
-            new Regex(@"^#?(곡\s*제목|곡명|제목|title|name)\s*[:=：\s]\s*(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+            new Regex(@"^#?(곡\s*제목|곡명|제목|title|name)(?>\s*[:=：]\s*|\s+)(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         private static readonly Regex DifficultyRegex =
-            new Regex(@"^#?(난이도|difficulty|level)\s*[:=：\s]\s*(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+            new Regex(@"^#?(난이도|difficulty|level)(?>\s*[:=：]\s*|\s+)(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         private static readonly Regex CharacterRegex =
-            new Regex(@"^#?(캐릭터|character|artistid)\s*[:=：\s]\s*(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+            new Regex(@"^#?(캐릭터|character|artistid)(?>\s*[:=：]\s*|\s+)(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         private static readonly Regex DifficultyNumberRegex =
-            new Regex(@"^#?(easy|normal|hard|expert)\s*[:=：\s]\s*([0-9]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+            new Regex(@"^#?(easy|normal|hard|expert)(?>\s*[:=：]\s*|\s+)([0-9]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         private static Regex CreditPattern(string keys)
         {
-            return new Regex(@"^#?(" + keys + @")\s*[:=：\s]\s*(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+            return new Regex(@"^#?(" + keys + @")(?>\s*[:=：]\s*|\s+)(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         }
 
         /// <summary>
@@ -126,8 +127,9 @@ namespace GRC2.Parsers
             int commentIndex = trimmed.IndexOf("//", StringComparison.Ordinal);
             if (commentIndex >= 0)
             {
-                // 키=값 구분자(:, =, ：) 뒤의 값 영역에 등장하는 "//"(예: "Chronomia // Lime", URL)은 보존합니다.
-                int sepIndex = trimmed.IndexOfAny(new[] { ':', '=', '：' });
+                // 키=값 구분자(:, =, ：) 뒤의 값 영역에 등장하는 "//"(예: "Chronomia // Lime", URL)은 보존하고,
+                // 구분자가 없거나 구분자 앞의 "//"는 기존 호환성(AuditRound7Tests)대로 인라인 주석으로 잘라냅니다.
+                int sepIndex = trimmed.IndexOfAny(KeyValueSeparators);
                 if (sepIndex < 0 || commentIndex < sepIndex)
                     trimmed = trimmed.Substring(0, commentIndex).Trim();
             }
@@ -142,7 +144,7 @@ namespace GRC2.Parsers
             var titleMatch = TitleRegex.Match(trimmedLine);
             if (titleMatch.Success)
             {
-                songInfo.Title = titleMatch.Groups[2].Value.Trim().Normalize(System.Text.NormalizationForm.FormC);
+                songInfo.Title = titleMatch.Groups[2].Value.Trim();
                 ModLog.Verbose($"[SongInfoParser] 곡 제목 파싱: '{songInfo.Title}'");
                 return;
             }
@@ -168,7 +170,7 @@ namespace GRC2.Parsers
             var characterMatch = CharacterRegex.Match(trimmedLine);
             if (characterMatch.Success)
             {
-                songInfo.Character = characterMatch.Groups[2].Value.Trim().Normalize(System.Text.NormalizationForm.FormC);
+                songInfo.Character = characterMatch.Groups[2].Value.Trim();
                 ModLog.Verbose($"[SongInfoParser] 캐릭터(ArtistID): {songInfo.Character}");
                 return;
             }

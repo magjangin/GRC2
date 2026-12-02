@@ -126,7 +126,7 @@ namespace GRC2.Builders
                 return;
             }
 
-            _noteLookupCache = new Dictionary<(int Sample, int Lane, bool IsLeft, int TypeKey), BmsNote>();
+            _noteLookupCache = new Dictionary<(int Sample, int Lane, bool IsLeft, int TypeKey), BmsNote>(bmsNotes.Count);
             _cachedBmsNotes = bmsNotes;
 
             foreach (var note in bmsNotes)

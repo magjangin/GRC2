@@ -37,7 +37,7 @@ namespace GRC2.Builders
             }
             else
             {
-                // 기본값: CENTER_MIDDLE (홀드 끝 노트용)
+                // 기본값: CENTER_MIDDLE (터치·홀드 끝 노트 등)
                 directionIndexValue = NoteDirectionIndex.CENTER_MIDDLE;
             }
 
