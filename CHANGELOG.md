@@ -4,6 +4,19 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.0] - 2026-12-05
+
+### 곡 선택 필터 "커스텀 곡" 항목과 내장 fallback 한글 글꼴
+
+- **곡 선택 필터 창에 "커스텀 곡" 버튼 추가.** "시리즈" 줄 끝에 마지막 시리즈 버튼을 복제한 버튼을 붙이고, 누르면 커스텀 MusicID 범위 안의 곡만 보입니다. 키보드 이동·토글 연결을 포함하며 갤러리는 제외합니다(`Harmony/CustomSeriesFilterPatch.cs`, 값 = `FilterMethod_Series` 최댓값 + 1 = 4).
+- **게임 글꼴에 없는 한글이 맑은 고딕으로 튀던 문제 해결.** 게임 한국어 글꼴(FOTK-YDBackjaeM, 942자 정적 아틀라스)과 가장 닮은 무료 글꼴 Sunflower Light(Google Fonts, SIL OFL 1.1)를 DLL에 넣고, 처음 실행할 때 `UserData\GRC2\fonts\`에 글꼴과 라이선스를 꺼내 `hwa/fonts` 다음·윈도우 글꼴 앞 순서로 TMP 전역 fallback에 붙입니다. 한자·가나가 없는 글꼴이라 중국어·일본어는 기존 글꼴이 그대로 그립니다. DLL은 약 1MB가 됩니다.
+- **Harmony 패치 형식 통일.** 모든 패치를 `private static class <대상메서드>Patch` 중첩 클래스로 바꿨습니다. 대상·우선순위·동작은 그대로이며 `PatchConventionTests`가 규칙을 강제합니다.
+
+### 검증
+
+- 게임 PC에서 클린 빌드(경고 0)·단위 테스트 통과.
+- `hwa` 사본에서 인게임 확인: 커스텀 곡 버튼 표시·선택·커스텀 곡만 표시·다시 열기 유지·미지정 복귀, `fallback 폰트 6/6개 준비`, 필터 라벨 "커스텀 곡"의 "텀"이 튀지 않음. **미확인:** 곡 제목 등 다른 화면의 한글 fallback 모양.
+
 ## [0.8.10] - 2026-12-02
 
 ### 빌드·배포 도구 안정화 및 문서 일괄 현행화
