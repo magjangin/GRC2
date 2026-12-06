@@ -240,8 +240,10 @@ namespace GRC2.Parsers
 
                 // 2단계: 노트 데이터 파싱
                 var unmappedNoteValues = new BmsNoteDataParser.UnmappedNoteValues();
-                ParseNotes(lines, notes, baseBpm, bpmIndexTable, bpmChanges, noteValueWidth, measureLengths, measureStartTicks, unmappedNoteValues);
+                var ignoredChannelNotes = new BmsNoteDataParser.IgnoredChannelNotes();
+                ParseNotes(lines, notes, baseBpm, bpmIndexTable, bpmChanges, noteValueWidth, measureLengths, measureStartTicks, unmappedNoteValues, ignoredChannelNotes);
                 ReportUnmappedNoteValues(unmappedNoteValues, sourceName);
+                ReportIgnoredChannelNotes(ignoredChannelNotes, sourceName);
 
                 // 노트 순서 무결성 보장: 마디 정의가 뒤섞인 파일이라도 Tick 순으로 정렬 (P30).
                 // 같은 Tick의 노트(동시 노트)는 파일 순서를 지켜야 하므로 안정 정렬을 씁니다(P34: List.Sort는 순서를 뒤섞음).
@@ -409,6 +411,19 @@ namespace GRC2.Parsers
             SafeLogWarning($"[BmsParser] {sourceName}: 레인 채널에 노트 종류 표(01~0A, 11~1B)에 없는 값이 {unmapped.Count}개 있어 일반 노트로 읽었습니다(첫 값 {unmapped.FirstToken}). 의도한 것이 아니면 차트를 확인하세요.");
         }
 
+        /// <summary>
+        /// 게임 레인이 없는 연주 채널(1P 13·17·19, 2P 21~29, 롱노트 51~59·61~69)의 노트는 버립니다(E7).
+        /// 예전에는 아무 로그 없이 버려져, 다른 레인에 잘못 찍었거나 롱노트 채널로 배치한 노트가 왜 빠졌는지 알 수 없었습니다.
+        /// 노트 종류 표 값(01~0A, 11~1B)만 세므로 2P 채널의 BGM 표시(<c>#00021:0I</c>)로는 경고하지 않습니다.
+        /// </summary>
+        private static void ReportIgnoredChannelNotes(BmsNoteDataParser.IgnoredChannelNotes ignored, string sourceName)
+        {
+            if (ignored == null || ignored.Count == 0)
+                return;
+            SafeLogWarning($"[BmsParser] {sourceName}: 게임 레인이 없는 채널({string.Join(", ", ignored.Channels)})에 노트 값(01~0A, 11~1B)이 {ignored.Count}개 있어 버렸습니다. " +
+                "레인 채널은 16·11·12(왼쪽)와 14·15·18(오른쪽)이고, 홀드는 같은 레인에 02(시작)·19(끝)로 찍습니다.");
+        }
+
         private static void ReportStops(BmsStops stops, string sourceName)
         {
             if (stops.Count > 0)
@@ -493,7 +508,8 @@ namespace GRC2.Parsers
             int noteValueWidth,
             Dictionary<int, float> measureLengths = null,
             float[] measureStartTicks = null,
-            BmsNoteDataParser.UnmappedNoteValues unmappedNoteValues = null)
+            BmsNoteDataParser.UnmappedNoteValues unmappedNoteValues = null,
+            BmsNoteDataParser.IgnoredChannelNotes ignoredChannelNotes = null)
         {
             int currentMeasure = 0;
 
@@ -514,7 +530,11 @@ namespace GRC2.Parsers
                     bool isBpmChannel = channel == 0x03 || channel == 0x08;
                     bool isNoteChannel = BmsNoteDataParser.ChannelToLaneMap.ContainsKey(channel);
                     if (!isBpmChannel && !isNoteChannel)
+                    {
+                        if (ignoredChannelNotes != null && BmsNoteDataParser.IsIgnoredPlayableChannel(channel))
+                            ignoredChannelNotes.AddLine(channel, trimmed.Substring(measureMatch.Length), noteValueWidth);
                         continue;
+                    }
 
                     var data = trimmed.Substring(measureMatch.Length).Trim();
 
