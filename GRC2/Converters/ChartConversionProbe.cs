@@ -30,8 +30,13 @@ namespace GRC2.Converters
             public int LastFlagCount;
             public int FirstSample;
             public int LastSample;
-            /// <summary>모든 노트의 시각·종류·레인·방향·끝 노트 시각을 차례로 섞은 FNV-1a 해시.</summary>
+            /// <summary>
+            /// 모든 노트의 시각·종류·레인·방향·끝 노트 시각·턴 방향을 차례로 섞은 FNV-1a 해시.
+            /// 턴 방향(<c>turnDireciton</c>)은 2026-12-06(29차 감사)에 넣었습니다. 그전에는 페어리 회전 방향이 바뀌어도 지문이 같았습니다.
+            /// </summary>
             public ulong Checksum;
+            /// <summary>페어리(시작) 노트의 턴 방향 이름을 순서대로 쉼표로 이은 것(테스트용).</summary>
+            public string FairyTurns = "";
             /// <summary>게임에 넘기면 안 되는 상태(시각 역순, 0 이하 시각, 끝 노트 없는 홀드·페어리, 끝이 시작보다 이름 등).</summary>
             public readonly List<string> Violations = new List<string>();
 
@@ -44,8 +49,13 @@ namespace GRC2.Converters
         /// <summary>BMS 본문을 파싱하고 게임 노트로 변환해 요약합니다.</summary>
         internal static Summary Run(string bmsText)
         {
-            var notes = BmsParser.ParseBmsText(bmsText);
-            var summary = new Summary { BmsNoteCount = notes.Count };
+            return RunNotes(BmsParser.ParseBmsText(bmsText));
+        }
+
+        /// <summary>이미 파싱된(또는 테스트가 만든) 노트 목록을 변환해 요약합니다. 목록은 SceneDetector 캐시처럼 여러 번 넘길 수 있습니다.</summary>
+        internal static Summary RunNotes(List<BmsNote> notes)
+        {
+            var summary = new Summary { BmsNoteCount = notes?.Count ?? 0 };
             var converted = BmsNoteConverter.ConvertBmsNotesToNoteCreateData(notes);
             if (converted == null)
                 return summary;
@@ -73,6 +83,7 @@ namespace GRC2.Converters
             }
 
             var typeCounts = new SortedDictionary<int, int>();
+            var fairyTurns = new StringBuilder();
             summary.NoteCount = notes.Length;
             int previous = int.MinValue;
 
@@ -122,6 +133,12 @@ namespace GRC2.Converters
                 Mix((int)note.subLaneID);
                 Mix((int)note.directionIndex);
                 Mix(end != null ? end.perfectSample : -1);
+                Mix((int)note.turnDireciton);
+                if (note.noteTypeID == NoteTypeId.Fairy)
+                {
+                    if (fairyTurns.Length > 0) fairyTurns.Append(',');
+                    fairyTurns.Append(note.turnDireciton.ToString());
+                }
             }
 
             if (notes.Length > 0)
@@ -139,6 +156,7 @@ namespace GRC2.Converters
                 sb.Append(pair.Key.ToString(CultureInfo.InvariantCulture)).Append(':').Append(pair.Value.ToString(CultureInfo.InvariantCulture));
             }
             summary.TypeCounts = sb.ToString();
+            summary.FairyTurns = fairyTurns.ToString();
             summary.Checksum = hash;
         }
     }

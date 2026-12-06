@@ -77,6 +77,17 @@ namespace GRC2.Builders
                 : TurnDirection.Right;
         }
 
+        /// <summary>
+        /// 변환 단계에서 대체로 짝지은 페어리(파싱 때 짝을 못 찾은 시작)에 끝 노트(1A/1B)의 턴 방향을 줍니다(2026-12-06, 29차 감사, H5).
+        /// 예전에는 대체 짝을 캐시된 BmsNote에 써 넣어, 첫 변환은 기본 방향이고 두 번째 변환부터 끝 노트 방향이 되었습니다.
+        /// </summary>
+        public static void ApplyFairyEndTurn(FairyNoteEditorLoader.NoteCreateData startNoteData, BmsNote fairyEnd)
+        {
+            if (startNoteData == null || fairyEnd == null || fairyEnd.Type != NoteType.FairyEnd || !fairyEnd.Direction.HasValue)
+                return;
+            startNoteData.turnDireciton = ToTurnDirection(fairyEnd.Direction.Value);
+        }
+
         private static TurnDirection ToTurnDirection(NoteDirection direction)
         {
             return direction == NoteDirection.Left ? TurnDirection.Left : TurnDirection.Right;
