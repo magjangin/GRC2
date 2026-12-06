@@ -19,7 +19,8 @@ namespace GRC2.Parsers
         // #BPM: 140 및 #BPM : 140 콜론 표기를 허용하고, 원자 그룹으로 구분자 백트래킹을 막습니다.
         private static readonly Regex BpmRegex = new Regex(@"^#BPM(?>\s*:\s*|\s+)(\S+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         // #BPMxx 뒤의 콜론은 있어도 되고 없어도 됩니다(표준은 공백 구분, E1).
-        private static readonly Regex BpmIndexRegex = new Regex(@"^#BPM([0-9A-Fa-f]{2})(?>\s*:\s*|\s+)(\S+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        // 인덱스 xx는 표준대로 36진수(01~ZZ)입니다. 예전에는 16진수만 받아 #BPM0G~#BPMZZ 정의가 조용히 버려졌습니다(E6).
+        private static readonly Regex BpmIndexRegex = new Regex(@"^#BPM([0-9A-Za-z]{2})(?>\s*:\s*|\s+)(\S+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         // [0-9]인 이유: .NET의 \d는 전각·아랍 숫자 같은 유니코드 숫자도 잡아 int.Parse가 던지고, 그러면 파일의 노트를
         // 전부 버립니다(2026-11-25, SourceRulesTests가 \d를 막음).
         private static readonly Regex MeasureRegex = new Regex(@"^#([0-9]{3})([0-9]{2}):", RegexOptions.Compiled);
@@ -235,7 +236,9 @@ namespace GRC2.Parsers
                 var measureStartTicks = measureLengths.Count > 0 ? BuildMeasureStartTicks(measureLengths, 1000) : null;
 
                 // 2단계: 노트 데이터 파싱
-                ParseNotes(lines, notes, baseBpm, bpmIndexTable, bpmChanges, noteValueWidth, measureLengths, measureStartTicks);
+                var unmappedNoteValues = new BmsNoteDataParser.UnmappedNoteValues();
+                ParseNotes(lines, notes, baseBpm, bpmIndexTable, bpmChanges, noteValueWidth, measureLengths, measureStartTicks, unmappedNoteValues);
+                ReportUnmappedNoteValues(unmappedNoteValues, sourceName);
 
                 // 노트 순서 무결성 보장: 마디 정의가 뒤섞인 파일이라도 Tick 순으로 정렬 (P30).
                 // 같은 Tick의 노트(동시 노트)는 파일 순서를 지켜야 하므로 안정 정렬을 씁니다(P34: List.Sort는 순서를 뒤섞음).
@@ -354,7 +357,7 @@ namespace GRC2.Parsers
                     var bpmMatch = BpmIndexRegex.Match(trimmed);
                     if (bpmMatch.Success)
                     {
-                        var bpmIndex = Convert.ToInt32(bpmMatch.Groups[1].Value, 16);
+                        var bpmIndex = BmsNoteDataParser.ParseBase36Index(bpmMatch.Groups[1].Value);
                         if (TryParseBpm(bpmMatch.Groups[2].Value, out var bpmValue))
                         {
                             bpmIndexTable[bpmIndex] = bpmValue;
@@ -388,6 +391,17 @@ namespace GRC2.Parsers
                 : measure;
             float multiplier = measureLengths != null && measureLengths.TryGetValue(measure, out float length) ? length : 1.0f;
             return startTick + positionInMeasure * multiplier;
+        }
+
+        /// <summary>
+        /// 노트 종류 표(01~0A, 11~1B)에 없는 레인 값은 일반 노트로 읽습니다. 36진 토큰(0G~ZZ)이 v0.9.7부터 노트가 되므로(E6),
+        /// 예컨대 BGM용 키(#WAV0I)를 레인에 잘못 찍은 차트는 그 자리에 노트가 생깁니다. 차트를 고칠 수 있게 한 번 알립니다.
+        /// </summary>
+        private static void ReportUnmappedNoteValues(BmsNoteDataParser.UnmappedNoteValues unmapped, string sourceName)
+        {
+            if (unmapped == null || unmapped.Count == 0)
+                return;
+            SafeLogWarning($"[BmsParser] {sourceName}: 레인 채널에 노트 종류 표(01~0A, 11~1B)에 없는 값이 {unmapped.Count}개 있어 일반 노트로 읽었습니다(첫 값 {unmapped.FirstToken}). 의도한 것이 아니면 차트를 확인하세요.");
         }
 
         private static void ReportStops(BmsStops stops, string sourceName)
@@ -473,7 +487,8 @@ namespace GRC2.Parsers
             List<BpmChange> bpmChanges,
             int noteValueWidth,
             Dictionary<int, float> measureLengths = null,
-            float[] measureStartTicks = null)
+            float[] measureStartTicks = null,
+            BmsNoteDataParser.UnmappedNoteValues unmappedNoteValues = null)
         {
             int currentMeasure = 0;
 
@@ -514,7 +529,7 @@ namespace GRC2.Parsers
                     // 노트 채널 처리 (11-12, 14-16, 18)
                     if (isNoteChannel)
                     {
-                        var parsedNotes = BmsNoteDataParser.ParseNoteData(currentMeasure, channel, data, noteValueWidth, startTick, lengthMultiplier);
+                        var parsedNotes = BmsNoteDataParser.ParseNoteData(currentMeasure, channel, data, noteValueWidth, startTick, lengthMultiplier, unmappedNoteValues);
                         // ⚡ 파싱된 노트에 BaseBpm 설정 (매칭 시간 오차 범위 계산용)
                         foreach (var note in parsedNotes)
                         {
@@ -527,7 +542,7 @@ namespace GRC2.Parsers
         }
 
         /// <summary>
-        /// BPM 변화 처리. 채널 03은 값(16진수)이 BPM 자체이고, 채널 08은 값이 #BPMxx 표의 인덱스입니다(E1).
+        /// BPM 변화 처리. 채널 03은 값(16진수)이 BPM 자체이고, 채널 08은 값이 #BPMxx 표의 인덱스(36진수, E6)입니다(E1).
         /// 04·05·06·07은 BGA 채널이라 BPM 변화가 아닙니다. 예전에는 이 채널들도 BPM 인덱스로 읽었습니다.
         /// </summary>
         private static void ProcessBpmChange(
@@ -541,7 +556,8 @@ namespace GRC2.Parsers
         {
             if (channel != 0x03 && channel != 0x08) return;
 
-            var values = BmsNoteDataParser.ParseHexData(data);
+            // 채널 03만 16진수입니다. 채널 08 인덱스는 #BPMxx 정의와 같이 36진수로 읽습니다(E6).
+            var values = channel == 0x03 ? BmsNoteDataParser.ParseHexData(data) : BmsNoteDataParser.ParseBase36Data(data);
             var measureLength = values.Count;
             if (measureLength == 0) return;
 
@@ -562,7 +578,7 @@ namespace GRC2.Parsers
                     // 미정의 #BPMxx 인덱스일 때 baseBpm으로 리셋하면 선행 변속 타이밍이 모두 어긋나므로 경고 후 건너뜁니다.
                     if (bpmIndexTable == null || !bpmIndexTable.TryGetValue(value, out bpmValue))
                     {
-                        SafeLogWarning($"[BmsParser] 마디 {currentMeasure} 채널 08에서 정의되지 않은 #BPM{value:X2} 인덱스를 참조해 건너뜁니다.");
+                        SafeLogWarning($"[BmsParser] 마디 {currentMeasure} 채널 08에서 정의되지 않은 #BPM{BmsNoteDataParser.FormatBase36(value)} 인덱스를 참조해 건너뜁니다.");
                         continue;
                     }
                 }
