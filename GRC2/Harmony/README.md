@@ -50,7 +50,7 @@
 ## 이 폴더 밖에 있는 패치
 
 `Injectors/BgmGameEndMonitor.cs`의 `BgmGameEndMonitor`만 예외로
-`cRythmGameManager.coMonitorGameEnd` 패치를 직접 들고 있습니다. 이 패치는
+`cRythmGameManager.coMonitorGameEnd`·`cFairyModeNotesManager.countAllJudgeNum`(v0.9.9, B2) 패치를 직접 들고 있습니다. 이 패치들은
 BGM 주입이 계산한 종료 시각(`BgmFinishTimePolicy`)을 쓰는 모니터 상태와 같은 파일에서
 주고받기 때문에 떼어내면 오히려 한 기능이 두 파일로 쪼개집니다.
 
