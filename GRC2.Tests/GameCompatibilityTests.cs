@@ -252,12 +252,12 @@ namespace GRC2.Tests
 
         private static string StripComments(string source) => TestSourceHelper.StripComments(source);
 
-        private static MethodInfo FindTargetMethodResolver(MethodInfo[] methods) =>
+        internal static MethodInfo FindTargetMethodResolver(MethodInfo[] methods) =>
             methods.FirstOrDefault(m =>
                 m.GetParameters().Length == 0 &&
                 (m.Name == "TargetMethod" || m.GetCustomAttributes(typeof(HarmonyTargetMethod), false).Length > 0));
 
-        private static MethodInfo FindTargetMethodsResolver(MethodInfo[] methods) =>
+        internal static MethodInfo FindTargetMethodsResolver(MethodInfo[] methods) =>
             methods.FirstOrDefault(m =>
                 m.GetParameters().Length == 0 &&
                 (m.Name == "TargetMethods" || m.GetCustomAttributes(typeof(HarmonyTargetMethods), false).Length > 0));
@@ -491,7 +491,7 @@ namespace GRC2.Tests
             Assert.True(problems.Count == 0, "패치 매개변수 불일치:" + Environment.NewLine + string.Join(Environment.NewLine, problems));
         }
 
-        private static System.Collections.Generic.List<HarmonyMethod> HarmonyInfos(MemberInfo member)
+        internal static System.Collections.Generic.List<HarmonyMethod> HarmonyInfos(MemberInfo member)
         {
             return member.GetCustomAttributes(typeof(HarmonyAttribute), false)
                 .Cast<HarmonyAttribute>()
@@ -499,7 +499,7 @@ namespace GRC2.Tests
                 .ToList();
         }
 
-        private static MethodBase ResolveOriginal(HarmonyMethod info)
+        internal static MethodBase ResolveOriginal(HarmonyMethod info)
         {
             switch (info.methodType)
             {
