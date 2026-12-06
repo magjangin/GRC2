@@ -25,6 +25,9 @@ namespace GRC2.Parsers
         // 전부 버립니다(2026-11-25, SourceRulesTests가 \d를 막음).
         private static readonly Regex MeasureRegex = new Regex(@"^#([0-9]{3})([0-9]{2}):", RegexOptions.Compiled);
         private static readonly Regex WavKeyRegex = new Regex(@"^#WAV([0-9A-Fa-f]{2,3})(?:\s|:)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        // 36진 3자리 키(#WAV0GZ)도 3자리로 봅니다(2026-12-06, 30차 감사, E6b). #WAVCMD처럼 같은 모양의 다른 명령과 구분하려고
+        // 값이 오디오 파일 이름(.wav/.ogg/.mp3/.flac)일 때만 셉니다. 16진 3자리 키는 위 정규식이 값과 상관없이 잡습니다(예전 동작 그대로).
+        private static readonly Regex WavKey3Base36Regex = new Regex(@"^#WAV[0-9A-Za-z]{3}(?>\s*:\s*|\s+)\S.*\.(?:wav|ogg|mp3|flac)\s*$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         private static readonly Regex TitleHeaderRegex = new Regex(@"^#TITLE(?>\s*:\s*|\s+)(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         private static readonly Regex ArtistHeaderRegex = new Regex(@"^#ARTIST(?>\s*:\s*|\s+)(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
@@ -296,6 +299,8 @@ namespace GRC2.Parsers
 
                 var wavMatch = WavKeyRegex.Match(trimmed);
                 if (wavMatch.Success && wavMatch.Groups[1].Value.Length == 3)
+                    return 3;
+                if (WavKey3Base36Regex.IsMatch(trimmed))
                     return 3;
             }
 

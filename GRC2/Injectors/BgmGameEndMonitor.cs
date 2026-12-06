@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using GRC2.Core;
 using GRC2.Helpers;
@@ -15,7 +16,7 @@ namespace GRC2.Injectors
     /// </summary>
     internal static class BgmFinishTimeManager
     {
-        private static readonly LazyFieldRef<cFairyModeNotesManager, FairyNoteEditorLoader.NoteCreateData[]> NoteArrayRef =
+        internal static readonly LazyFieldRef<cFairyModeNotesManager, FairyNoteEditorLoader.NoteCreateData[]> NoteArrayRef =
             new LazyFieldRef<cFairyModeNotesManager, FairyNoteEditorLoader.NoteCreateData[]>("mFairyNoteCreateDataArray");
 
         private static float _targetFinishTime = 0f;
@@ -137,6 +138,79 @@ namespace GRC2.Injectors
             catch (Exception ex)
             {
                 ModLog.WarningThrottled("bgm-end-reset", $"[BgmGameEndMonitor] 종료 시간 초기화 오류: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// 전체 노트 수를 셀 때만 페이드 끝 샘플을 마지막 노트까지 늘렸다가 되돌립니다(2026-12-06, 30차 감사, 알려진_문제 B2).
+        /// 원본 순서: <c>initializeScoreAndKudos</c>(→ <c>countAllJudgeNum</c>)가 먼저, 모드의 종료 시각 보정(<c>coMonitorGameEnd</c>)이 나중입니다.
+        /// 그래서 템플릿 곡의 페이드 끝 뒤 노트가 총수에서 빠져, 올퍼펙트 점수 보정이 곡 도중에 일어나거나 점수·쿠도스 배점이 틀어질 수 있었습니다.
+        /// 원본에서 이 값을 읽는 곳은 노트 총수 계산과 종료 감시뿐이고, 종료 감시는 모드가 따로 덮어쓰므로 계산이 끝나면 원래 값으로 둡니다.
+        /// MusicData는 플레이마다 JSON에서 새로 읽는 개별 객체라 원곡에 번지지 않습니다.
+        /// </summary>
+        [HarmonyPatch(typeof(cFairyModeNotesManager), "countAllJudgeNum")]
+        private static class CountAllJudgeNumPatch
+        {
+            private const int NoChange = int.MinValue;
+
+            [HarmonyPrefix]
+            private static void Prefix(cFairyModeNotesManager __instance, out int __state)
+            {
+                __state = NoChange;
+                try
+                {
+                    if (__instance == null ||
+                        !BgmBgaInjector.IsPlayScene() ||
+                        !CustomAssetManager.ShouldInjectCustomContent() ||
+                        !BgmFinishTimeManager.NoteArrayRef.IsAvailable)
+                    {
+                        return;
+                    }
+
+                    var musicData = __instance.getNoteMusicData();
+                    var notes = BgmFinishTimeManager.NoteArrayRef[__instance];
+                    if (musicData == null || notes == null || notes.Length == 0)
+                        return;
+
+                    var samples = new List<int>(notes.Length);
+                    for (int i = 0; i < notes.Length; i++)
+                    {
+                        if (notes[i] != null)
+                            samples.Add(notes[i].perfectSample);
+                    }
+
+                    int original = musicData.musicFadeOutEndSample;
+                    int required = BgmFinishTimePolicy.FadeEndCoveringAllNotes(original, samples, out int excluded);
+                    if (required == original)
+                        return;
+
+                    musicData.musicFadeOutEndSample = required;
+                    __state = original;
+                    MelonLogger.Msg(
+                        $"[BgmGameEndMonitor] 전체 노트 수 계산: 템플릿 곡의 페이드 끝({NoteSampleTime.ToSeconds(original):F3}초) 뒤 노트 {excluded}개도 세도록 계산 동안만 늘립니다.");
+                }
+                catch (Exception ex)
+                {
+                    ModLog.WarningThrottled("judge-count-fade", $"[BgmGameEndMonitor] 전체 노트 수 보정 실패(원본 계산 그대로): {ex.Message}");
+                }
+            }
+
+            [HarmonyFinalizer]
+            private static void Finalizer(cFairyModeNotesManager __instance, int __state)
+            {
+                if (__state == NoChange || __instance == null)
+                    return;
+
+                try
+                {
+                    var musicData = __instance.getNoteMusicData();
+                    if (musicData != null)
+                        musicData.musicFadeOutEndSample = __state;
+                }
+                catch (Exception ex)
+                {
+                    ModLog.WarningThrottled("judge-count-fade-restore", $"[BgmGameEndMonitor] 페이드 끝 샘플 원복 실패: {ex.Message}");
+                }
             }
         }
 

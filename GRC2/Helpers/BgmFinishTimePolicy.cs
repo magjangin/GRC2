@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace GRC2.Helpers
 {
@@ -41,6 +42,33 @@ namespace GRC2.Helpers
                 ClampedToAudioLength = clampedToAudioLength;
                 LastNoteBeyondAudio = lastNoteBeyondAudio;
             }
+        }
+
+        /// <summary>
+        /// 원본 <c>cFairyModeNotesManager.countAllJudgeNum</c>은 <c>perfectSample &gt; musicFadeOutEndSample</c>인 노트를 전체 노트 수(<c>mAllJudgeCount</c>)에서 뺍니다.
+        /// 플레이 씬의 MusicData는 템플릿 곡의 것이고, 모드의 종료 시각 보정은 그 뒤(<c>coMonitorGameEnd</c>)에야 적용되므로
+        /// 템플릿 곡보다 긴 커스텀 차트는 뒷부분 노트가 총수에서 빠졌습니다(2026-12-06, 30차 감사, 알려진_문제 B2).
+        /// 모든 노트(시작 샘플)를 세는 데 필요한 페이드 끝 샘플을 돌려줍니다. 이미 다 덮으면 <paramref name="fadeEnd"/> 그대로이고,
+        /// <paramref name="excluded"/>는 원래 값으로 셌다면 빠졌을 노트 수입니다.
+        /// </summary>
+        public static int FadeEndCoveringAllNotes(int fadeEnd, IReadOnlyList<int> noteSamples, out int excluded)
+        {
+            excluded = 0;
+            int required = fadeEnd;
+            if (noteSamples == null)
+                return fadeEnd;
+
+            for (int i = 0; i < noteSamples.Count; i++)
+            {
+                int sample = noteSamples[i];
+                if (sample <= fadeEnd)
+                    continue;
+                excluded++;
+                if (sample > required)
+                    required = sample;
+            }
+
+            return required;
         }
 
         public static FadeSampleWindow CalculateFadeSamples(

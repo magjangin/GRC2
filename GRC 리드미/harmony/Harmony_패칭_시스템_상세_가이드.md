@@ -102,7 +102,7 @@ private static class BackToPreScreenPatch
 | 노트 배열 | `NoteArrayHooks.cs` | `cFairyModeNotesManager.createAllNote` |
 | 커버/텍스트 | `ArtWorkPatch.cs`, `TextPatch.cs` | `cMusicSelectArtWork`, Unity UI/TMP text setter |
 | 결과 화면 | `ResultSceneUpdaterPatch.cs` | `cRythmGameResultSceneUpdater.initializePreFade` |
-| 게임 종료 | `Injectors/BgmGameEndMonitor.cs` | `cRythmGameManager.coMonitorGameEnd` |
+| 게임 종료 | `Injectors/BgmGameEndMonitor.cs` | `cRythmGameManager.coMonitorGameEnd`, `cFairyModeNotesManager.countAllJudgeNum`(노트 총수 계산 동안 페이드 끝 보정, B2) |
 | BGA 크로스페이드 | `BgaCrossfadePatch.cs` | `cPlayMovieSceneManager.requestPlay` |
 | 오토플레이/판정/기록 차단 | `AutoPlayPatch.cs`, `JudgePerfectPatch.cs`, `RecordBlockPatch.cs` | `cFairyModeNotesManager`, `cNotecWorkBase.onJudgeMent`, `cRythmGameResultSceneUpdater`, `sSaveDataDirector.requestGameDataSaveToFile` |
 | 판정바/연출 | `JudgmentBarPatch.cs`, `NoteSwayPatch.cs`, `NoteSpeedChaosPatch.cs` | `cNotecWorkBase.onJudgeMent`/`simulate`/`getNoteSpeed`, `createAllNote` |
