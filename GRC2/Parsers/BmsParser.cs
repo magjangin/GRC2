@@ -220,7 +220,6 @@ namespace GRC2.Parsers
                 // #RANDOM/#IF 분기를 풀어 고른 분기만 남깁니다. 예전에는 모든 분기의 노트가 겹쳐 들어갔습니다(E4).
                 lines = BmsControlFlow.Apply(lines, out var controlFlow);
                 ReportControlFlow(controlFlow, sourceName);
-                ReportUnsupportedStops(lines, sourceName);
 
                 var bpmChanges = new List<BpmChange>();
                 var bpmIndexTable = new Dictionary<int, float>(); // #BPM01: 140 등 인덱스→BPM 값
@@ -249,7 +248,7 @@ namespace GRC2.Parsers
                 FairyNoteProcessor.MatchFairyNotes(notes);
 
                 // 5단계: 시간 계산
-                CalculateNoteTimes(notes, baseFreq, bpmChanges);
+                CalculateNoteTimes(notes, baseFreq, bpmChanges, lines, measureLengths, measureStartTicks, sourceName);
 
                 // 6단계: 페어리 노트 2차 보정 (시간 기반)
                 FairyNoteProcessor.ReconcileFairyNotes(notes);
@@ -381,36 +380,22 @@ namespace GRC2.Parsers
                 SafeLogMsg(message);
         }
 
-        /// <summary>
-        /// #STOP(채널 09)은 지원하지 않습니다. 정지 시간만큼 뒤 노트가 일찍 나오므로 조용히 버리지 않고 알립니다(E4).
-        /// </summary>
-        internal static int CountStopEvents(string[] lines)
+        /// <summary>마디·마디 안 위치(0~1)를 tick으로 바꿉니다. ParseNotes·ProcessBpmChange와 같은 식이라 같은 위치면 같은 값이 나옵니다.</summary>
+        private static float TickOf(int measure, float positionInMeasure, Dictionary<int, float> measureLengths, float[] measureStartTicks)
         {
-            int count = 0;
-            if (lines == null)
-                return 0;
-            foreach (var line in lines)
-            {
-                if (string.IsNullOrEmpty(line))
-                    continue;
-                string trimmed = line.TrimStart();
-                if (trimmed.Length < 7 || trimmed[0] != '#' || trimmed[4] != '0' || trimmed[5] != '9' || trimmed[6] != ':' || !IsMeasureDataLine(trimmed))
-                    continue;
-                var values = BmsNoteDataParser.ParseHexData(trimmed.Substring(7).Trim());
-                foreach (var value in values)
-                {
-                    if (value != 0)
-                        count++;
-                }
-            }
-            return count;
+            float startTick = measureStartTicks != null && measure >= 0 && measure < measureStartTicks.Length
+                ? measureStartTicks[measure]
+                : measure;
+            float multiplier = measureLengths != null && measureLengths.TryGetValue(measure, out float length) ? length : 1.0f;
+            return startTick + positionInMeasure * multiplier;
         }
 
-        private static void ReportUnsupportedStops(string[] lines, string sourceName)
+        private static void ReportStops(BmsStops stops, string sourceName)
         {
-            int stops = CountStopEvents(lines);
-            if (stops > 0)
-                SafeLogWarning($"[BmsParser] {sourceName}: #STOP(채널 09) {stops}개는 지원하지 않아 무시합니다. 정지 뒤의 노트가 정지 시간만큼 일찍 나옵니다.");
+            if (stops.Count > 0)
+                SafeLogMsg($"[BmsParser] {sourceName}: #STOP {stops.Count}개 반영(정지 합계 {stops.TotalSeconds.ToString("F3", CultureInfo.InvariantCulture)}초).");
+            if (stops.UndefinedReferences > 0)
+                SafeLogWarning($"[BmsParser] {sourceName}: 채널 09가 정의되지 않은 #STOPxx를 {stops.UndefinedReferences}번 가리켜 그 정지는 건너뜁니다.");
         }
 
         private static void SafeLogMsg(string message)
@@ -598,16 +583,29 @@ namespace GRC2.Parsers
         /// <summary>
         /// 노트 시간 계산
         /// </summary>
-        private static void CalculateNoteTimes(List<BmsNote> notes, float baseFreq, List<BpmChange> bpmChanges)
+        private static void CalculateNoteTimes(
+            List<BmsNote> notes,
+            float baseFreq,
+            List<BpmChange> bpmChanges,
+            string[] lines,
+            Dictionary<int, float> measureLengths,
+            float[] measureStartTicks,
+            string sourceName)
         {
             // BPM 변화 리스트를 안정 정렬하고(이미 정렬돼 있거나 비어 있으면 할당 0),
             // 변화마다의 누적 시간을 미리 계산해 노트마다 이분 탐색합니다(P8).
             StableSort.SortInPlace(bpmChanges, (a, b) => a.Tick.CompareTo(b.Tick));
             var timeline = new BpmTimeline(baseFreq, bpmChanges);
 
+            // #STOP: 정지 위치보다 뒤의 노트를 정지 시간만큼 늦춥니다(E5). 정지가 없으면 모든 노트에 0을 더해 결과가 그대로입니다.
+            var stops = BmsStops.Build(lines,
+                (measure, position) => TickOf(measure, position, measureLengths, measureStartTicks),
+                timeline.FreqAt);
+            ReportStops(stops, sourceName);
+
             foreach (var note in notes)
             {
-                note.Time = timeline.ToSeconds(note.Tick);
+                note.Time = timeline.ToSeconds(note.Tick) + stops.SecondsBefore(note.Tick);
 
                 // Duration이 Tick 단위로 저장되어 있다면 Time 단위로 변환
                 if (note.Duration > 0 && (note.Type == NoteType.Hold || note.Type == NoteType.Fairy))
@@ -615,7 +613,7 @@ namespace GRC2.Parsers
                     // EndNote가 연결되어 있으면 EndNote.Tick을 직접 사용해 부동소수 왕복 오차를 피합니다.
                     var startTime = note.Time;
                     var endTick = note.EndNote != null ? note.EndNote.Tick : (note.Tick + note.Duration);
-                    var endTime = timeline.ToSeconds(endTick);
+                    var endTime = timeline.ToSeconds(endTick) + stops.SecondsBefore(endTick);
                     note.Duration = endTime - startTime;
                 }
             }
