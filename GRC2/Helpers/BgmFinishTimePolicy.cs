@@ -20,18 +20,26 @@ namespace GRC2.Helpers
             public readonly int ScreenFadeEnd;
             public readonly bool ClampedToAudioLength;
 
+            /// <summary>
+            /// 마지막 노트 자체가 오디오 끝 도달 한계를 넘어 노트가 잘리는지(2026-12-06, P41). <see cref="ClampedToAudioLength"/>는 BGM 길이만으로도
+            /// 켜집니다(시작 오프셋이 0.25초 여유보다 작으면 거의 매 곡). 예전에는 그때마다 "마지막 노트가 넘었다"는 경고를 찍어 실제 문제와 구분이 안 됐습니다.
+            /// </summary>
+            public readonly bool LastNoteBeyondAudio;
+
             public FadeSampleWindow(
                 int musicFadeStart,
                 int musicFadeEnd,
                 int screenFadeStart,
                 int screenFadeEnd,
-                bool clampedToAudioLength)
+                bool clampedToAudioLength,
+                bool lastNoteBeyondAudio = false)
             {
                 MusicFadeStart = musicFadeStart;
                 MusicFadeEnd = musicFadeEnd;
                 ScreenFadeStart = screenFadeStart;
                 ScreenFadeEnd = screenFadeEnd;
                 ClampedToAudioLength = clampedToAudioLength;
+                LastNoteBeyondAudio = lastNoteBeyondAudio;
             }
         }
 
@@ -48,6 +56,8 @@ namespace GRC2.Helpers
 
             int endSample = desiredEnd;
             bool clamped = false;
+            int lastNoteSample = SafeToSample(safeLastNote);
+            bool lastNoteBeyond = false;
 
             if (clipSamples > 0)
             {
@@ -60,6 +70,7 @@ namespace GRC2.Helpers
                         endSample = reachableLimit;
                         clamped = true;
                     }
+                    lastNoteBeyond = lastNoteSample > reachableLimit;
                 }
                 else
                 {
@@ -70,6 +81,7 @@ namespace GRC2.Helpers
                         endSample = reachableLimit;
                         clamped = true;
                     }
+                    lastNoteBeyond = lastNoteSample > reachableLimit;
                 }
             }
 
@@ -86,7 +98,8 @@ namespace GRC2.Helpers
                 endSample,
                 screenFadeStart,
                 endSample,
-                clamped);
+                clamped,
+                lastNoteBeyond);
         }
 
         private static float SanitizeNonNegative(float seconds)
