@@ -1,0 +1,7 @@
+# 실제 커스텀 곡 차트의 파싱→변환 지문(ChartGoldenTests, 알려진_문제 R18).
+# 형식: BMS SHA-256<TAB>폴더/파일<TAB>지문. 의도적으로 변환을 바꾸면 테스트 실패 메시지의 새 줄로 교체합니다.
+49698c849d99154c6cfe52c57a8a6ea25fb5195a17769fbba791bf5cf49dfe68	shut up/hwa2.bms	bms=361 notes=349 types=0:298,1:39,2:2,3:10 connected=12 simul=69 last=348 first=278710 end=6555483 sum=406e2df325fff739
+6f39e7291c65561502bbc6989d2700eca017458824a65845044684ddfde0defb	みむかわナイストライ/hwa2.bms	bms=487 notes=484 types=0:415,1:66,3:3 connected=3 simul=150 last=483 first=274286 end=8891429 sum=cf962b528a29255c
+75ae93045f8dd06aa85df7e5fd9a166d9e71e0d427301f5dc39619d93cbcd505	zero two/hwa2.bms	bms=573 notes=558 types=0:438,1:105,2:3,3:12 connected=15 simul=166 last=557 first=270000 end=9450000 sum=c23731d084a55162
+9abd4cb2d04f1ff6e3ad01f3bbbc45ed14ae8b2e6d8fd0755fee019d340cf7fb	どりーむもーど/hwa2.bms	bms=362 notes=358 types=0:290,1:64,3:4 connected=4 simul=51 last=357 first=171940 end=6684179 sum=9ccf82cc7f47a5f8
+a60ee9773ced76d401328b4f6b53d6b8e0455324dbaf7dc02c731f3e45383c3a	summertime (Arrange ver.)/hwa2.bms	bms=227 notes=224 types=0:192,1:29,3:3 connected=3 simul=16 last=223 first=276480 end=6912000 sum=0d0509d8944fc7e4
