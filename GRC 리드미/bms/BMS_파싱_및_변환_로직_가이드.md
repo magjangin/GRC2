@@ -1,7 +1,7 @@
 # BMS 파싱 및 변환 개요 (차트 작성 가이드)
 
 BMS 차트가 게임 노트가 되기까지의 흐름을 한눈에 보고, 차트를 만들 때 지켜야 할 규칙을 정리합니다.
-세부 구현은 아래 세 문서로 나뉩니다. (2026-12-02 v0.8.8 코드 기준)
+세부 구현은 아래 세 문서로 나뉩니다. (2026-12-06 v0.9.11 코드 기준)
 
 | 문서 | 내용 |
 |------|------|
@@ -43,7 +43,9 @@ cFairyModeNotesManager.createAllNote [prefix: NoteArrayHooks]
 | 15 | 오른쪽 레인 2 | `Right` / `Lane_2` |
 | 18 | 오른쪽 레인 3 | `Right` / `Lane_3` |
 
-13, 17 등 다른 채널의 노트는 무시됩니다.
+그 밖의 채널은 레인이 없어 버립니다. 1P 13·17·19, 2P 21~29, 롱노트 채널 51~59·61~69에 **노트 종류 표 값(01~0A, 11~1B)**이 있으면
+차트마다 한 번 `게임 레인이 없는 채널(…)에 노트 값 … 버렸습니다` 경고가 찍힙니다(v0.9.11, [알려진_문제.md](../maintenance/알려진_문제.md) E7).
+지금 차트들처럼 2P 채널 21에 `0I`(music.ogg)를 찍어 에디터에서 BGM을 듣는 표시는 노트 값이 아니라서 경고하지 않습니다.
 
 ### 노트 값 (WAV 번호)
 
@@ -80,7 +82,7 @@ cFairyModeNotesManager.createAllNote [prefix: NoteArrayHooks]
 
 ## 로그로 확인하기
 
-게임 시작 시 앨범마다 요약이 찍힙니다.
+곡을 플레이하려고 들어갈 때(그 차트를 처음 파싱하거나 파일이 바뀌었을 때) 요약이 찍힙니다. 게임 시작 때는 현재 곡만 요약 없이 파싱합니다(P6).
 
 ```
 === BMS 파일 파싱 결과 ===
@@ -97,7 +99,7 @@ cFairyModeNotesManager.createAllNote [prefix: NoteArrayHooks]
 
 ## 테스트
 
-`GRC2.Tests`에 파서 순수 함수 테스트가 있습니다(3자리 WAV 폭, 16진수 파싱, BPM 없는 시간 계산, 불리언 설정 파싱, `info.txt` 크레딧 줄).
+`GRC2.Tests`에 파서 순수 함수 테스트(3자리 WAV 폭, 36진수 키, BPM·정지·분기, `info.txt` 크레딧 줄 등)와 실제 hwa 차트 골든 테스트(`ChartGoldenTests`)가 있습니다.
 
 ```powershell
 dotnet test GRC2.Tests\GRC2.Tests.csproj
