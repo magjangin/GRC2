@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace GRC2.Parsers
 {
@@ -21,6 +23,28 @@ namespace GRC2.Parsers
         };
 
         /// <summary>
+        /// G~Z가 든 36진 토큰(예: <c>0I</c>)을 노트 값으로 읽을 때 더하는 값(E6). 16진 토큰(3자리라도 최대 0xFFF)과 겹치지 않으므로
+        /// 노트 종류 표(01~0A, 11~1B)에 걸리지 않고 표에 없는 16진 값(예: 0C)과 같이 일반 노트가 됩니다.
+        /// </summary>
+        public const int Base36NoteValueOffset = 0x10000;
+
+        /// <summary>노트 종류 표(01~0A, 11~1B)에 없는 레인 값의 집계. 그런 값은 일반 노트로 읽습니다(E6).</summary>
+        public sealed class UnmappedNoteValues
+        {
+            public int Count { get; private set; }
+
+            /// <summary>처음 만난 값의 BMS 표기(예: <c>0I</c>).</summary>
+            public string FirstToken { get; private set; }
+
+            internal void Add(string token)
+            {
+                Count++;
+                if (FirstToken == null)
+                    FirstToken = token;
+            }
+        }
+
+        /// <summary>
         /// 노트 데이터 파싱 (마디 길이 축소/확장 배율 지원)
         /// </summary>
         public static List<BmsNote> ParseNoteData(
@@ -29,15 +53,16 @@ namespace GRC2.Parsers
             string data,
             int valueWidth = 2,
             float measureStartTick = -1f,
-            float measureLengthMultiplier = 1.0f)
+            float measureLengthMultiplier = 1.0f,
+            UnmappedNoteValues unmapped = null)
         {
             var notes = new List<BmsNote>();
-            
+
             if (!ChannelToLaneMap.ContainsKey(channel))
                 return notes;
 
             var (lane, isLeft) = ChannelToLaneMap[channel];
-            var hexValues = ParseHexData(data, valueWidth);
+            var hexValues = ParseNoteValues(data, valueWidth);
             var measureLength = hexValues.Count;
             float startTick = measureStartTick >= 0f ? measureStartTick : measure;
 
@@ -45,6 +70,8 @@ namespace GRC2.Parsers
             {
                 var value = hexValues[i];
                 if (value == 0) continue;
+                if (unmapped != null && !IsMappedNoteValue(value))
+                    unmapped.Add(FormatNoteValue(value, valueWidth));
 
                 // measure 내 위치 계산 (0.0 ~ 1.0)
                 var positionInMeasure = (float)i / measureLength;
@@ -70,9 +97,76 @@ namespace GRC2.Parsers
         }
 
         /// <summary>
-        /// 16진수 데이터 파싱 (Substring 할당 없이 직접 파싱, 홀수 자릿수 패딩 안전성 보장)
+        /// 16진수 데이터 파싱 (Substring 할당 없이 직접 파싱, 홀수 자릿수 패딩 안전성 보장).
+        /// 표준 BMS에서 16진수인 것은 채널 03(BPM 값 자체)뿐입니다. 레인 값은 <see cref="ParseNoteValues"/>,
+        /// 채널 08·09의 <c>#BPMxx</c>/<c>#STOPxx</c> 인덱스는 <see cref="ParseBase36Data"/>로 읽습니다(E6).
         /// </summary>
-        public static List<int> ParseHexData(string data, int valueWidth = 2)
+        public static List<int> ParseHexData(string data, int valueWidth = 2) => ParseTokens(data, valueWidth, TokenMode.Hex);
+
+        /// <summary>
+        /// 36진수(0~9, A~Z, 대소문자 무관) 데이터 파싱. 채널 08·09가 가리키는 <c>#BPMxx</c>/<c>#STOPxx</c> 인덱스용입니다(E6).
+        /// 표준 BMS 인덱스는 01~ZZ라 16진수로만 읽으면 <c>0G</c>~<c>ZZ</c> 인덱스의 BPM 변화·정지가 조용히 사라졌습니다.
+        /// </summary>
+        public static List<int> ParseBase36Data(string data, int valueWidth = 2) => ParseTokens(data, valueWidth, TokenMode.Base36);
+
+        /// <summary>
+        /// 레인 채널 값 파싱(E6). 16진수로 읽히는 토큰은 16진 값 그대로(노트 종류 표가 16진 값 기준: 01 터치, 02 홀드, 03~0A 플릭, 11~18 페어리,
+        /// 19 홀드 끝, 1A·1B 페어리 끝), G~Z가 든 36진 토큰은 <see cref="Base36NoteValueOffset"/>을 더한 값(일반 노트)입니다.
+        /// 예전에는 G~Z 토큰을 빈 슬롯으로 읽어, 표에 없는 16진 값(0C 등)은 일반 노트가 되는데 0G~ZZ만 노트가 조용히 사라졌습니다.
+        /// </summary>
+        public static List<int> ParseNoteValues(string data, int valueWidth = 2) => ParseTokens(data, valueWidth, TokenMode.NoteValue);
+
+        /// <summary>
+        /// <c>#BPMxx</c>/<c>#STOPxx</c> 같은 헤더 인덱스 한 개를 36진수로 읽습니다(E6). 읽을 수 없으면 -1입니다.
+        /// 채널 08·09 값(<see cref="ParseBase36Data"/>)과 같은 식이라 같은 표기면 같은 값이 나옵니다.
+        /// </summary>
+        public static int ParseBase36Index(string token)
+        {
+            if (string.IsNullOrEmpty(token))
+                return -1;
+            return TryReadRadix(token, 0, token.Length, token.Length, 36, out int value) ? value : -1;
+        }
+
+        /// <summary>노트 종류 표(01~0A, 11~1B)에 있는 값인지.</summary>
+        public static bool IsMappedNoteValue(int value) =>
+            (value >= 0x01 && value <= 0x0A) || (value >= 0x11 && value <= 0x1B);
+
+        /// <summary><see cref="ParseNoteValues"/> 값을 BMS 표기로 되돌립니다(경고 메시지용).</summary>
+        public static string FormatNoteValue(int value, int valueWidth = 2)
+        {
+            int width = valueWidth > 0 ? valueWidth : 2;
+            return value >= Base36NoteValueOffset
+                ? FormatBase36(value - Base36NoteValueOffset, width)
+                : value.ToString("X" + width.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>36진수 값을 대문자 BMS 표기로(예: 18 → <c>0I</c>). 음수는 그대로 10진수로 씁니다.</summary>
+        public static string FormatBase36(int value, int width = 2)
+        {
+            if (value < 0)
+                return value.ToString(CultureInfo.InvariantCulture);
+            var chars = new char[Math.Max(width, 1) + 7];
+            int pos = chars.Length;
+            do
+            {
+                int digit = value % 36;
+                chars[--pos] = (char)(digit < 10 ? '0' + digit : 'A' + digit - 10);
+                value /= 36;
+            }
+            while (value > 0);
+            while (chars.Length - pos < width)
+                chars[--pos] = '0';
+            return new string(chars, pos, chars.Length - pos);
+        }
+
+        private enum TokenMode
+        {
+            Hex,
+            Base36,
+            NoteValue
+        }
+
+        private static List<int> ParseTokens(string data, int valueWidth, TokenMode mode)
         {
             var values = new List<int>();
             if (string.IsNullOrWhiteSpace(data) || valueWidth <= 0)
@@ -85,54 +179,66 @@ namespace GRC2.Parsers
             if (capacity > 0)
                 values.Capacity = capacity;
 
-            // WAV 키 폭에 맞춰 2자리 또는 3자리 단위로 16진수 파싱.
+            // WAV 키 폭에 맞춰 2자리 또는 3자리 단위로 파싱.
             // 읽지 못한 조각은 버리지 않고 0(빈 슬롯)으로 둡니다. 버리면 뒤의 슬롯이 앞으로 밀려 노트 시각이 틀어집니다.
             for (int i = 0; i + valueWidth <= trimmed.Length; i += valueWidth)
             {
-                values.Add(ParseHexTokenOrZero(trimmed, i, valueWidth));
+                values.Add(ReadToken(trimmed, i, valueWidth, valueWidth, mode));
             }
 
             if (remainder > 0)
             {
                 // 홀수 자릿수/불완전한 마지막 토큰은 0을 패딩해 슬롯 정렬을 유지합니다(P28).
-                // 단, 정상 토큰(ParseHexTokenOrZero)과 마찬가지로 비16진 문자가 섞이면 0(빈 슬롯)으로 처리합니다.
-                int start = fullTokens * valueWidth;
-                int acc = 0;
-                bool valid = true;
-                for (int j = 0; j < remainder; j++)
-                {
-                    int digit = HexCharToInt(trimmed[start + j]);
-                    if (digit < 0)
-                    {
-                        valid = false;
-                        break;
-                    }
-                    acc = (acc << 4) | digit;
-                }
-                values.Add(valid ? (acc << (4 * (valueWidth - remainder))) : 0);
+                // 정상 토큰과 마찬가지로 읽을 수 없는 문자가 섞이면 0(빈 슬롯)으로 처리합니다.
+                values.Add(ReadToken(trimmed, fullTokens * valueWidth, remainder, valueWidth, mode));
             }
 
             return values;
         }
 
-        private static int ParseHexTokenOrZero(string text, int start, int length)
+        private static int ReadToken(string text, int start, int length, int width, TokenMode mode)
+        {
+            switch (mode)
+            {
+                case TokenMode.Hex:
+                    return TryReadRadix(text, start, length, width, 16, out int hex) ? hex : 0;
+                case TokenMode.Base36:
+                    return TryReadRadix(text, start, length, width, 36, out int base36) ? base36 : 0;
+                default:
+                    if (TryReadRadix(text, start, length, width, 16, out int noteHex))
+                        return noteHex;
+                    // 16진수가 아니면 G~Z가 든 36진 토큰이므로 0이 아닙니다(00은 위에서 16진수로 읽힘).
+                    return TryReadRadix(text, start, length, width, 36, out int noteBase36) && noteBase36 > 0
+                        ? Base36NoteValueOffset + noteBase36
+                        : 0;
+            }
+        }
+
+        /// <summary>length 글자를 radix 진수로 읽고, width에 모자란 자리는 0을 붙인 것으로 칩니다(P28 패딩).</summary>
+        private static bool TryReadRadix(string text, int start, int length, int width, int radix, out int value)
         {
             int acc = 0;
             for (int j = 0; j < length; j++)
             {
-                int digit = HexCharToInt(text[start + j]);
-                if (digit < 0)
-                    return 0;
-                acc = (acc << 4) | digit;
+                int digit = Base36CharToInt(text[start + j]);
+                if (digit < 0 || digit >= radix)
+                {
+                    value = 0;
+                    return false;
+                }
+                acc = acc * radix + digit;
             }
-            return acc;
+            for (int j = length; j < width; j++)
+                acc *= radix;
+            value = acc;
+            return true;
         }
 
-        private static int HexCharToInt(char c)
+        private static int Base36CharToInt(char c)
         {
             if (c >= '0' && c <= '9') return c - '0';
-            if (c >= 'A' && c <= 'F') return c - 'A' + 10;
-            if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+            if (c >= 'A' && c <= 'Z') return c - 'A' + 10;
+            if (c >= 'a' && c <= 'z') return c - 'a' + 10;
             return -1;
         }
 
