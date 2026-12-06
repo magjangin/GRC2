@@ -409,6 +409,11 @@ namespace GRC2.Processors
 
             var startNoteMap = BuildFairyStartLookup(noteList, allBmsNotes);
 
+            // 변환은 읽기 전용입니다(2026-12-06, 29차 감사, H5). allBmsNotes는 SceneDetector의 BMS 캐시 목록 그 자체라,
+            // 예전처럼 대체 짝을 LinkFairyPair로 써 넣으면 같은 곡을 다시 변환할 때 입력이 달라졌습니다(첫 변환과 두 번째 변환의 턴 방향·검증 대상이 다름).
+            // 이번 변환 안에서 대체 짝으로 쓴 시작 노트만 따로 기억합니다.
+            HashSet<BmsNote> fallbackStarts = null;
+
             int success = 0;
             int fail = 0;
 
@@ -417,12 +422,16 @@ namespace GRC2.Processors
                 try
                 {
                     var startBms = fairyEnd?.StartNote;
+                    bool usedFallback = false;
                     if (startBms == null || startBms.Duration <= 0f)
                     {
-                        startBms = FindFallbackStartForEnd(fairyEnd, allBmsNotes, timeTolerance);
+                        startBms = FindFallbackStartForEnd(fairyEnd, allBmsNotes, timeTolerance, fallbackStarts);
                         if (startBms != null)
                         {
-                            LinkFairyPair(startBms, fairyEnd, useTimeDuration: true, timeTolerance);
+                            if (fallbackStarts == null)
+                                fallbackStarts = new HashSet<BmsNote>();
+                            fallbackStarts.Add(startBms);
+                            usedFallback = true;
                         }
                     }
 
@@ -440,6 +449,10 @@ namespace GRC2.Processors
                         MelonLogger.Warning($"[FairyNoteProcessor] 시작 노트 역매핑 실패: Time={startBms.Time:F3}, Lane={startBms.Lane}, IsLeft={startBms.IsLeft}");
                         continue;
                     }
+
+                    // 파싱 때 짝지어진 시작은 NoteCreateData를 만들 때 이미 끝 노트의 턴 방향을 받았습니다. 대체 짝만 여기서 줍니다.
+                    if (usedFallback)
+                        NoteFieldInitializer.ApplyFairyEndTurn(startNoteObj, fairyEnd);
 
                     NoteProcessorHelper.AddEndNoteToConnectNodeArray(
                         startNoteObj,
@@ -503,7 +516,10 @@ namespace GRC2.Processors
             return bestNote;
         }
 
-        private static BmsNote FindFallbackStartForEnd(BmsNote fairyEnd, List<BmsNote> allBmsNotes, float timeTolerance)
+        /// <summary>
+        /// 짝 없는 페어리 끝의 대체 시작을 찾습니다. 이미 짝이 있거나(EndNote) 이번 변환에서 대체 짝으로 쓴 시작(<paramref name="usedStarts"/>)은 건너뜁니다.
+        /// </summary>
+        private static BmsNote FindFallbackStartForEnd(BmsNote fairyEnd, List<BmsNote> allBmsNotes, float timeTolerance, HashSet<BmsNote> usedStarts)
         {
             if (fairyEnd == null || allBmsNotes == null) return null;
 
@@ -517,6 +533,7 @@ namespace GRC2.Processors
                     note.Lane != fairyEnd.Lane ||
                     note.IsLeft != fairyEnd.IsLeft ||
                     note.EndNote != null ||
+                    (usedStarts != null && usedStarts.Contains(note)) ||
                     fairyEnd.Time < note.Time - timeTolerance)
                 {
                     continue;
