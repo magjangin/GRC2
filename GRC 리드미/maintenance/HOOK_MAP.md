@@ -3,6 +3,12 @@
 This document is the maintenance map for Harmony and MelonLoader entry points.
 Every hook should have a clear owner, purpose, and removal condition.
 
+Every patched game method must appear in this file as `Type.Method` (a namespace or outer
+type in front is fine; `*` matches part of a name, e.g. `MusicData.get*Text`).
+`AuditRound31Tests` (R23, 2026-12-06) compares this file with the mod's patch classes
+(`TargetMethod(s)` included), so a hook added without a line here fails the tests, and the
+count must match "패치된 게임 메서드 n개" in `docs/handover/session-notes.md`.
+
 ## Entry Points
 
 ### `SceneDetector.OnInitializeMelon`
@@ -444,8 +450,9 @@ Owner file:
 Patched game targets:
 
 - `IntiCreates.soRythmGameMusicDataMap.MusicData.getArtistText`,
-  `getLylicistText`, `getComposerText`, `getArrangerText`,
-  `getNoteCreaterText`, `getCDTitleText`, `getGameTitleText` (one prefix through
+  `MusicData.getLylicistText`, `MusicData.getComposerText`,
+  `MusicData.getArrangerText`, `MusicData.getNoteCreaterText`,
+  `MusicData.getCDTitleText`, `MusicData.getGameTitleText` (one prefix through
   `TargetMethods`; `MusicData` is a struct and the prefix does not use
   `__instance`)
 - `IntiCreates.cMusicSelectArtWorkManager.requestSetMusicData` (prefix +
@@ -757,11 +764,14 @@ Owner file:
 
 Patched targets:
 
-- `Steamworks.SteamAPI` initialization/lifecycle methods (`RestartAppIfNecessary`, `Init`, `RunCallbacks`, `Shutdown`);
+- `Steamworks.SteamAPI` initialization/lifecycle methods: `SteamAPI.RestartAppIfNecessary`,
+  `SteamAPI.Init`, `SteamAPI.RunCallbacks`, `SteamAPI.Shutdown`;
 - `Steamworks.SteamApps.BIsDlcInstalled`, `Steamworks.SteamApps.GetCurrentGameLanguage`;
 - `IntiCreates.Application.isDLCEnable`;
-- `IntiCreates.sAddressableDirector` DLC checks;
-- `IntiCreates.cDlcDirector` purchase check and initialization.
+- `IntiCreates.sAddressableDirector` DLC checks: `sAddressableDirector.isUsableDlc`,
+  `sAddressableDirector.isNotYetPurchased`;
+- `IntiCreates.cDlcDirector` purchase check and initialization: `cDlcDirector.IsNotYetPurchased`,
+  `cDlcDirector.Initialize`.
 
 Purpose:
 
