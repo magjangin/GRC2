@@ -74,6 +74,17 @@ namespace GRC2.Parsers
             return time;
         }
 
+        /// <summary>
+        /// tick 위치의 한 박 길이(60/BPM). 같은 위치의 BPM 변화는 반영된 값입니다(정지 길이 계산용, E5).
+        /// </summary>
+        public float FreqAt(float tick)
+        {
+            if (_changeTicks.Length == 0 || float.IsNaN(tick))
+                return _baseFreq;
+            int last = LastIndexAtOrBefore(tick);
+            return last >= 0 ? _freqAfter[last] : _baseFreq;
+        }
+
         /// <summary>_changeTicks[i] &lt;= tick인 가장 큰 i. 없으면 -1.</summary>
         private int LastIndexAtOrBefore(float tick)
         {
