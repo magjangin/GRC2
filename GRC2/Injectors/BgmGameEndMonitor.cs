@@ -260,10 +260,16 @@ namespace GRC2.Injectors
                     lastNoteTime,
                     startSampleOffset);
 
-                if (window.ClampedToAudioLength)
+                if (window.LastNoteBeyondAudio)
                 {
+                    // 노트가 오디오보다 늦게 끝나 마지막 노트 일부가 판정되지 못합니다. 차트나 BGM 길이를 고쳐야 하는 실제 문제입니다.
                     MelonLogger.Warning(
-                        $"[BgmGameEndMonitor] 마지막 노트({lastNoteTime:F3}초)가 오디오 종료 도달 한계를 넘어 페이드 종료 샘플을 오디오 길이 안쪽({NoteSampleTime.ToSeconds(window.ScreenFadeEnd):F3}초)으로 보정했습니다.");
+                        $"[BgmGameEndMonitor] 마지막 노트({lastNoteTime:F3}초)가 오디오 종료 도달 한계를 넘어 페이드 종료 샘플을 오디오 길이 안쪽({NoteSampleTime.ToSeconds(window.ScreenFadeEnd):F3}초)으로 보정했습니다. BGM 끝 뒤의 노트는 판정되지 않을 수 있습니다.");
+                }
+                else if (window.ClampedToAudioLength)
+                {
+                    // BGM 길이만으로 오디오 끝 0.25초 안쪽으로 맞춘 평상시 경우입니다(P41: 예전에는 매 곡 노트 탓 경고).
+                    ModLog.Verbose($"[BgmGameEndMonitor] 종료 샘플을 오디오 끝 안쪽({NoteSampleTime.ToSeconds(window.ScreenFadeEnd):F3}초)으로 맞췄습니다(마지막 노트 {lastNoteTime:F3}초).");
                 }
 
                 musicData.musicFadeOutStartSample = window.MusicFadeStart;
