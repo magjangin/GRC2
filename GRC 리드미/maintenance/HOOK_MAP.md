@@ -492,6 +492,8 @@ Owner files:
 Patched game targets:
 
 - `IntiCreates.cRythmGameManager.coMonitorGameEnd`
+- `IntiCreates.cFairyModeNotesManager.countAllJudgeNum` (prefix + finalizer, 2026-12-06 v0.9.9, B2:
+  raises `musicFadeOutEndSample` to the last custom note only while the total judge count is computed, then restores it)
 
 Purpose:
 
