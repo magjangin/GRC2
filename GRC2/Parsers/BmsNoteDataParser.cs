@@ -45,6 +45,61 @@ namespace GRC2.Parsers
         }
 
         /// <summary>
+        /// 게임 레인이 없는 연주 채널인지(E7). 표준 BMS에서 플레이어가 치는 노트가 들어가는 채널 중
+        /// <see cref="ChannelToLaneMap"/>에 없는 것입니다: 1P 13·17·19, 2P 21~29, 롱노트(LNTYPE 1) 51~59·61~69.
+        /// 이 채널의 노트는 게임에 들어가지 않으므로, 다른 에디터 배치(7키·DP·롱노트 채널)로 만든 차트의 노트가
+        /// 조용히 사라지지 않게 알리는 데만 씁니다. 01(BGM)·04~07(BGA)·03·08·09(BPM·정지) 같은 비연주 채널은 아닙니다.
+        /// </summary>
+        public static bool IsIgnoredPlayableChannel(int channel)
+        {
+            if (ChannelToLaneMap.ContainsKey(channel))
+                return false;
+            return channel == 13 || channel == 17 || channel == 19 ||
+                (channel >= 21 && channel <= 29) ||
+                (channel >= 51 && channel <= 59) ||
+                (channel >= 61 && channel <= 69);
+        }
+
+        /// <summary>
+        /// 게임 레인이 없는 연주 채널(<see cref="IsIgnoredPlayableChannel"/>)에 있던 노트의 집계(E7).
+        /// 노트 종류 표 값(01~0A, 11~1B)만 셉니다. 실제 차트들은 2P 채널 21에 <c>0I</c>(music.ogg)를 찍어 에디터에서 BGM을
+        /// 듣는데(2026-12-06 hwa 5곡 확인), 이런 키음 표시는 노트가 아니므로 경고 대상이 아닙니다.
+        /// </summary>
+        public sealed class IgnoredChannelNotes
+        {
+            private readonly SortedSet<int> _channels = new SortedSet<int>();
+
+            /// <summary>버린 노트(노트 종류 표 값인 칸) 수.</summary>
+            public int Count { get; private set; }
+
+            /// <summary>노트가 있던 채널(오름차순, BMS 표기 두 자리).</summary>
+            public IEnumerable<string> Channels
+            {
+                get
+                {
+                    foreach (int channel in _channels)
+                        yield return channel.ToString("D2", CultureInfo.InvariantCulture);
+                }
+            }
+
+            /// <summary>마디 줄 하나의 데이터를 세어 더합니다. 노트 종류 표 값(<see cref="IsMappedNoteValue"/>)인 칸만 셉니다.</summary>
+            public void AddLine(int channel, string data, int valueWidth = 2)
+            {
+                int notes = 0;
+                foreach (int value in ParseNoteValues(data, valueWidth))
+                {
+                    if (IsMappedNoteValue(value))
+                        notes++;
+                }
+
+                if (notes == 0)
+                    return;
+                Count += notes;
+                _channels.Add(channel);
+            }
+        }
+
+        /// <summary>
         /// 노트 데이터 파싱 (마디 길이 축소/확장 배율 지원)
         /// </summary>
         public static List<BmsNote> ParseNoteData(
