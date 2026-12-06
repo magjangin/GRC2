@@ -25,6 +25,7 @@
   powershell -NoProfile -ExecutionPolicy Bypass -File tools\check_game_version.ps1
   ```
   - 기준 값은 `GameCompatibility.cs`에서 읽으며 다르면 종료 코드 `1`을 반환한다.
+  - 2026-12-06(v0.9.4)부터 대상·스팀 설치본의 `Mods\GRC2.dll` 버전을 저장소 버전과 비교하고, `GRC2.dll` 외 DLL(조사용 `UnityInfoBridge` 등)이 남아 있으면 `[주의]`로 알린다(종료 코드에는 넣지 않음).
   - 기본 `-GamePath`는 `H:\GUNVOLT RECORDS Cychronicle hwa`이며, 사본에 `.acf`가 없어 Build ID를 건너뛰고 대신 `-SteamPath`(기본 스팀 설치본)의 Build ID를 `[참고]`로 보여 준다(종료 코드에는 포함하지 않음).
 - **배포 처리 및 위치:**
   - 배포는 `build_debug.bat`, `build_release.bat` 스크립트가 처리한다(내용에 `Mods\` 경로 복사 포함).
