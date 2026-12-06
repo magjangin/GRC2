@@ -278,8 +278,36 @@ namespace GRC2.Harmony
                 return;
 
             // 알려지지 않은 캐릭터는 안정적인 템플릿 값을 유지합니다.
-            if (Enum.TryParse(CharacterNames.Normalize(character), ignoreCase: true, result: out PCD.MainCharactor artist))
+            if (TryResolveCharacter(character, out PCD.MainCharactor artist))
+            {
                 data.artistID = artist;
+            }
+            else if (WarnedCharacters.Add(album.AlbumFolderPath + "\n" + character))
+            {
+                // 곡 목록 postfix는 씬마다 여러 번 돌므로 앨범·값마다 한 번만 알립니다(R20).
+                MelonLogger.Warning($"[MusicScrollViewHooks] '{album.AlbumName}'의 캐릭터 '{character}'을(를) 알 수 없어 템플릿 곡의 캐릭터를 씁니다. " +
+                    "쓸 수 있는 값: Morpho(르호·모르포·モルフォ), Roro(로로·ロロ), Luxair(룩시아·ルクシア)");
+            }
+        }
+
+        private static readonly HashSet<string> WarnedCharacters = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// info.txt 캐릭터 값을 게임 캐릭터로 바꿉니다. <c>Enum.TryParse</c>는 "7" 같은 숫자도 받아 게임에 없는 캐릭터 번호를
+        /// 만들므로(R20), 숫자와 범위 밖 값(Num/Invalid 포함)은 거부합니다. 범위 끝은 런타임에 이름으로 읽습니다.
+        /// </summary>
+        private static bool TryResolveCharacter(string character, out PCD.MainCharactor artist)
+        {
+            artist = default(PCD.MainCharactor);
+            string normalized = CharacterNames.Normalize(character);
+            if (string.IsNullOrWhiteSpace(normalized) || CharacterNames.IsNumericToken(normalized))
+                return false;
+            if (!Enum.TryParse(normalized, ignoreCase: true, result: out artist))
+                return false;
+
+            int count = GameCompatibility.RuntimeEnumValueOr(typeof(PCD.MainCharactor), "Num", 3);
+            int value = Convert.ToInt32(artist);
+            return value >= 0 && value < count;
         }
 
         /// <summary>
@@ -318,6 +346,7 @@ namespace GRC2.Harmony
             _lastAllocatedAlbumsVersion = -1;
             _lastAllocation = null;
             _lastMaxAssignedId = 0;
+            WarnedCharacters.Clear();
         }
 
         private sealed class TemplateSong
