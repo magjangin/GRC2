@@ -1,0 +1,8 @@
+# 실제 커스텀 곡 폴더(hwa) 스캔 결과(AlbumGoldenTests, 알려진_문제 R19). 첫 줄은 폴더 구성 지문.
+# ID 54~58은 2026-11-18 인게임 곡 선택 로그로 확인한 값입니다. 의도적으로 바꾸면 테스트 실패 메시지의 새 줄로 교체합니다.
+signature	2e5481516baf880c
+shut up	title=shut up	artist=화영왕	character=르호	levels=5,5,5,5	bms=hwa2.bms	image=Thumbnail.png	bga=video.mp4	bgm=music.ogg	id=54
+summertime (Arrange ver.)	title=麦吉_Maggie x 盖盖Nyan - Summertime (Arrange ver.)	artist=화영왕	character=룩시아	levels=1,1,1,1	bms=hwa2.bms	image=Thumbnail.png	bga=video.mp4	bgm=music.ogg	id=55
+zero two	title=zero two	artist=화영왕	character=르호	levels=5,5,5,5	bms=hwa2.bms	image=Thumbnail.png	bga=video.mp4	bgm=music.ogg	id=56
+どりーむもーど	title=どりーむもーど	artist=화영왕	character=roro	levels=8,8,8,8	bms=hwa2.bms	image=Thumbnail.png	bga=video.mp4	bgm=music.ogg	id=57
+みむかわナイストライ	title=みむかわナイストライ	artist=화영왕	character=르호	levels=1,1,1,1	bms=hwa2.bms	image=Thumbnail.png	bga=video.mp4	bgm=music.ogg	id=58
