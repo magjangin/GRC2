@@ -49,6 +49,9 @@ namespace GRC2.Tests
                 };
 
                 _initialized = true;
+
+                // 게임 밖에서 MelonLogger가 던지지 않게 합니다(로그를 남기는 실제 경로를 테스트하려고, 22차 감사).
+                TestMelonLoggerShim.Ensure();
             }
         }
     }
