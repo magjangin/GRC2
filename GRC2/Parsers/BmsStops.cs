@@ -14,9 +14,9 @@ namespace GRC2.Parsers
     /// </summary>
     public sealed class BmsStops
     {
-        // #STOP01 192 / #STOP01:192 / #stop0a 48.5. 인덱스는 채널 08의 #BPMxx와 같이 16진 2자리로 읽습니다.
+        // #STOP01 192 / #STOP01:192 / #stop0a 48.5 / #STOPZZ 96. 인덱스는 채널 08의 #BPMxx와 같이 표준대로 36진 2자리(01~ZZ)로 읽습니다(E6).
         private static readonly Regex StopDefinitionRegex =
-            new Regex(@"^#STOP([0-9A-Fa-f]{2})(?>\s*:\s*|\s+)(\S+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+            new Regex(@"^#STOP([0-9A-Za-z]{2})(?>\s*:\s*|\s+)(\S+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         /// <summary>두 tick을 같은 위치로 보는 허용 오차(마디 단위). 정지와 같은 위치의 노트를 밀지 않게 씁니다.</summary>
         internal const float TickEpsilon = 1e-6f;
@@ -92,7 +92,7 @@ namespace GRC2.Parsers
                 if (float.TryParse(match.Groups[2].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out float length) &&
                     length > 0f && !float.IsInfinity(length))
                 {
-                    table[Convert.ToInt32(match.Groups[1].Value, 16)] = length;
+                    table[BmsNoteDataParser.ParseBase36Index(match.Groups[1].Value)] = length;
                 }
             }
             return table;
@@ -121,7 +121,7 @@ namespace GRC2.Parsers
                         continue;
 
                     int measure = (trimmed[1] - '0') * 100 + (trimmed[2] - '0') * 10 + (trimmed[3] - '0');
-                    var values = BmsNoteDataParser.ParseHexData(trimmed.Substring(7).Trim());
+                    var values = BmsNoteDataParser.ParseBase36Data(trimmed.Substring(7).Trim());
                     for (int i = 0; i < values.Count; i++)
                     {
                         if (values[i] == 0)

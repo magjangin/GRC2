@@ -51,7 +51,7 @@ public class BmsNote
 
 ```csharp
 BpmRegex      = ^#BPM(?>\s*:\s*|\s+)(\S+)                        // #BPM 124 / #BPM: 140 / #BPM : 140 (대소문자 무시)
-BpmIndexRegex = ^#BPM([0-9A-Fa-f]{2})(?>\s*:\s*|\s+)(\S+)        // #BPM01: 140 또는 #BPM01 140 (E1)
+BpmIndexRegex = ^#BPM([0-9A-Za-z]{2})(?>\s*:\s*|\s+)(\S+)        // #BPM01: 140 또는 #BPM0G 140, 인덱스는 36진수 (E1, E6)
 MeasureRegex  = ^#([0-9]{3})([0-9]{2}):                          // #00516:0001… (유니코드 숫자 제외)
 WavKeyRegex   = ^#WAV([0-9A-Fa-f]{2,3})(?:\s|:)                  // 16진수 WAV 키 폭 감지 (#WAVCMD/#WAVVOL 제외)
 ```
@@ -71,7 +71,9 @@ ChannelToLaneMap = {
 
 `ParseNoteData(measure, channel, data, valueWidth)`:
 
-1. `data`를 `valueWidth`(2 또는 3)자씩 끊어 16진수로 읽습니다(`ParseHexData`, 읽지 못한 조각은 빈 슬롯 `0`으로 두어 뒤쪽 슬롯이 밀리지 않게 함, H5).
+1. `data`를 `valueWidth`(2 또는 3)자씩 끊어 읽습니다(`ParseNoteValues`, 읽지 못한 조각은 빈 슬롯 `0`으로 두어 뒤쪽 슬롯이 밀리지 않게 함, H5).
+   16진수로 읽히는 조각은 16진 값 그대로, G~Z가 든 36진 조각(`0I`, `ZZ`)은 `Base36NoteValueOffset`(0x10000)을 더한 값이라 아래 표의 "그 밖"(Touch)이 됩니다(E6, v0.9.7). 예전에는 G~Z 조각이 빈 슬롯이 되어 노트가 사라졌습니다.
+   표에 없는 값은 `UnmappedNoteValues`로 세어 차트마다 한 번 경고합니다(개수·첫 값).
 2. 값이 0이 아니면 `tick = measure + i / 조각 수`로 노트를 만듭니다.
 3. `GetNoteType(value, out direction)`:
 
@@ -90,7 +92,7 @@ ChannelToLaneMap = {
 ## BPM
 
 - `#BPM n` / `#BPM: n`: 기본 BPM (없으면 120). `baseFreq = 60 / BPM` (1박 길이).
-- `#BPMxx: n` 또는 `#BPMxx n`: 인덱스 표(`bpmIndexTable[xx] = n`).
+- `#BPMxx: n` 또는 `#BPMxx n`: 인덱스 표(`bpmIndexTable[xx] = n`). `xx`는 표준대로 36진수(01~ZZ)이고, 채널 08 값도 `ParseBase36Data`로 같은 식으로 읽습니다(E6, v0.9.7).
 - 채널 03은 16진수 값 자체를 BPM으로 쓰고, 채널 08은 `#BPMxx` 표 인덱스로 참조해 `BpmChange { Tick, Bpm, Freq }`를 추가합니다(표에 없는 인덱스면 경고를 남기고 건너뜁니다). 채널 04~07(BGA 채널)은 BPM 변화로 읽지 않습니다(E1).
 - 숫자는 `BmsParser.TryParseBpm`으로 읽습니다. 소수점은 시스템 문화권과 무관하게 항상 `.`이고, 숫자가 아니거나(`1.2.3`)
   0 이하·무한대·`240 / bpm`이 `Infinity`로 넘치는 극소 값(`1e-39` 등)은 경고(`BPM 값을 읽지 못해 이 줄을 무시합니다`) 후 건너뜁니다.
