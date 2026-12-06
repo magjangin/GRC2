@@ -85,12 +85,5 @@ namespace GRC2.Tests
             Assert.Equal(1, report.Mismatches);
             Assert.Equal(1, report.SkippedLines);
         }
-
-        [Fact]
-        public void CountStopEvents_CountsNonZeroChannel09Values()
-        {
-            Assert.Equal(2, BmsParser.CountStopEvents(Lines("#00109:01000200\n#00209:0000\n#00116:01")));
-            Assert.Equal(0, BmsParser.CountStopEvents(Lines("#00116:01\n#STOP01 48")));
-        }
     }
 }

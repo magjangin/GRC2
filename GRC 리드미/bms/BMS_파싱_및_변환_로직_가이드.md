@@ -69,7 +69,7 @@ cFairyModeNotesManager.createAllNote [prefix: NoteArrayHooks]
 - 노트 시간은 **시간(초) = tick × 240 / BPM**입니다(tick은 마디 단위, 1마디 = 4박).
   예: 124 BPM에서 5.5마디 = 5.5 × 240 / 124 ≈ 10.645초.
 - BPM 변속은 채널 03(16진수 직접 BPM)과 채널 08(`#BPMxx: 값` 또는 `#BPMxx 값` 표 참조)을 지원하며, 마디 길이 배율(채널 02 `#xxx02:factor`)도 지원합니다(E1).
-  STOP(채널 09)은 지원하지 않습니다(v0.9.5부터 개수를 경고, [알려진_문제.md](../maintenance/알려진_문제.md) E1·E4).
+  STOP(채널 09)도 지원합니다(v0.9.6): 길이 = n × (60/BPM) / 48초, 정지 위치보다 뒤의 노트만 늦춥니다([알려진_문제.md](../maintenance/알려진_문제.md) E5).
 - `#RANDOM`/`#IF` 분기는 매번 같은 차트가 나오도록 분기 1(`#SETRANDOM n`이 있으면 n)만 씁니다. 예전에는 모든 분기의 노트가 겹쳐 들어갔습니다(E4).
 
 ### 함께 넣을 파일
