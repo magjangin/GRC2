@@ -13,11 +13,34 @@ namespace GRC2.Helpers
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
                 { "르호", "Morpho" },
+                { "모르포", "Morpho" },
+                { "モルフォ", "Morpho" },
                 { "Morpho", "Morpho" },
+                // 2026-12-06(R20): "로로"가 빠져 있어 한글로 적으면 조용히 템플릿 곡 캐릭터가 됐습니다. 일본어 표기도 받습니다.
+                { "로로", "Roro" },
+                { "ロロ", "Roro" },
                 { "Roro", "Roro" },
                 { "룩시아", "Luxair" },
+                { "ルクシア", "Luxair" },
                 { "Luxair", "Luxair" }
             };
+
+        /// <summary>정수로 읽히는 값인지(앞뒤 공백·부호 허용). 캐릭터 칸의 숫자는 enum 번호로 해석되면 안 됩니다.</summary>
+        public static bool IsNumericToken(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return false;
+            string trimmed = value.Trim();
+            int start = trimmed[0] == '-' || trimmed[0] == '+' ? 1 : 0;
+            if (start >= trimmed.Length)
+                return false;
+            for (int i = start; i < trimmed.Length; i++)
+            {
+                if (trimmed[i] < '0' || trimmed[i] > '9')
+                    return false;
+            }
+            return true;
+        }
 
         internal static IReadOnlyDictionary<string, string> KnownAliases => Aliases;
 
