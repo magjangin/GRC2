@@ -108,6 +108,35 @@ if (Test-Path $unityPlayer) {
     Write-Host "[건너뜀] UnityPlayer.dll 없음: $unityPlayer"
 }
 
+# Mods 폴더 상태(2026-12-06, 25차 감사): 참고 정보라 종료 코드에는 넣지 않습니다.
+# - 배포된 GRC2.dll 버전이 저장소 AssemblyInfo와 다르면 빌드·배포를 빠뜨린 것일 수 있습니다(스팀 설치본은 v0.7.1에 멈춰 있음).
+# - 인게임 UI 조사용 UnityInfoBridge 같은 DLL은 확인이 끝나면 빼야 하는데(docs/handover/session-notes.md), 남아 있어도 알려 주는 곳이 없었습니다.
+function Show-ModsState([string]$label, [string]$installPath, [string]$repoVersion) {
+    $mods = Join-Path $installPath 'Mods'
+    if (-not (Test-Path $mods)) { Write-Host "[건너뜀] $label Mods 폴더 없음: $mods"; return }
+    $dll = Join-Path $mods 'GRC2.dll'
+    if (Test-Path $dll) {
+        $deployed = ((Get-Item $dll).VersionInfo.FileVersion -split '\.')[0..2] -join '.'
+        if ($repoVersion -and $deployed -eq $repoVersion) {
+            Write-Host "[같음] $label Mods\GRC2.dll $deployed (저장소 $repoVersion)"
+        } else {
+            Write-Host "[참고] $label Mods\GRC2.dll $deployed (저장소 $repoVersion). 빌드·배포 전이면 정상입니다."
+        }
+    } else {
+        Write-Host "[참고] $label Mods\GRC2.dll 없음"
+    }
+    $others = @(Get-ChildItem $mods -Filter '*.dll' -File | Where-Object { $_.Name -ine 'GRC2.dll' } | ForEach-Object { $_.Name })
+    if ($others.Count -gt 0) {
+        Write-Host "[주의] $label Mods에 GRC2.dll 말고 다른 DLL이 있습니다: $($others -join ', '). 조사용 도구(UnityInfoBridge 등)라면 확인 뒤 빼 두세요."
+    }
+}
+$asmInfo = Join-Path $repoRoot 'GRC2\Properties\AssemblyInfo.cs'
+$repoVersion = if (Test-Path $asmInfo) { [regex]::Match((Get-Content -Raw -Encoding UTF8 $asmInfo), 'AssemblyVersion\("([0-9]+\.[0-9]+\.[0-9]+)').Groups[1].Value } else { '' }
+Show-ModsState '대상' $GamePath $repoVersion
+if ($SteamPath -and ($SteamPath -ine $GamePath) -and (Test-Path $SteamPath)) {
+    Show-ModsState '스팀 설치본' $SteamPath $repoVersion
+}
+
 if ($ok) {
     Write-Host '기준 빌드와 같습니다.'
     exit 0

@@ -4,6 +4,17 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.4] - 2026-12-06
+
+### 배포 상태 점검 (25차 감사)
+
+- **`tools/check_game_version.ps1`이 `Mods` 폴더도 봅니다 (R21).** 배포된 `Mods\GRC2.dll` 버전이 저장소 버전과 같은지, 그리고 `GRC2.dll` 말고 다른 DLL이 남아 있는지 알려 줍니다. 인게임 UI 조사용 `UnityInfoBridge` DLL은 확인 뒤 빼야 한다고 인수인계 문서에만 적혀 있었고 자동으로 알려 주는 곳이 없었습니다. 스팀 설치본도 함께 보여 주므로, 스팀판 `Mods`가 아직 v0.7.1에 머물러 있다는 것도 한눈에 보입니다. 참고 정보라 종료 코드는 바뀌지 않습니다.
+- 모드 DLL 동작 변경은 없습니다(버전 표기만 올라감).
+
+### 검증
+
+- 게임 PC에서 빌드(경고 0)·단위 테스트 370개 통과(스크립트를 실제로 실행해 `Mods\GRC2.dll` 줄이 나오는지 확인하는 테스트 포함). **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.3] - 2026-12-06
 
 ### 곡 종료 경고 정확도 (24차 감사)
