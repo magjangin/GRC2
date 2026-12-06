@@ -11,6 +11,8 @@ public static List<BmsNote> ParseBmsFile(string filePath, bool printSummary = tr
     byte[] bytes = File.ReadAllBytes(filePath);
     string text = TextFileDecoder.Decode(bytes, out bool isValidUtf8); // UTF-8/UTF-16 BOM 자동 판별
     // ... ParseBmsText(text, filePath, printSummary):
+    lines = BmsControlFlow.Apply(lines, out var controlFlow);             // 0. #RANDOM/#IF 분기 풀기(분기 1 또는 #SETRANDOM 값, E4)
+    ReportUnsupportedStops(lines, sourceName);                            // 0-1. #STOP(채널 09) 경고
     int noteValueWidth = DetectNoteDataValueWidth(lines);                // 2 또는 3
     CollectBpmInfo(lines, ref baseBpm, ref baseFreq, bpmIndexTable);      // 1. #BPM, #BPMxx:
     var measureLengths = CollectMeasureLengths(lines);                    // 1-1. 채널 02 마디 길이 배율
@@ -93,7 +95,7 @@ ChannelToLaneMap = {
 - 채널 03은 16진수 값 자체를 BPM으로 쓰고, 채널 08은 `#BPMxx` 표 인덱스로 참조해 `BpmChange { Tick, Bpm, Freq }`를 추가합니다(표에 없는 인덱스면 경고를 남기고 건너뜁니다). 채널 04~07(BGA 채널)은 BPM 변화로 읽지 않습니다(E1).
 - 숫자는 `BmsParser.TryParseBpm`으로 읽습니다. 소수점은 시스템 문화권과 무관하게 항상 `.`이고, 숫자가 아니거나(`1.2.3`)
   0 이하·무한대·`240 / bpm`이 `Infinity`로 넘치는 극소 값(`1e-39` 등)은 경고(`BPM 값을 읽지 못해 이 줄을 무시합니다`) 후 건너뜁니다.
-- **채널 02(마디 길이 배율)**는 `CollectMeasureLengths` + `BuildMeasureStartTicks`로 완전 지원됩니다(v0.7.8). 채널 09(STOP) 미지원은 [알려진_문제.md](../maintenance/알려진_문제.md) E1에 있습니다.
+- **채널 02(마디 길이 배율)**는 `CollectMeasureLengths` + `BuildMeasureStartTicks`로 완전 지원됩니다(v0.7.8). 채널 09(STOP)은 지원하지 않지만 v0.9.5부터 개수를 경고합니다. `#RANDOM`/`#IF`/`#ELSEIF`/`#ELSE`/`#ENDIF`/`#ENDRANDOM`/`#SETRANDOM`은 `BmsControlFlow`가 풀어 매번 같은 분기(1, 또는 `#SETRANDOM` 값)만 남깁니다([알려진_문제.md](../maintenance/알려진_문제.md) E4).
 
 ## 시간 계산
 

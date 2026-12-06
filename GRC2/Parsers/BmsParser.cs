@@ -216,6 +216,12 @@ namespace GRC2.Parsers
             try
             {
                 var lines = text.Split(LineSeparators, StringSplitOptions.None);
+
+                // #RANDOM/#IF 분기를 풀어 고른 분기만 남깁니다. 예전에는 모든 분기의 노트가 겹쳐 들어갔습니다(E4).
+                lines = BmsControlFlow.Apply(lines, out var controlFlow);
+                ReportControlFlow(controlFlow, sourceName);
+                ReportUnsupportedStops(lines, sourceName);
+
                 var bpmChanges = new List<BpmChange>();
                 var bpmIndexTable = new Dictionary<int, float>(); // #BPM01: 140 등 인덱스→BPM 값
                 float baseBpm = 120f;  // 기본 BPM
@@ -361,6 +367,56 @@ namespace GRC2.Parsers
                     }
                 }
             }
+        }
+
+        private static void ReportControlFlow(BmsControlFlow.Report report, string sourceName)
+        {
+            if (report == null || !report.HasControlFlow)
+                return;
+
+            string message = $"[BmsParser] {sourceName}: #RANDOM 분기 {report.RandomBlocks}개 - 매번 같은 차트가 나오도록 분기 {BmsControlFlow.DefaultBranch}(또는 #SETRANDOM 값)만 씁니다(버린 줄 {report.SkippedLines}개).";
+            if (report.Mismatches > 0)
+                SafeLogWarning(message + $" #IF/#ENDIF/#ENDRANDOM 짝이 {report.Mismatches}곳 맞지 않습니다. 차트를 확인하세요.");
+            else
+                SafeLogMsg(message);
+        }
+
+        /// <summary>
+        /// #STOP(채널 09)은 지원하지 않습니다. 정지 시간만큼 뒤 노트가 일찍 나오므로 조용히 버리지 않고 알립니다(E4).
+        /// </summary>
+        internal static int CountStopEvents(string[] lines)
+        {
+            int count = 0;
+            if (lines == null)
+                return 0;
+            foreach (var line in lines)
+            {
+                if (string.IsNullOrEmpty(line))
+                    continue;
+                string trimmed = line.TrimStart();
+                if (trimmed.Length < 7 || trimmed[0] != '#' || trimmed[4] != '0' || trimmed[5] != '9' || trimmed[6] != ':' || !IsMeasureDataLine(trimmed))
+                    continue;
+                var values = BmsNoteDataParser.ParseHexData(trimmed.Substring(7).Trim());
+                foreach (var value in values)
+                {
+                    if (value != 0)
+                        count++;
+                }
+            }
+            return count;
+        }
+
+        private static void ReportUnsupportedStops(string[] lines, string sourceName)
+        {
+            int stops = CountStopEvents(lines);
+            if (stops > 0)
+                SafeLogWarning($"[BmsParser] {sourceName}: #STOP(채널 09) {stops}개는 지원하지 않아 무시합니다. 정지 뒤의 노트가 정지 시간만큼 일찍 나옵니다.");
+        }
+
+        private static void SafeLogMsg(string message)
+        {
+            try { MelonLogger.Msg(message); }
+            catch { }
         }
 
         private static void SafeLogWarning(string message)
