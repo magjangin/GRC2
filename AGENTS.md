@@ -1,6 +1,6 @@
 # GRC2 — 인수인계 허브 (AGENTS.md)
 
-> **GUNVOLT RECORDS Cychronicle** 커스텀 차트 모드 (v0.9.29, 2026-12-07). BMS·BGM·BGA·아트워크 주입 및 스팀/DLC 우회 (`GRC2.sln`).
+> **GUNVOLT RECORDS Cychronicle** 커스텀 차트 모드 (v0.9.30, 2026-12-07). BMS·BGM·BGA·아트워크 주입 및 스팀/DLC 우회 (`GRC2.sln`).
 
 ## 핵심 환경 & 기준 버전
 
@@ -10,12 +10,12 @@
 
 ## 상시 불변 규칙 (Always-On Invariants)
 
-1. **Harmony 이중 패치 금지 & IL 격리:** `[assembly: MelonLoader.HarmonyDontPatchAll]` 유지. 실패 시 `PatchTypesOneByOne` + `GameCompatibility.RecordHookFailure`, 깨진 참조는 `ModReferenceScanner`로 격리.
+1. **Harmony 이중 패치 금지 & IL 격리:** `[assembly: MelonLoader.HarmonyDontPatchAll]` 유지. 실패 시 `PatchTypesOneByOne` + `GameCompatibility.RecordHookFailure`, 깨진 참조는 `ModReferenceScanner`로 격리. 모든 패치 메서드는 예외를 게임으로 흘리지 않도록 `try-catch`로 격리(`AuditRound47Tests`가 IL로 전수 검사).
 2. **필드·상수·씬 계약:** 필드는 `LazyFieldRef<T, F>`(`IsAvailable` 확인, `static readonly FieldRefAccess` 금지) + `FieldContracts`, enum/const는 `RuntimeEnumValue`/`RuntimeConstValue` + `ConstantContracts` 검증. 씬 이름은 `GameSceneNames` 전용(`MusicSelectScene_Hasegawa` → `StartsWith("MusicSelectScene")`).
 3. **안전성·성능:** 문자열 비교는 `Ordinal[IgnoreCase]`, 정규식 숫자는 `[0-9]`만. 상세 로그는 `ModLog.Verbose($"...")`(부작용 금지), 반복 경고는 `ModLog.WarningThrottled`, 동시 노트는 `StableSort`.
 4. **우회·세이브·ID:** `SteamAPI.Init` 실패를 `true`로 강제 금지. `BlockSave`는 결과 씬 4필드 복원으로만 좁힘. MusicID(`54~7999`)는 외부 맵 파일 없이 메모리(`_sessionMap`) 배정.
 5. **릴리스 에셋 (2026-12-01):** GitHub 릴리스에는 `.zip` 대신 빌드된 **`.dll` 파일 자체**를 개별 첨부.
-6. **문서의 코드 이름 (2026-12-07):** 살아 있는 문서의 `` `형식.멤버` ``는 `AuditRound46Tests`가 모드·게임 어셈블리와 대조한다. 이름을 바꾸면 문서도 고치고, 지운 이름을 기록할 때는 백틱 없이 쓴다.
+6. **문서의 코드 이름·수치 검증 (2026-12-07):** 살아 있는 문서의 `` `형식.멤버` ``는 `AuditRound46Tests`가 모드·게임 어셈블리와 대조하고, 버전·테스트 수·소스 파일 수는 `AuditRound40Tests`·`AuditRound50Tests`가 대조한다. 이름을 바꾸면 문서도 고치고, 지운 이름을 기록할 때는 백틱 없이 쓴다.
 
 ## 핵심 빌드·테스트·배포 명령
 
