@@ -67,6 +67,8 @@ namespace GRC2.Helpers
                     $"(게임 업데이트 의심, 업데이트_대응_가이드.md 참고): {ex.Message}";
                 try { MelonLogger.Warning(message); }
                 catch { Console.Error.WriteLine(message); }
+                // 시작 점검이 통과해도 필드는 처음 쓸 때야 실패합니다. 보고서 파일의 [실행 중] 절에도 남깁니다(R28).
+                Core.GameCompatibility.RecordRuntimeIssue("field:" + typeof(T).FullName + "." + _fieldName, message);
                 return null;
             }
         }

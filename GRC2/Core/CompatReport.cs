@@ -60,6 +60,25 @@ namespace GRC2.Core
                 _notes.Add(line);
         }
 
+        /// <summary>보고서에 적는 실행 중 경고의 최대 줄 수. 넘는 것은 개수만 셉니다(같은 키는 한 번만 들어옴).</summary>
+        public const int MaxRuntimeIssues = 30;
+
+        private readonly List<string> _runtimeIssues = new List<string>();
+
+        /// <summary>시작 점검 뒤 플레이 중에 드러난 호환성 경고 수(44차 감사, R28). 목록 줄 수보다 클 수 있습니다(상한 초과).</summary>
+        public int RuntimeIssueCount { get; private set; }
+        public IReadOnlyList<string> RuntimeIssues => _runtimeIssues;
+
+        /// <summary>실행 중 경고 한 줄을 더합니다. 상한을 넘으면 개수만 늘립니다.</summary>
+        public void AddRuntimeIssue(string line)
+        {
+            if (string.IsNullOrEmpty(line))
+                return;
+            RuntimeIssueCount++;
+            if (_runtimeIssues.Count < MaxRuntimeIssues)
+                _runtimeIssues.Add(line);
+        }
+
         public string Verdict => ProblemCount == 0 ? "pass" : "problems";
 
         private static string Clean(string value)
@@ -95,6 +114,7 @@ namespace GRC2.Core
             Line("patched_methods=" + Num(PatchedMethods));
             Line("expected_patched_methods=" + GameCompatibility.ExpectedPatchedMethodCount.ToString(CultureInfo.InvariantCulture));
             Line("game_references=" + Num(GameReferences));
+            Line("runtime_issues=" + RuntimeIssueCount.ToString(CultureInfo.InvariantCulture));
             Line("");
             Line("[문제]");
             if (_problems.Count == 0)
@@ -107,6 +127,15 @@ namespace GRC2.Core
                 Line("- 없음");
             foreach (var note in _notes)
                 Line("- " + Clean(note));
+            Line("");
+            // 시작 점검이 통과해도 게임 업데이트 뒤에는 플레이 중에야 드러나는 실패가 있습니다(필드를 처음 쓸 때, BGM 매니저 대체 경로 등, R28).
+            Line("[실행 중]");
+            if (RuntimeIssueCount == 0)
+                Line("- 없음");
+            foreach (var issue in _runtimeIssues)
+                Line("- " + Clean(issue));
+            if (RuntimeIssueCount > _runtimeIssues.Count)
+                Line("- … " + (RuntimeIssueCount - _runtimeIssues.Count).ToString(CultureInfo.InvariantCulture) + "건 더(생략)");
             return sb.ToString();
         }
 
@@ -114,6 +143,27 @@ namespace GRC2.Core
         /// <paramref name="folder"/>에 보고서를 씁니다. 같은 이름의 이전 파일은 <see cref="PreviousFileName"/>으로 옮깁니다.
         /// 실패해도 예외를 내보내지 않고 이유를 돌려줍니다(시작 점검은 진단 전용이라 모드 동작을 막지 않음).
         /// </summary>
+        /// <summary>이미 쓴 보고서 파일을 같은 자리에 다시 씁니다(실행 중 경고 추가용, 직전 실행 보관본은 건드리지 않음).</summary>
+        public static bool TryRewrite(string path, string text, out string error)
+        {
+            error = null;
+            if (string.IsNullOrEmpty(path))
+            {
+                error = "보고서 경로 없음";
+                return false;
+            }
+            try
+            {
+                File.WriteAllText(path, text ?? string.Empty, new UTF8Encoding(false));
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return false;
+            }
+        }
+
         public static bool TryWrite(string folder, string text, out string path, out string error)
         {
             path = null;
