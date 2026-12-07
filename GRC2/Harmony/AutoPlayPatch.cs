@@ -27,11 +27,11 @@ namespace GRC2.Harmony
             [HarmonyPrefix]
             private static void Prefix(cFairyModeNotesManager __instance)
             {
-                if (__instance == null || !IsEnabled || !AutoPlayFieldRef.IsAvailable)
-                    return;
-
                 try
                 {
+                    if (__instance == null || !IsEnabled || !AutoPlayFieldRef.IsAvailable)
+                        return;
+
                     AutoPlayFieldRef[__instance] = true;
                 }
                 catch (System.Exception ex)
@@ -47,8 +47,15 @@ namespace GRC2.Harmony
             [HarmonyPrefix]
             private static void Prefix(ref bool isAuto)
             {
-                if (IsEnabled)
-                    isAuto = true;
+                try
+                {
+                    if (IsEnabled)
+                        isAuto = true;
+                }
+                catch (System.Exception ex)
+                {
+                    ModLog.WarningThrottled("autoplay-set", $"[AutoPlayPatch] setIsAutoPlay 설정 오류: {ex.Message}");
+                }
             }
         }
     }

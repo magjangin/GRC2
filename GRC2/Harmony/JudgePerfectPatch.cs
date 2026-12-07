@@ -1,4 +1,6 @@
+using System;
 using GRC2.Core;
+using GRC2.Helpers;
 using HarmonyLib;
 using IntiCreates;
 using IntiCreates.RythmGame;
@@ -26,8 +28,15 @@ namespace GRC2.Harmony
             [HarmonyPrefix]
             private static void Prefix(cNotecWorkBase.OnJudgeParam judgeParam)
             {
-                if (IsEnabled && judgeParam != null)
-                    judgeParam.judgeType = JudgeType.PERFECT;
+                try
+                {
+                    if (IsEnabled && judgeParam != null)
+                        judgeParam.judgeType = JudgeType.PERFECT;
+                }
+                catch (Exception ex)
+                {
+                    ModLog.WarningThrottled("judge-perfect", $"[JudgePerfectPatch] PERFECT 강제 적용 오류: {ex.Message}");
+                }
             }
         }
     }

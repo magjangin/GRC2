@@ -38,7 +38,14 @@ namespace GRC2.Harmony
 
         public static void InitializePreDataLoadPrefix()
         {
-            _inMusicSelectPreDataLoad = true;
+            try
+            {
+                _inMusicSelectPreDataLoad = true;
+            }
+            catch (Exception ex)
+            {
+                ModLog.WarningThrottled("gameflow-predataload-prefix", $"[GameFlowHooks] initializePreDataLoad 전처리 오류: {ex.Message}");
+            }
         }
 
         /// <summary>
@@ -47,7 +54,14 @@ namespace GRC2.Harmony
         /// </summary>
         public static void InitializePreDataLoadFinalizer()
         {
-            _inMusicSelectPreDataLoad = false;
+            try
+            {
+                _inMusicSelectPreDataLoad = false;
+            }
+            catch (Exception ex)
+            {
+                ModLog.WarningThrottled("gameflow-predataload-finalizer", $"[GameFlowHooks] initializePreDataLoad 정리 오류: {ex.Message}");
+            }
         }
 
         public static void BackToPreScreenPrefix()
@@ -166,13 +180,20 @@ namespace GRC2.Harmony
             ref IEnumerator __result,
             PopupMusicIdState __state)
         {
-            if (__state == null || __result == null)
-                return;
+            try
+            {
+                if (__state == null || __result == null)
+                    return;
 
-            __result = RestoreMusicIdAfterPopupCoroutine(__instance, __result, __state);
+                __result = RestoreMusicIdAfterPopupCoroutine(__instance, __result, __state);
+            }
+            catch (Exception ex)
+            {
+                MelonLogger.Warning($"[GameFlowHooks] coOpenPreMusicStartWindow 후처리 오류: {ex.Message}");
+            }
         }
 
-        private static IEnumerator RestoreMusicIdAfterPopupCoroutine(
+        internal static IEnumerator RestoreMusicIdAfterPopupCoroutine(
             cMusicSelectSceneUIUpdater updater,
             IEnumerator original,
             PopupMusicIdState state)
@@ -184,12 +205,27 @@ namespace GRC2.Harmony
             }
             finally
             {
-                (original as IDisposable)?.Dispose();
-                if (!_startedRhythmGameFromPopup &&
-                    updater != null &&
-                    updater.mCurentMusicId == state.TemplateId)
+                try
                 {
-                    updater.mCurentMusicId = state.OriginalId;
+                    (original as IDisposable)?.Dispose();
+                }
+                catch (Exception ex)
+                {
+                    ModLog.WarningThrottled("gameflow-popup-dispose", $"[GameFlowHooks] 팝업 코루틴 정리 오류: {ex.Message}");
+                }
+
+                try
+                {
+                    if (!_startedRhythmGameFromPopup &&
+                        updater != null &&
+                        updater.mCurentMusicId == state.TemplateId)
+                    {
+                        updater.mCurentMusicId = state.OriginalId;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    ModLog.WarningThrottled("gameflow-popup-restore", $"[GameFlowHooks] 팝업 MusicID 복원 오류: {ex.Message}");
                 }
             }
         }
@@ -259,11 +295,11 @@ namespace GRC2.Harmony
         /// </summary>
         public static void GetIsUsableMusicIDPostfix(soRythmGameMusicDataMap.MusicID id, ref bool __result)
         {
-            if (__result || !_inMusicSelectPreDataLoad)
-                return;
-
             try
             {
+                if (__result || !_inMusicSelectPreDataLoad)
+                    return;
+
                 if (AlbumManager.IsCustomChartMusicID(id))
                 {
                     __result = true;

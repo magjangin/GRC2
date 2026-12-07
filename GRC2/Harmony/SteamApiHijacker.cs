@@ -22,31 +22,63 @@ namespace GRC2.Harmony
 
         public static bool RestartAppIfNecessaryPrefix(ref bool __result)
         {
-            __result = false; // 스팀 강제 재시작 방지
-            return false;
+            try
+            {
+                __result = false; // 스팀 강제 재시작 방지
+                return false;
+            }
+            catch (Exception ex)
+            {
+                ModLog.WarningThrottled("steam-restart-check", $"[SteamApiHijacker] RestartAppIfNecessary 우회 오류: {ex.Message}");
+                __result = false;
+                return false;
+            }
         }
 
         public static void InitPostfix(ref bool __result)
         {
             // 원본 게임은 Init 실패를 로그만 남기고 계속 진행합니다. 여기서 true로 바꾸면 SteamManager.Initialized가 켜져
             // cDlcDirector 등이 초기화되지 않은 Steamworks를 호출해 예외가 납니다(알려진 문제 A3). 그래서 결과를 그대로 둡니다.
-            SteamInitResult = __result;
-            if (!__result)
+            try
             {
-                MelonLogger.Msg("[SteamApiHijacker] SteamAPI.Init returned false. 결과는 그대로 두고, 콜백/Shutdown 호출만 건너뜁니다.");
+                SteamInitResult = __result;
+                if (!__result)
+                {
+                    MelonLogger.Msg("[SteamApiHijacker] SteamAPI.Init returned false. 결과는 그대로 두고, 콜백/Shutdown 호출만 건너뜁니다.");
+                }
+            }
+            catch (Exception ex)
+            {
+                ModLog.WarningThrottled("steam-init-postfix", $"[SteamApiHijacker] Init 후처리 오류: {ex.Message}");
             }
         }
 
         /// <summary>Init이 성공했을 때만 원본 콜백을 실행합니다. 초기화되지 않은 Steamworks 콜백은 예외를 냅니다.</summary>
         public static bool RunCallbacksPrefix()
         {
-            return SteamInitResult == true;
+            try
+            {
+                return SteamInitResult == true;
+            }
+            catch (Exception ex)
+            {
+                ModLog.WarningThrottled("steam-run-callbacks", $"[SteamApiHijacker] RunCallbacks 우회 오류: {ex.Message}");
+                return false;
+            }
         }
 
         /// <summary>Init이 성공했을 때만 원본 Shutdown을 실행합니다.</summary>
         public static bool ShutdownPrefix()
         {
-            return SteamInitResult == true;
+            try
+            {
+                return SteamInitResult == true;
+            }
+            catch (Exception ex)
+            {
+                ModLog.WarningThrottled("steam-shutdown", $"[SteamApiHijacker] Shutdown 우회 오류: {ex.Message}");
+                return false;
+            }
         }
 
         /// <summary>
@@ -61,26 +93,62 @@ namespace GRC2.Harmony
 
         public static bool BIsDlcInstalledPrefix(ref bool __result)
         {
-            __result = true; // 스팀웍스 레벨 DLC 항상 설치됨으로 설정
-            return false;
+            try
+            {
+                __result = true; // 스팀웍스 레벨 DLC 항상 설치됨으로 설정
+                return false;
+            }
+            catch (Exception ex)
+            {
+                ModLog.WarningThrottled("steam-dlc-installed", $"[SteamApiHijacker] BIsDlcInstalled 우회 오류: {ex.Message}");
+                __result = true;
+                return false;
+            }
         }
 
         public static bool IsDlcEnablePrefix(ref bool __result)
         {
-            __result = true; // 게임 로직 레벨 DLC 항상 활성화
-            return false;
+            try
+            {
+                __result = true; // 게임 로직 레벨 DLC 항상 활성화
+                return false;
+            }
+            catch (Exception ex)
+            {
+                ModLog.WarningThrottled("steam-dlc-enable", $"[SteamApiHijacker] isDLCEnable 우회 오류: {ex.Message}");
+                __result = true;
+                return false;
+            }
         }
 
         public static bool IsUsableDlcPrefix(ref bool __result)
         {
-            __result = true; // DLC 에셋 사용 가능하도록 우회
-            return false;
+            try
+            {
+                __result = true; // DLC 에셋 사용 가능하도록 우회
+                return false;
+            }
+            catch (Exception ex)
+            {
+                ModLog.WarningThrottled("steam-usable-dlc", $"[SteamApiHijacker] isUsableDlc 우회 오류: {ex.Message}");
+                __result = true;
+                return false;
+            }
         }
 
         public static bool IsNotYetPurchasedPrefix(ref bool __result)
         {
-            __result = false; // 미구매 상태가 아니도록(구매완료됨) 우회
-            return false;
+            try
+            {
+                __result = false; // 미구매 상태가 아니도록(구매완료됨) 우회
+                return false;
+            }
+            catch (Exception ex)
+            {
+                ModLog.WarningThrottled("steam-not-purchased", $"[SteamApiHijacker] IsNotYetPurchased 우회 오류: {ex.Message}");
+                __result = false;
+                return false;
+            }
         }
 
         public static void InitializePostfix(cDlcDirector __instance)
@@ -248,11 +316,20 @@ namespace GRC2.Harmony
                 // Init이 성공한 경우에만 원본 Steamworks 호출을 유지합니다.
                 // SteamAPI.Init이 실패했거나(false) DllNotFoundException 등으로 완료되지 못했을 때(null)는
                 // 미초기화 Steamworks 호출 예외를 막기 위해 OS 언어로 폴백합니다.
-                if (SteamInitResult == true)
-                    return true;
+                try
+                {
+                    if (SteamInitResult == true)
+                        return true;
 
-                __result = FallbackGameLanguage();
-                return false;
+                    __result = FallbackGameLanguage();
+                    return false;
+                }
+                catch (Exception ex)
+                {
+                    ModLog.WarningThrottled("steam-language-fallback", $"[SteamApiHijacker] 언어 폴백 오류: {ex.Message}");
+                    __result = "english";
+                    return false;
+                }
             }
         }
 

@@ -54,7 +54,15 @@ namespace GRC2.Harmony
             [HarmonyPriority(Priority.First)]
             private static void Prefix(cNotecWorkBase.OnJudgeParam judgeParam, out JudgeType __state)
             {
-                __state = judgeParam != null ? judgeParam.judgeType : JudgeType.INVALID;
+                try
+                {
+                    __state = judgeParam != null ? judgeParam.judgeType : JudgeType.INVALID;
+                }
+                catch (System.Exception ex)
+                {
+                    __state = JudgeType.INVALID;
+                    GRC2.Helpers.ModLog.WarningThrottled("judgment-bar-prefix", "[JudgmentBarPatch] 판정 등급 캡처 오류: " + ex.Message);
+                }
             }
 
             [HarmonyPostfix]
@@ -66,11 +74,11 @@ namespace GRC2.Harmony
 
         private static void ReportJudgment(cNotecWorkBase __instance, cNotecWorkBase.OnJudgeParam judgeParam, JudgeType __state)
         {
-            if (!CustomKeySettings.EnableJudgmentBar || judgeParam == null || !BgmBgaInjector.IsPlayScene())
-                return;
-
             try
             {
+                if (!CustomKeySettings.EnableJudgmentBar || judgeParam == null || !BgmBgaInjector.IsPlayScene())
+                    return;
+
                 var createParam = __instance.getCreateParam();
                 if (createParam == null || createParam.createData == null)
                     return;

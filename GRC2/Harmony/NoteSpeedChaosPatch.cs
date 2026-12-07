@@ -33,11 +33,11 @@ namespace GRC2.Harmony
             [HarmonyPostfix]
             private static void Postfix(cNotecWorkBase __instance, ref float __result)
             {
-                if (!CustomKeySettings.NoteSpeedChaos || ReferenceEquals(__instance, null))
-                    return;
-
                 try
                 {
+                    if (!CustomKeySettings.NoteSpeedChaos || ReferenceEquals(__instance, null))
+                        return;
+
                     var createData = __instance.getCreateParam()?.createData;
                     if (createData == null)
                         return;
@@ -62,7 +62,14 @@ namespace GRC2.Harmony
             [HarmonyPrefix]
             private static void Prefix()
             {
-                ClearSceneCache();
+                try
+                {
+                    ClearSceneCache();
+                }
+                catch (Exception ex)
+                {
+                    Helpers.ModLog.WarningThrottled("note-speed-chaos-reset", $"[NoteSpeedChaosPatch] 캐시 초기화 오류: {ex.Message}");
+                }
             }
         }
 
