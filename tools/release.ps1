@@ -8,14 +8,18 @@
   3) dotnet build -c Release + dotnet test (전부 통과해야 함)
   4) dist\GRC2.dll 복사 + SHA256 + 릴리즈 노트 초안(dist\release-notes-v<버전>.md)
   -Publish: main이 origin/main과 같고 작업 트리가 깨끗한지 확인 → 태그 v<버전> 푸시 → gh release create (첨부: GRC2.dll)
+  -Deploy: (게시가 있으면 게시 뒤에) dist\GRC2.dll을 <GamePath>\Mods\GRC2.dll로 복사하고 SHA256·파일 버전이 같은지 확인합니다.
+           게임이 실행 중이면 DLL이 잠겨 있으므로 복사하지 않고 실패합니다(2026-12-07, 38차 감사, R24).
 
 .EXAMPLE
   .\tools\release.ps1
   .\tools\release.ps1 -Publish
+  .\tools\release.ps1 -Publish -Deploy
   .\tools\release.ps1 -GamePath "D:\SteamLibrary\steamapps\common\GUNVOLT RECORDS Cychronicle"
 #>
 param(
     [switch]$Publish,
+    [switch]$Deploy,
     [string]$GamePath = $(if ($env:GRC2_GAME_PATH) { $env:GRC2_GAME_PATH } else { 'H:\GUNVOLT RECORDS Cychronicle hwa' })
 )
 
@@ -108,7 +112,34 @@ $notesFile = Join-Path $dist "release-notes-$tag.md"
 Write-Host "생성: $distDll"
 Write-Host "생성: $notesFile"
 
-if (-not $Publish) { return }
+# ── 배포(-Deploy) ──
+# 예전에는 게시 뒤 손으로(또는 세션 스크립트로) Mods에 복사하고 해시를 비교했습니다. 게임이 켜져 있으면 복사가 실패하거나,
+# 복사를 빠뜨려 게임이 옛 DLL로 도는 일이 있었습니다(R24).
+function Invoke-Deploy {
+    $mods = Join-Path $GamePath 'Mods'
+    if (-not (Test-Path $mods)) { throw "Mods 폴더가 없습니다(MelonLoader 설치 확인): $mods" }
+    $gamePrefix = $GamePath + [System.IO.Path]::DirectorySeparatorChar
+    $running = @(Get-Process -ErrorAction SilentlyContinue | Where-Object {
+        $procPath = $null
+        try { $procPath = $_.Path } catch { }
+        $procPath -and $procPath.StartsWith($gamePrefix, [System.StringComparison]::OrdinalIgnoreCase)
+    })
+    if ($running.Count -gt 0) {
+        throw "게임이 실행 중이라 배포하지 않습니다($($running[0].ProcessName), PID $($running[0].Id)). 게임을 끄고 -Deploy만 다시 실행하세요."
+    }
+    $target = Join-Path $mods 'GRC2.dll'
+    Copy-Item $distDll $target -Force
+    $targetSha = (Get-FileHash $target -Algorithm SHA256).Hash.ToLower()
+    if ($targetSha -ne $dllSha) { throw "배포한 DLL 해시가 다릅니다: $targetSha (기대 $dllSha)" }
+    $targetVer = (Get-Item $target).VersionInfo.FileVersion
+    if ($targetVer -ne "$asmVer.0") { throw "배포한 DLL 파일 버전이 다릅니다: $targetVer (기대 $asmVer.0)" }
+    Write-Host "배포 완료: $target ($targetVer, SHA256 $targetSha)"
+}
+
+if (-not $Publish) {
+    if ($Deploy) { Invoke-Deploy }
+    return
+}
 
 # ── 5. 게시 ──
 # Windows PowerShell 5.1은 $ErrorActionPreference='Stop'일 때 네이티브 명령의 stderr 한 줄(git의 "From …", "To …" 진행 메시지)도
@@ -136,3 +167,4 @@ if ($remotes -contains 'local') {
 }
 Invoke-Native 'gh release create' { gh release create $tag $distDll --title "GRC2 $tag" --notes-file $notesFile }
 Write-Host "게시 완료: $tag"
+if ($Deploy) { Invoke-Deploy }
