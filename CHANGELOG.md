@@ -4,6 +4,16 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.26] - 2026-12-07
+
+### 안정성 (47차 감사)
+- **모든 Harmony 패치 메서드 예외 격리 전수 점검·보강:** 판정 강제(`JudgePerfectPatch`), 오토플레이(`AutoPlayPatch`), 스팀/DLC 우회(`SteamApiHijacker`), 속도 무작위(`NoteSpeedChaosPatch`), 결과 화면(`ResultSceneUpdaterPatch`) 등 `try-catch`가 비어 있거나 조건 평가가 `try` 바깥에 있던 패치 진입점을 모두 `try-catch` 안으로 넣어, 패치 내부 예외가 게임 본체로 전파되지 않도록 막았습니다.
+- **팝업 코루틴 정리 안전성 개선:** `GameFlowHooks.RestoreMusicIdAfterPopupCoroutine`의 `finally`에서 `original.Dispose()`가 예외를 던져도 임시 치환한 `mCurentMusicId` 복원 로직이 건너뛰어지지 않도록 격리했습니다.
+- **IL 전수 검증 테스트 추가:** `AuditRound47Tests.AllHarmonyPatchMethods_HaveExceptionIsolation`이 모든 Harmony `Prefix`/`Postfix`/`Finalizer`의 예외 격리 여부를 자동으로 검증합니다.
+
+### 검증
+- 게임 PC에서 빌드(경고 0)·단위 테스트 594개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.25] - 2026-12-07
 
 ### 문서 (46차 감사)
