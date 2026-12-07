@@ -393,9 +393,12 @@ namespace GRC2.Parsers
             if (report == null || !report.HasControlFlow)
                 return;
 
-            string message = $"[BmsParser] {sourceName}: #RANDOM 분기 {report.RandomBlocks}개 - 매번 같은 차트가 나오도록 분기 {BmsControlFlow.DefaultBranch}(또는 #SETRANDOM 값)만 씁니다(버린 줄 {report.SkippedLines}개).";
+            string blocks = report.SwitchBlocks > 0
+                ? $"#RANDOM 분기 {report.RandomBlocks}개·#SWITCH {report.SwitchBlocks}개"
+                : $"#RANDOM 분기 {report.RandomBlocks}개";
+            string message = $"[BmsParser] {sourceName}: {blocks} - 매번 같은 차트가 나오도록 분기 {BmsControlFlow.DefaultBranch}(또는 #SETRANDOM·#SETSWITCH 값)만 씁니다(버린 줄 {report.SkippedLines}개).";
             if (report.Mismatches > 0)
-                SafeLogWarning(message + $" #IF/#ENDIF/#ENDRANDOM 짝이 {report.Mismatches}곳 맞지 않습니다. 차트를 확인하세요.");
+                SafeLogWarning(message + $" #IF/#ENDIF/#ENDRANDOM/#CASE/#ENDSW 짝이 {report.Mismatches}곳 맞지 않습니다. 차트를 확인하세요.");
             else
                 SafeLogMsg(message);
         }

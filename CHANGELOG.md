@@ -4,6 +4,18 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.14] - 2026-12-07
+
+### #SWITCH 분기 지원 (35차 감사)
+
+- **`#SWITCH`/`#CASE` 분기 차트에서 고른 CASE의 노트만 들어갑니다 (E4b).** v0.9.5(E4)는 `#RANDOM`/`#IF`만 풀어, BMS의 다른 분기 표기 `#SWITCH`·`#SETSWITCH`·`#CASE`·`#SKIP`·`#DEF`·`#ENDSW`를 쓴 차트는 모든 CASE의 노트가 겹쳐 들어갔습니다. 이제 RANDOM과 같은 원칙(`#SETSWITCH n`이면 n, 아니면 1)으로 매번 같은 CASE를 고르고, C의 switch처럼 `#SKIP`까지 읽으며(없으면 다음 CASE로 이어 읽음), 맞는 CASE가 없으면 `#DEF`부터 읽습니다.
+- SWITCH와 RANDOM/IF를 서로 중첩해도 바깥이 버려지면 안쪽도 버립니다. 짝이 맞지 않는 명령은 세어 경고합니다.
+- 분기가 없는 차트는 그대로입니다(hwa 차트 골든 동일).
+
+### 검증
+
+- 게임 PC에서 빌드(경고 0)·단위 테스트 485개 통과(CASE 고르기·fall-through·#DEF·첫 CASE 앞 줄·RANDOM 중첩·짝 오류·닮은 헤더·파서 끝까지·문서 12개 추가). **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.13] - 2026-12-07
 
 ### #LNOBJ 롱노트 지원 (34차 감사)
