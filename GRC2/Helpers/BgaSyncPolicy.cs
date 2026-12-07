@@ -96,7 +96,7 @@ namespace GRC2.Helpers
                 return new BgaSyncDecision(BgaSyncAction.Hold, expected, 1f, drift);
             }
 
-            if (secondsSinceSeek < SeekSettleSeconds)
+            if (double.IsNaN(secondsSinceSeek) || secondsSinceSeek < SeekSettleSeconds)
                 return new BgaSyncDecision(BgaSyncAction.None, expected, 1f, drift);
 
             if (!videoPlaying)
