@@ -4,6 +4,14 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.19] - 2026-12-07
+
+### 문서·테스트 (40차 감사)
+- **인수인계 세션 노트 재구성(F5):** `docs/handover/session-notes.md`를 내용 손실 없이 `7.1 상시 메모`(작업 전 확인·테스트 수·릴리스·운영 메모) → `7.2 회차별 기록(최신이 위)` → `7.3 옛 인게임 확인 기록` → `감사 이력 개관(예전 머리말 원문)` 순서로 다시 놓았습니다. 문서 맨 위의 5천 자 넘는 한 줄 머리말은 맨 아래로 옮겼고, 분리 전 절 번호("1절"·"3절")에는 해당 문서 링크를 붙였습니다. 릴리스 안내를 `release.ps1 -Publish -Deploy`로 고쳤습니다.
+- **문서 신선도 테스트(F5):** `AuditRound40Tests`가 AGENTS.md·README.md·환경 문서 타임라인·CHANGELOG 최상단 버전과 AssemblyInfo, session-notes 7.2 맨 위 항목과 현재 버전, "게임 PC 기준 n개"와 실제 테스트 수(리플렉션으로 [Fact]·[InlineData] 셈), "필드·상수·씬 n개"와 `GameCompatibility` 계약 수를 대조합니다. 손으로 고치던 숫자를 빠뜨리면 릴리스 테스트 단계에서 멈춥니다.
+- `docs/handover/build-and-release.md`에 버전을 올릴 때 같이 고칠 자리를, AGENTS.md 문서 라우팅 표에 새 절 구성을 적었습니다.
+- 모드 코드 변경 없음. 테스트 526개.
+
 ## [0.9.18] - 2026-12-07
 
 ### 업데이트 대비: 대체 경로 드러내기 (39차 감사)
