@@ -65,6 +65,10 @@ and write times; `hwa/fonts` excluded) differs from the last scan, it re-runs
 `AlbumManager.ScanAlbums`. This runs before the list-injection postfix (about
 200 ms later in the log), so new or edited songs appear without restarting.
 Safe only because MusicIDs are now pinned per folder (C4).
+Since v0.9.16 (P42) the signature call also fills per-folder signatures keyed by
+album key (`:root` for the hwa root), and `ScanAlbums(hwa, perFolder)` reuses the
+previous `AlbumInfo` of every folder whose signature did not change; only changed
+folders are re-read, and only their BMS parse-cache entries are dropped.
 
 ### `FontFallback` (not a Harmony hook)
 

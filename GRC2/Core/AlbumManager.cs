@@ -49,6 +49,19 @@ namespace GRC2.Core
         private static string _hwaRootPath;
 
         /// <summary>
+        /// 앨범 키별 마지막 스캔 결과와 그때의 폴더 지문(P42). 다시 스캔할 때 지문이 같은 폴더는 info.txt·BMS 헤더를 다시 읽지 않고 이 결과를 씁니다.
+        /// 예전에는 곡 하나를 추가해도 모든 곡 폴더를 다시 읽었습니다. 스캔 결과가 null(곡이 아닌 폴더)인 것도 기억합니다.
+        /// </summary>
+        private static readonly Dictionary<string, (ulong Signature, AlbumInfo Info)> _scanCache =
+            new Dictionary<string, (ulong Signature, AlbumInfo Info)>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>마지막 스캔에서 이전 결과를 그대로 쓴 앨범 폴더(끝 구분자 없는 전체 경로). BMS 캐시를 폴더 단위로 남길 때 씁니다.</summary>
+        private static readonly HashSet<string> _lastReusedFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>마지막 스캔에서 다시 읽은 폴더 수와 이전 결과를 쓴 폴더 수(로그·테스트용).</summary>
+        internal static (int Rescanned, int Reused) LastScanCounts { get; private set; }
+
+        /// <summary>
         /// 앨범 목록이 바뀔 때마다 올라가는 번호. 곡 목록 postfix는 곡 선택 씬 한 번에 4번쯤 불리는데, 그때마다 앨범 전체를
         /// 정렬하고 ID 배정기(정렬 3번)를 돌리면 곡이 수천 개일 때 씬 진입이 무거워집니다. 이 번호가 같으면 결과를 재사용합니다(P18).
         /// </summary>
@@ -382,7 +395,13 @@ namespace GRC2.Core
         /// <summary>
         /// hwa 폴더 내의 모든 앨범 폴더를 스캔
         /// </summary>
-        public static void ScanAlbums(string hwaFolderPath)
+        public static void ScanAlbums(string hwaFolderPath) => ScanAlbums(hwaFolderPath, null);
+
+        /// <summary>
+        /// 앨범을 다시 스캔합니다. <paramref name="folderSignatures"/>(<see cref="ComputeFolderSignature(string, Dictionary{string, ulong})"/>가 채운
+        /// 앨범 키별 지문)가 있으면, 지문이 지난 스캔과 같은 폴더는 이전 결과를 다시 씁니다(P42).
+        /// </summary>
+        public static void ScanAlbums(string hwaFolderPath, IReadOnlyDictionary<string, ulong> folderSignatures)
         {
             try
             {
@@ -421,16 +440,56 @@ namespace GRC2.Core
                 SafeLogMsg("[AlbumManager] 앨범 폴더 스캔 시작");
 
                 _hwaRootPath = hwaFolderPath;
+                _lastReusedFolders.Clear();
+                LastScanCounts = (0, 0);
+                if (!sameRoot)
+                    _scanCache.Clear();
                 if (!Directory.Exists(hwaFolderPath))
                 {
+                    _scanCache.Clear();
                     SafeLogWarning($"[AlbumManager] hwa 폴더가 없습니다: {hwaFolderPath}");
                     return;
                 }
 
+                var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                int rescanned = 0, reused = 0;
                 foreach (var albumFolder in EnumerateAlbumFolders(hwaFolderPath))
                 {
-                    RegisterScannedAlbum(albumFolder, hwaFolderPath);
+                    string albumKey = GetAlbumKey(albumFolder, hwaFolderPath);
+                    seenKeys.Add(albumKey);
+                    AlbumInfo albumInfo;
+                    ulong signature = 0;
+                    bool hasSignature = folderSignatures != null && folderSignatures.TryGetValue(albumKey, out signature);
+                    if (hasSignature && _scanCache.TryGetValue(albumKey, out var cached) && cached.Signature == signature)
+                    {
+                        // 파일 이름·크기·수정 시각이 모두 같으므로 스캔 결과도 같습니다. info.txt·BMS 헤더를 다시 읽지 않습니다.
+                        albumInfo = cached.Info;
+                        _lastReusedFolders.Add(albumFolder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+                        reused++;
+                    }
+                    else
+                    {
+                        albumInfo = ScanAlbumFolder(albumFolder);
+                        if (hasSignature)
+                            _scanCache[albumKey] = (signature, albumInfo);
+                        else
+                            _scanCache.Remove(albumKey);
+                        rescanned++;
+                    }
+                    RegisterAlbumInfo(albumKey, albumInfo);
                 }
+
+                // 사라진 폴더의 결과는 버립니다(같은 이름으로 다시 생기면 새로 읽음).
+                if (_scanCache.Count > seenKeys.Count)
+                {
+                    var stale = _scanCache.Keys.Where(k => !seenKeys.Contains(k)).ToList();
+                    foreach (var key in stale)
+                        _scanCache.Remove(key);
+                }
+
+                LastScanCounts = (rescanned, reused);
+                if (reused > 0)
+                    SafeLogMsg($"[AlbumManager] 폴더 {rescanned + reused}개 중 바뀐 {rescanned}개만 다시 읽었습니다(나머지 {reused}개는 이전 결과).");
 
                 foreach (var kvp in previousIdsByKey)
                 {
@@ -460,44 +519,16 @@ namespace GRC2.Core
         /// 다시 스캔해, 곡을 추가하거나 info.txt·BMS를 고친 뒤 게임을 재시작하지 않아도 되게 합니다(H12).
         /// DirectoryInfo 열거는 파일 정보를 목록 조회 결과에서 바로 채우므로 파일마다 따로 stat하지 않습니다.
         /// </summary>
-        public static ulong ComputeFolderSignature(string hwaFolderPath)
+        public static ulong ComputeFolderSignature(string hwaFolderPath) => ComputeFolderSignature(hwaFolderPath, null);
+
+        /// <summary>
+        /// <see cref="ComputeFolderSignature(string)"/>와 같고, <paramref name="perFolderSignatures"/>가 있으면 앨범 키(<see cref="GetAlbumKey"/>, 루트는 ":root")별
+        /// 폴더 지문도 채웁니다(P42). 읽다가 오류가 난 폴더는 넣지 않아 다음 스캔에서 늘 다시 읽습니다.
+        /// </summary>
+        public static ulong ComputeFolderSignature(string hwaFolderPath, Dictionary<string, ulong> perFolderSignatures)
         {
-            const ulong FnvOffset = 14695981039346656037UL;
-            const ulong FnvPrime = 1099511628211UL;
+            perFolderSignatures?.Clear();
             ulong hash = FnvOffset;
-
-            void Mix(string text)
-            {
-                foreach (char ch in text)
-                {
-                    hash ^= ch;
-                    hash *= FnvPrime;
-                }
-                hash ^= '|';
-                hash *= FnvPrime;
-            }
-
-            void MixInt64(long value)
-            {
-                ulong u = (ulong)value;
-                for (int i = 0; i < 8; i++)
-                {
-                    hash ^= (byte)(u & 0xFF);
-                    hash *= FnvPrime;
-                    u >>= 8;
-                }
-            }
-
-            void MixFolder(DirectoryInfo dir)
-            {
-                Mix(dir.Name);
-                foreach (var file in dir.EnumerateFiles().OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase))
-                {
-                    Mix(file.Name);
-                    MixInt64(file.Length);
-                    MixInt64(file.LastWriteTimeUtc.Ticks);
-                }
-            }
 
             try
             {
@@ -505,27 +536,74 @@ namespace GRC2.Core
                 if (!root.Exists)
                     return 0;
 
-                MixFolder(root);
+                ulong rootSignature = ComputeSingleFolderSignature(root);
+                if (perFolderSignatures != null)
+                    perFolderSignatures[RootAlbumKey] = rootSignature;
+                MixInt64(ref hash, (long)rootSignature);
+
                 foreach (var dir in root.EnumerateDirectories()
                     .Where(d => !string.Equals(d.Name, FallbackFontCandidates.UserFontFolderName, StringComparison.OrdinalIgnoreCase))
                     .OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase))
                 {
                     try
                     {
-                        MixFolder(dir);
+                        ulong folderSignature = ComputeSingleFolderSignature(dir);
+                        if (perFolderSignatures != null)
+                            perFolderSignatures[dir.Name] = folderSignature;
+                        MixInt64(ref hash, (long)folderSignature);
                     }
                     catch (Exception subEx)
                     {
                         // 한 하위 폴더의 권한/잠금 오류 때문에 나머지 폴더의 핫리로드가 멈추지 않게 격리합니다.
-                        Mix("err:" + dir.Name + ":" + subEx.GetType().Name);
+                        MixText(ref hash, "err:" + dir.Name + ":" + subEx.GetType().Name);
                     }
                 }
-                return hash;
+                // 0은 "폴더 없음"이라 실제 지문으로 쓰지 않습니다.
+                return hash == 0 ? 1UL : hash;
             }
             catch (Exception ex)
             {
                 SafeLogWarning($"[AlbumManager] hwa 폴더 지문 계산 실패: {ex.Message}");
                 return 0;
+            }
+        }
+
+        private const ulong FnvOffset = 14695981039346656037UL;
+        private const ulong FnvPrime = 1099511628211UL;
+
+        /// <summary>폴더 하나의 지문: 폴더 이름과 파일마다 이름·크기·수정 시각(이름순). 하위 폴더는 보지 않습니다(곡 폴더는 한 단계).</summary>
+        private static ulong ComputeSingleFolderSignature(DirectoryInfo dir)
+        {
+            ulong hash = FnvOffset;
+            MixText(ref hash, dir.Name);
+            foreach (var file in dir.EnumerateFiles().OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                MixText(ref hash, file.Name);
+                MixInt64(ref hash, file.Length);
+                MixInt64(ref hash, file.LastWriteTimeUtc.Ticks);
+            }
+            return hash;
+        }
+
+        private static void MixText(ref ulong hash, string text)
+        {
+            foreach (char ch in text)
+            {
+                hash ^= ch;
+                hash *= FnvPrime;
+            }
+            hash ^= '|';
+            hash *= FnvPrime;
+        }
+
+        private static void MixInt64(ref ulong hash, long value)
+        {
+            ulong u = (ulong)value;
+            for (int i = 0; i < 8; i++)
+            {
+                hash ^= (byte)(u & 0xFF);
+                hash *= FnvPrime;
+                u >>= 8;
             }
         }
 
@@ -540,15 +618,21 @@ namespace GRC2.Core
             return albumFolders;
         }
 
-        private static void RegisterScannedAlbum(string albumFolder, string hwaFolderPath)
+        /// <summary>마지막 <see cref="ScanAlbums(string, IReadOnlyDictionary{string, ulong})"/>가 이 폴더의 이전 결과를 그대로 썼는지(바뀌지 않은 폴더).</summary>
+        internal static bool WasReusedInLastScan(string albumFolderPath)
         {
-            var albumInfo = ScanAlbumFolder(albumFolder);
+            if (string.IsNullOrEmpty(albumFolderPath))
+                return false;
+            return _lastReusedFolders.Contains(albumFolderPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        }
+
+        private static void RegisterAlbumInfo(string albumKey, AlbumInfo albumInfo)
+        {
             if (albumInfo == null)
             {
                 return;
             }
 
-            string albumKey = GetAlbumKey(albumFolder, hwaFolderPath);
             _albums[albumKey] = albumInfo;
             AlbumsVersion++;
             ModLog.Verbose($"[AlbumManager] 앨범 등록: {albumKey} ({albumInfo.BmsFiles.Count}개 BMS, {albumInfo.ImageFiles.Count}개 이미지, {albumInfo.BgaFiles.Count}개 BGA, {albumInfo.BgmFiles.Count}개 BGM)");
