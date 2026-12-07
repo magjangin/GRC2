@@ -48,8 +48,11 @@ namespace GRC2.Core
         private const float MinNoteSpeedChaos = 0.1f;
         private const float MaxNoteSpeedChaos = 10f;
 
-        /// <summary>이 모드가 아는 설정 키입니다. 여기 없는 키는 오타일 수 있어 경고합니다.</summary>
-        private static readonly HashSet<string> KnownKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        /// <summary>
+        /// 이 모드가 아는 설정 키(새 설정 파일과 같은 순서). 여기 없는 키는 오타일 수 있어 경고하고,
+        /// 파일에 빠진 키는 기본값을 쓴다고 한 번 알립니다(옛 버전이 만든 파일에는 새 키가 없음, 36차 H3b).
+        /// </summary>
+        internal static readonly string[] KnownKeyOrder =
         {
             "AutoPlay", "AllPerfect", "BlockSave",
             "EnableJudgmentBar", "JudgmentBarVertical", "JudgmentBarCapsule", "JudgmentBarLeft",
@@ -57,6 +60,8 @@ namespace GRC2.Core
             "NoteSpeedChaos", "NoteSpeedChaosMin", "NoteSpeedChaosMax", "NoteSpeedChaosPerLane",
             "VerboseLog"
         };
+
+        private static readonly HashSet<string> KnownKeys = new HashSet<string>(KnownKeyOrder, StringComparer.OrdinalIgnoreCase);
 
         /// <summary>Initialize에서 확정한 설정 파일 경로. Reload/PollFileChange는 이 경로만 사용합니다.</summary>
         private static string _filePath;
@@ -307,29 +312,21 @@ namespace GRC2.Core
             if (!isValidUtf8)
                 SafeWarn($"[CustomKeySettings] 설정 파일이 UTF-8이 아닙니다({filePath}). 한글 설정값이 깨질 수 있으므로 UTF-8로 저장하세요.");
 
-            var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            using (var reader = new StringReader(text))
-            {
-                string line;
-                while ((line = reader.ReadLine()) != null)
-                {
-                    var trimmed = line.Trim();
-                    if (trimmed.Length == 0 || trimmed.StartsWith("#", StringComparison.Ordinal))
-                        continue;
-
-                    var idx = trimmed.IndexOf('=');
-                    if (idx <= 0)
-                        continue;
-
-                    values[trimmed.Substring(0, idx).Trim()] = trimmed.Substring(idx + 1).Trim();
-                }
-            }
+            var values = ParseLines(text, out var duplicateKeys);
 
             if (values.Count == 0)
                 return false;
 
             if (!WarnUnknownKeysAndCheckKnown(values))
                 return false;
+
+            foreach (var key in duplicateKeys)
+                SafeWarn($"[CustomKeySettings] {key} 키가 여러 번 있어 마지막 값을 씁니다.");
+
+            var missing = FindMissingKeys(values);
+            if (missing.Count > 0)
+                SafeMsg($"[CustomKeySettings] 설정 파일에 없는 키 {missing.Count}개({string.Join(", ", missing)})는 기본값을 씁니다. " +
+                    "이전 버전이 만든 파일이면 정상입니다. 파일을 지우고 게임을 켜면 모든 키와 설명이 든 새 파일이 만들어집니다.");
 
             AutoPlay = ParseBool(values, "AutoPlay", DefaultAutoPlay);
             AllPerfect = ParseBool(values, "AllPerfect", DefaultAllPerfect);
@@ -349,6 +346,72 @@ namespace GRC2.Core
             NoteSpeedChaosPerLane = ParseBool(values, "NoteSpeedChaosPerLane", DefaultNoteSpeedChaosPerLane);
             VerboseLog = ParseBool(values, "VerboseLog", DefaultVerboseLog);
             return true;
+        }
+
+        /// <summary>
+        /// "키=값" 줄을 읽습니다. 빈 줄과 <c>#</c>·<c>//</c>로 시작하는 줄은 주석입니다. 값 뒤의 줄 끝 주석(공백 뒤 <c>#</c>·<c>//</c>)은 떼어 냅니다(H3b).
+        /// 예전에는 <c>AutoPlay=1 # 켜기</c>처럼 쓰면 값 전체("1 # 켜기")가 알 수 없는 값이 되어 기본값으로 돌아갔습니다.
+        /// 같은 키가 여러 번 있으면 마지막 값을 쓰고 <paramref name="duplicateKeys"/>에 한 번씩 적습니다.
+        /// </summary>
+        internal static Dictionary<string, string> ParseLines(string text, out List<string> duplicateKeys)
+        {
+            var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            duplicateKeys = new List<string>();
+            if (string.IsNullOrEmpty(text))
+                return values;
+
+            var seenDuplicates = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            using (var reader = new StringReader(text))
+            {
+                string line;
+                while ((line = reader.ReadLine()) != null)
+                {
+                    var trimmed = line.Trim();
+                    if (trimmed.Length == 0 ||
+                        trimmed.StartsWith("#", StringComparison.Ordinal) ||
+                        trimmed.StartsWith("//", StringComparison.Ordinal))
+                        continue;
+
+                    var idx = trimmed.IndexOf('=');
+                    if (idx <= 0)
+                        continue;
+
+                    var key = trimmed.Substring(0, idx).Trim();
+                    if (values.ContainsKey(key) && seenDuplicates.Add(key))
+                        duplicateKeys.Add(key);
+                    values[key] = StripInlineComment(trimmed.Substring(idx + 1));
+                }
+            }
+
+            return values;
+        }
+
+        /// <summary>값 뒤의 줄 끝 주석을 뗍니다. 공백 뒤의 <c>#</c>·<c>//</c>만 주석으로 봅니다(<c>1#x</c>나 값 맨 앞의 <c>#</c>는 값의 일부라 잘못된 값으로 경고됨).</summary>
+        internal static string StripInlineComment(string value)
+        {
+            if (string.IsNullOrEmpty(value))
+                return string.Empty;
+
+            for (int i = 0; i < value.Length; i++)
+            {
+                bool startsComment = value[i] == '#' || (value[i] == '/' && i + 1 < value.Length && value[i + 1] == '/');
+                if (startsComment && i > 0 && char.IsWhiteSpace(value[i - 1]))
+                    return value.Substring(0, i).Trim();
+            }
+
+            return value.Trim();
+        }
+
+        /// <summary>파일에 없는 아는 키를 새 설정 파일 순서로 돌려줍니다.</summary>
+        internal static List<string> FindMissingKeys(Dictionary<string, string> values)
+        {
+            var missing = new List<string>();
+            foreach (var key in KnownKeyOrder)
+            {
+                if (values == null || !values.ContainsKey(key))
+                    missing.Add(key);
+            }
+            return missing;
         }
 
         /// <summary>오타나 옛 키를 조용히 무시하면 설정이 안 먹는 이유를 알 수 없으므로 한 번씩 알리고, 유효한 키가 하나라도 있는지 반환합니다(H3).</summary>
