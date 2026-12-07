@@ -10,9 +10,15 @@
 
 ### 7.1 상시 메모 (작업 전에 읽을 것)
 
-- 작업 전 `tools\check_game_version.ps1`로(또는 [environment-and-hooks.md](environment-and-hooks.md) 1절의 Build ID와 현재 설치본 `.acf`의 `buildid`를 직접) 비교한다. 2026-11-24 기준 Build ID·MVID·MelonLoader 0.7.3·Unity 2021.3.31f1 모두 같음. 다르면 **[업데이트_대응_가이드.md](../../GRC%20리드미/maintenance/업데이트_대응_가이드.md)** 순서를 따른다(테스트 → 훅 시그니처 확인 → 기준 빌드 갱신).
-- `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-07 40차 감사 후 게임 PC 기준 526개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
+- 작업 전 `tools\check_game_version.ps1`로(또는 [environment-and-hooks.md](environment-and-hooks.md) 1절의 Build ID와 현재 설치본 `.acf`의 `buildid`를 직접) 비교한다. 2026-11-24 기준 Build ID·MVID·MelonLoader 0.7.3·Unity 2021.3.31f1 모두 같음(이후 `release.ps1`이 릴리스마다 다시 확인 — 2026-12-07 v0.9.20까지 "기준 빌드와 같습니다", 다르면 `-Publish`가 멈춤). 다르면 **[업데이트_대응_가이드.md](../../GRC%20리드미/maintenance/업데이트_대응_가이드.md)** 순서를 따른다(테스트 → 훅 시그니처 확인 → 기준 빌드 갱신).
+- `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-07 41차 감사 후 게임 PC 기준 531개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
 - 릴리즈: `GRC2/Properties/AssemblyInfo.cs`(AssemblyVersion·AssemblyFileVersion·MelonInfo)와 `CHANGELOG.md` 최상단 `## [버전]`을 같이 올리고 main에 머지한 뒤 `.\tools\release.ps1 -Publish -Deploy`(게시 + `hwa` 사본 `Mods\` 배포·해시 확인, 게임이 꺼져 있어야 함, [build-and-release.md](build-and-release.md)). 첨부는 `GRC2.dll` 하나. 버전 표기(AGENTS.md·README.md·environment-and-hooks.md 타임라인·CHANGELOG·아래 7.2 맨 위 항목)는 `AuditRound40Tests`가 AssemblyInfo와 같은지 검사한다.
+- **다음 인게임 확인 목록(2026-12-06~07 10회 반복 감사, 32~41차, v0.9.11~v0.9.20 — 모두 빌드·테스트·게시·`hwa` 사본 배포까지만 했고 게임은 켜지 않았다):**
+  ① 시작 로그 `[호환성] 점검 통과 (필드 51개, 상수 37개, 씬 7개, …)`와 `패치된 게임 메서드 47개`(숫자는 위 테스트 줄이 최신) ② 커스텀 곡을 결과 화면까지 —
+  BGA가 BGM에 맞는지, `cBGMBeatManager에서 BGM 오디오를 얻지 못해` 줄이 **없는지**(있으면 R25 대체 경로로 돈 것) ③ 게임을 켠 채 hwa에 곡 폴더를 추가하고
+  곡 선택에 다시 들어가 `[AlbumManager] 폴더 n개 중 바뀐 1개만 다시 읽었습니다`와 새 곡 표시(P42) ④ 롱노트 모드(LNTYPE 1)·`#LNOBJ`·`#SWITCH` 차트를 넣었다면
+  `롱노트 … 홀드로 바꿨습니다` 로그와 홀드 판정·길이(E8·E9·E4b) ⑤ `savecustomkey/config.txt`에 줄 끝 주석을 달아도 `[CustomKeySettings] 로드 완료` 값이 맞는지(H3b).
+  확인한 항목은 7.2의 해당 회차에 "인게임 확인함"을 적고 이 목록에서 지운다.
 - **사용자가 알고 있는 버그는 바로 [알려진_문제.md](../../GRC%20리드미/maintenance/알려진_문제.md)에 적는다.** 2026-11-24에 "결과 화면 한자 □"와 "플레이 시작 렉"이 오래전부터 있던 버그인데 어느 문서에도 없어 다음 세션이 몰랐다(L절).
 - **다음 할 일(L2, 결과 화면 □):** TMP는 `麦`·`盖`를 fallback(msyh)으로 그렸다고 답하는데 화면은 속이 빈 □. 패딩 비율 불일치는 번들 대조로 배제했다(알려진_문제 L2). `savecustomkey/config.txt`에 `VerboseLog=1`을 켜고 커스텀 곡을 결과 화면까지 플레이하면 `[결과 화면 진단]` 줄과 `UserData/GRC2/result_screen_last.png`가 남는다(v0.8.4부터 `VerboseLog=1` 게이트) → 원인을 고치고 `ResultScreenDiagnostics`와 `ResultSceneUpdaterPatch`의 호출 한 줄을 지운다. 게임 자동 조작은 사용자가 PC를 쓰지 않을 때만(`um win drive … idle`로 확인) 한다 — 2026-11-25 세션은 사용자가 PC 사용 중이라 하지 않았다.
 - 인게임 UI 조사는 `H:\source\repos\UnityInfoMCP`의 `UnityInfoBridge.MelonLoader.Mono.dll`(Release_MelonLoader_Mono, 포트 16001)을 게임 `Mods\`에 잠깐 넣어 했다(빌드는 저장소 복사본 + 루트 `version.txt` 필요). 확인이 끝나면 반드시 빼 둔다(2026-12-02 제거함 — 이 DLL은 게임이 켜진 채 지워졌지만, `GRC2.dll` 교체는 게임이 잠가서 종료 후에만 됐다).
@@ -21,6 +27,7 @@
 
 ### 7.2 회차별 기록 (최신이 위)
 
+- **2026-12-07 v0.9.20(41차 감사, 10회 반복의 마지막): 업데이트 당일 분기 리허설과 릴리즈 노트의 검증 게임 버전(R26).** `release.ps1`이 노트에 "검증한 게임 버전"(GameCompatibility 기준 값)과 이 PC의 점검 결과를 적고, `-Publish`일 때 점검이 "다름"이면 빌드 전에 멈춘다(게임이 업데이트되면 업데이트_대응_가이드 3단계 6번으로 기준 값을 먼저 갱신). `AuditRound41Tests`는 가짜 게임 폴더·임시 저장소 사본으로 `check_game_version.ps1`(종료 코드 1·2)과 `release.ps1` 버전 불일치 분기를 실제로 실행한다(powershell.exe 필요, 실제 저장소·태그에 닿지 않음). 10회 반복의 인게임 확인 목록은 7.1에 모았다. 모드 코드 변경 없음. 빌드(경고 0)·테스트(531개)·게시·배포, **인게임 실행은 안 했다.**
 - **2026-12-07 v0.9.19(40차 감사): 세션 노트 재구성과 문서 신선도 테스트(F5).** 이 문서를 7.1 상시 메모 / 7.2 회차별 기록(최신이 위) / 7.3 옛 인게임 기록 / 개관(예전 머리말 원문)으로 다시 놓았다(줄 단위로 옮기기만 하고 절 번호 참조 3곳·릴리스 명령만 고침). `AuditRound40Tests`가 버전 표기 5곳·7.2 맨 위 항목·7.1의 테스트 수·계약 수를 코드와 대조한다. **새 회차는 7.2 맨 위에 넣고, 테스트를 늘리면 7.1의 "게임 PC 기준 n개"를 같은 커밋에서 고칠 것.** 모드 코드 변경 없음. 빌드(경고 0)·테스트(526개)·게시·배포, **인게임 실행은 안 했다.**
 - **2026-12-07 v0.9.18(39차 감사): 대체 경로 드러내기(R25).** 계약 밖 의존을 훑었다: 문자열 리플렉션은 크레딧 게터(이미 `RecordHookFailure`)와 `TMP_Settings.m_fallbackFontAssets`뿐, 이름 의존은 `ArtWork`(R3)와 BGA 동기화의 BGM 오디오 소스. `BgaBgmSyncManager`의 휴리스틱을 `ScoreAudioSourceCandidate`/`ChooseBgmCandidate`(최소 점수 4)로 떼고 고른 결과를 씬마다 `InfoOnChange`로 남김. TMP 필드가 없으면 경고. 게임 업데이트 뒤 BGA가 안 맞으면 로그에서 "cBGMBeatManager에서 BGM 오디오를 얻지 못해"를 먼저 찾을 것. 빌드(경고 0)·테스트(520개)·게시·배포, **인게임 실행은 안 했다.**
 - **2026-12-07 v0.9.17(38차 감사): `release.ps1 -Deploy`(R24).** 게시 뒤(또는 산출물 직후) `<GamePath>\Mods\GRC2.dll` 복사 + SHA256·FileVersion 확인, `GamePath` 아래 경로의 프로세스가 있으면 실패. 게임이 켜져 있어 배포가 실패하면 게임을 끄고 `-Deploy`만 다시(같은 태그로 `-Publish`를 다시 하면 "태그가 이미 있음"으로 멈춤). `AuditRound38Tests`는 `powershell.exe`로 스크립트 구문을 검사한다(윈도우 전용). 이번 회차부터 릴리스는 `-Publish -Deploy`로 했다. 모드 코드 변경 없음. 빌드(경고 0)·테스트(508개)·게시·배포, **인게임 실행은 안 했다.**
