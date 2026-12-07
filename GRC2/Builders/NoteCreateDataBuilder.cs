@@ -16,8 +16,15 @@ namespace GRC2.Builders
     public static class NoteCreateDataBuilder
     {
         /// <summary>BMS 노트 조회 키: (perfectSample, 레인, 좌우, 노트 종류). 종류를 모르면 -1입니다. 문자열 키를 만들지 않습니다(P1).</summary>
-        private static Dictionary<(int Sample, int Lane, bool IsLeft, int TypeKey), BmsNote> _noteLookupCache = null;
-        private static List<BmsNote> _cachedBmsNotes = null;
+        /// <remarks>
+        /// 변환 한 번(<c>BmsNoteConverter.ConvertBmsNotesToNoteCreateData</c>) 동안만 쓰는 캐시라 스레드마다 따로 둡니다(2026-12-06, 33차 감사, F4).
+        /// 게임은 메인 스레드에서만 변환하므로 동작이 같고, 테스트는 클래스끼리 병렬로 변환하다 서로의 캐시를 지우거나 바꿔
+        /// 골든 테스트가 가끔 "변환 취소(null)"로 실패했습니다. [ThreadStatic] 필드는 초기값을 쓰지 않습니다(다른 스레드에서는 적용되지 않음).
+        /// </remarks>
+        [ThreadStatic]
+        private static Dictionary<(int Sample, int Lane, bool IsLeft, int TypeKey), BmsNote> _noteLookupCache;
+        [ThreadStatic]
+        private static List<BmsNote> _cachedBmsNotes;
 
         public static NoteCreateData CreateNoteCreateData(BmsNote bmsNote)
         {
