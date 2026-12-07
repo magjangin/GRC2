@@ -1,0 +1,164 @@
+﻿# 커스텀 곡 폴더(hwa)를 게임을 켜지 않고 점검합니다(2026-12-07, 45차 감사, T1).
+# 곡을 넣고 게임을 켰다가 "노트가 점점 밀림"(BGM이 48kHz가 아님, 알려진_문제 B1)이나 "제목이 깨짐"(info.txt가 UTF-8이 아님, G2)을
+# 플레이 중에야 알던 것을 미리 잡습니다. 모드가 고르는 파일(BGM은 C3 규칙, BMS·BGA·이미지는 이름순 첫 파일)을 같은 규칙으로 보여 줍니다.
+#
+# 사용: powershell -NoProfile -ExecutionPolicy Bypass -File tools\check_songs.ps1 [-GamePath "다른 설치 경로"]
+# 종료 코드: 0 = 문제 없음, 1 = 문제 있음(곡별 [문제] 줄), 2 = hwa 폴더 없음
+param(
+    [string]$GamePath = $(if ($env:GRC2_GAME_PATH) { $env:GRC2_GAME_PATH } else { 'H:\GUNVOLT RECORDS Cychronicle hwa' })
+)
+
+$ErrorActionPreference = 'Stop'
+$GamePath = $GamePath.Trim('"', "'").TrimEnd('\', '/')
+$hwa = Join-Path $GamePath 'hwa'
+if (-not (Test-Path $hwa)) { Write-Host "hwa 폴더 없음: $hwa"; exit 2 }
+
+# 게임의 노트 시계(cBGMBeatManager)는 48000Hz를 전제로 합니다(GRC2/Helpers/NoteSampleTime.cs).
+$noteSampleRate = 48000
+
+function Read-Head([string]$path, [int]$count) {
+    $stream = [System.IO.File]::OpenRead($path)
+    try {
+        $buffer = New-Object byte[] ([Math]::Min($count, [int]$stream.Length))
+        $read = $stream.Read($buffer, 0, $buffer.Length)
+        if ($read -lt $buffer.Length) { [Array]::Resize([ref]$buffer, [Math]::Max($read, 0)) }   # 잘라도 byte[] 유지(슬라이스는 object[])
+        return ,$buffer
+    } finally { $stream.Dispose() }
+}
+
+function Find-Bytes([byte[]]$data, [byte[]]$pattern) {
+    for ($i = 0; $i -le $data.Length - $pattern.Length; $i++) {
+        $match = $true
+        for ($j = 0; $j -lt $pattern.Length; $j++) { if ($data[$i + $j] -ne $pattern[$j]) { $match = $false; break } }
+        if ($match) { return $i }
+    }
+    return -1
+}
+
+# 오디오 파일 머리에서 샘플레이트를 읽습니다. 모르면 0.
+# OGG Vorbis: 식별 헤더 "\x01vorbis" 뒤 버전(4)·채널(1) 다음 4바이트. WAV: "fmt " 청크의 12번째 바이트부터 4바이트.
+# MP3: ID3v2 태그를 건너뛴 첫 프레임 헤더의 MPEG 버전·샘플레이트 비트.
+function Get-AudioSampleRate([string]$path) {
+    $ext = [System.IO.Path]::GetExtension($path).ToLowerInvariant()
+    try {
+        if ($ext -eq '.ogg') {
+            $head = Read-Head $path 4096
+            $at = Find-Bytes $head ([byte[]](0x01, 0x76, 0x6F, 0x72, 0x62, 0x69, 0x73))
+            if ($at -lt 0 -or $at + 16 -gt $head.Length) { return 0 }
+            return [BitConverter]::ToInt32($head, $at + 12)
+        }
+        if ($ext -eq '.wav') {
+            $head = Read-Head $path 8192
+            $at = Find-Bytes $head ([byte[]](0x66, 0x6D, 0x74, 0x20))
+            if ($at -lt 0 -or $at + 16 -gt $head.Length) { return 0 }
+            return [BitConverter]::ToInt32($head, $at + 12)
+        }
+        if ($ext -eq '.mp3') {
+            $head = Read-Head $path 65536
+            $start = 0
+            if ($head.Length -ge 10 -and $head[0] -eq 0x49 -and $head[1] -eq 0x44 -and $head[2] -eq 0x33) {
+                $start = 10 + (($head[6] -band 0x7F) * 2097152) + (($head[7] -band 0x7F) * 16384) + (($head[8] -band 0x7F) * 128) + ($head[9] -band 0x7F)
+                if ($start + 4 -gt $head.Length) { $head = Read-Head $path ($start + 4096) }
+            }
+            for ($i = $start; $i -lt $head.Length - 3; $i++) {
+                if ($head[$i] -ne 0xFF -or ($head[$i + 1] -band 0xE0) -ne 0xE0) { continue }
+                $version = ($head[$i + 1] -shr 3) -band 0x03   # 3 = MPEG1, 2 = MPEG2, 0 = MPEG2.5, 1 = 예약
+                $rateIndex = ($head[$i + 2] -shr 2) -band 0x03
+                if ($version -eq 1 -or $rateIndex -eq 3) { continue }
+                $base = @(44100, 48000, 32000)[$rateIndex]
+                switch ($version) { 3 { return $base } 2 { return [int]($base / 2) } 0 { return [int]($base / 4) } }
+            }
+            return 0
+        }
+    } catch { return 0 }
+    return 0
+}
+
+# 이름이 가장 앞선 파일. 모드는 StringComparer.OrdinalIgnoreCase로 비교하므로 문화권 정렬(Sort-Object 기본)이 아니라 서수 비교를 씁니다.
+function Get-FirstByName($list) {
+    $best = $null
+    foreach ($f in @($list)) {
+        if ($null -eq $best -or [string]::Compare($f.Name, $best.Name, [StringComparison]::OrdinalIgnoreCase) -lt 0) { $best = $f }
+    }
+    return $best
+}
+
+# 모드와 같은 BGM 선택 규칙(AlbumManager.ChooseBgmFile, C3): ogg > mp3 > 이름이 music/bgm/song으로 시작하는 wav, 같은 종류는 이름순 첫 파일.
+function Select-Bgm([System.IO.FileInfo[]]$files) {
+    $ogg = @($files | Where-Object { $_.Extension -ieq '.ogg' })
+    if ($ogg.Count -gt 0) { return Get-FirstByName $ogg }
+    $mp3 = @($files | Where-Object { $_.Extension -ieq '.mp3' })
+    if ($mp3.Count -gt 0) { return Get-FirstByName $mp3 }
+    $wav = @($files | Where-Object { $_.Extension -ieq '.wav' -and ($_.BaseName -match '^(?i)(music|bgm|song)') })
+    if ($wav.Count -gt 0) { return Get-FirstByName $wav }
+    return $null
+}
+
+function First-ByName([System.IO.FileInfo[]]$files, [string[]]$extensions) {
+    return Get-FirstByName @($files | Where-Object { $extensions -contains $_.Extension.ToLowerInvariant() })
+}
+
+$strictUtf8 = New-Object System.Text.UTF8Encoding($false, $true)
+function Test-Utf8Text([string]$path) {
+    $bytes = [System.IO.File]::ReadAllBytes($path)
+    if ($bytes.Length -ge 2 -and (($bytes[0] -eq 0xFF -and $bytes[1] -eq 0xFE) -or ($bytes[0] -eq 0xFE -and $bytes[1] -eq 0xFF))) { return $true }
+    $offset = if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) { 3 } else { 0 }
+    try { [void]$strictUtf8.GetString($bytes, $offset, $bytes.Length - $offset); return $true } catch { return $false }
+}
+
+$folders = @(Get-ChildItem $hwa -Directory | Where-Object { $_.Name -ine 'fonts' })
+[array]::Sort($folders, [Comparison[System.IO.DirectoryInfo]]{ param($a, $b) [string]::Compare($a.Name, $b.Name, [StringComparison]::OrdinalIgnoreCase) })
+$albums = @($folders | ForEach-Object { @{ Label = $_.Name; Dir = $_ } })
+$albums += @{ Label = '(hwa 루트)'; Dir = (Get-Item $hwa) }
+
+$songCount = 0
+$problemCount = 0
+foreach ($album in $albums) {
+    $files = @(Get-ChildItem $album.Dir.FullName -File)
+    $bms = First-ByName $files @('.bms', '.bme', '.bml')
+    $bga = First-ByName $files @('.mp4')
+    $image = First-ByName $files @('.png', '.jpg', '.jpeg')
+    $txt = First-ByName $files @('.txt')
+    $bgm = Select-Bgm $files
+    $rate = 0
+    $audio = First-ByName $files @('.ogg', '.mp3', '.wav')
+    if (-not ($bms -or $bga -or $image -or $txt -or $audio)) { continue }   # 모드도 곡으로 치지 않음(HasAlbumContent: 키음 wav만 있어도 곡)
+    $songCount++
+
+    $problems = New-Object System.Collections.Generic.List[string]
+    $notes = New-Object System.Collections.Generic.List[string]
+    if (-not $bms) { $notes.Add('BMS 없음 - 템플릿 곡의 원본 차트가 나옵니다') }
+    if ($bgm) {
+        $rate = Get-AudioSampleRate $bgm.FullName
+        if ($rate -eq 0) {
+            $notes.Add("BGM $($bgm.Name) 샘플레이트를 읽지 못함(손상·지원하지 않는 형식?)")
+        } elseif ($rate -ne $noteSampleRate) {
+            # NoteSampleTime.DriftPercent와 같은 식·반올림(양수 = 늦게).
+            $drift = [Math]::Round(($noteSampleRate / $rate - 1) * 100, 1, [MidpointRounding]::AwayFromZero)
+            $amount = [Math]::Abs($drift).ToString('0.0', [Globalization.CultureInfo]::InvariantCulture)
+            $direction = if ($drift -gt 0) { '늦게' } else { '일찍' }
+            $problems.Add("BGM $($bgm.Name)이(가) ${rate}Hz - 노트가 약 ${amount}% ${direction} 와 곡 뒤로 갈수록 어긋납니다. 48000Hz로 다시 저장하세요(B1).")
+        }
+    } else {
+        $notes.Add('BGM 없음(ogg·mp3, 또는 music/bgm/song으로 시작하는 wav) - 템플릿 곡의 원본 BGM이 나옵니다')
+    }
+    if ($txt -and -not (Test-Utf8Text $txt.FullName)) {
+        $problems.Add("$($txt.Name)이(가) UTF-8이 아닙니다(ANSI/CP949·Shift-JIS로 저장된 듯) - 제목·작곡가가 깨집니다. 메모장에서 인코딩 UTF-8로 다시 저장하세요(G2).")
+    }
+
+    $chosen = @()
+    if ($bms) { $chosen += "BMS $($bms.Name)" }
+    if ($bgm) { $chosen += "BGM $($bgm.Name)$(if ($rate) { " ${rate}Hz" })" }
+    if ($bga) { $chosen += "BGA $($bga.Name)" }
+    if ($image) { $chosen += "이미지 $($image.Name)" }
+    if ($txt) { $chosen += "정보 $($txt.Name)" }
+    $tag = if ($problems.Count -gt 0) { '[문제]' } else { '[정상]' }
+    Write-Host "$tag $($album.Label): $($chosen -join ', ')"
+    foreach ($p in $problems) { Write-Host "       - $p" }
+    foreach ($n in $notes) { Write-Host "       · $n" }
+    $problemCount += $problems.Count
+}
+
+Write-Host "곡 ${songCount}개, 문제 ${problemCount}건 ($hwa)"
+if ($problemCount -gt 0) { exit 1 }
+exit 0
