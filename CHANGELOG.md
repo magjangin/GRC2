@@ -4,6 +4,16 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.28] - 2026-12-07
+
+### 차트·BGA·오프라인 보존 (49차 감사)
+- **BGA 동기화 안정화:** `BgaSyncPolicy.Decide`에서 `secondsSinceSeek`가 `NaN`일 때 안정화 대기를 건너뛰고 즉시 Seek하던 문제를 막았고, `BgaBgmSyncManager.ReadCurrentBgmTime`에 `_bgmAudioSource` null 가드를 추가했습니다.
+- **차트 변환 후처리 폴백 보강:** `BmsNoteConverter.ConvertBmsNotesToNoteCreateData`의 후처리 예외 폴백이 마지막 원소가 null일 때도 뒤에서부터 유효한 마지막 노트를 찾아 `isLast`를 표시합니다.
+- **오프라인 언어 매핑 견고성:** `SteamLanguage.FromCulture`가 ISO 언어 코드의 대소문자 차이에도 일관되게 Steam 언어 이름을 반환하도록 정규화했습니다.
+
+### 검증
+- 게임 PC에서 빌드(경고 0)·단위 테스트 606개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.27] - 2026-12-07
 
 ### 리소스·파일 I/O·메모리 안전성 (48차 감사)

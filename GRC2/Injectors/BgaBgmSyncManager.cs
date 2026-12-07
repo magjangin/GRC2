@@ -419,7 +419,7 @@ namespace GRC2.Injectors
 
         private static float ReadCurrentBgmTime()
         {
-            if (_bgmAudioSource.isPlaying)
+            if (_bgmAudioSource != null && _bgmAudioSource.isPlaying)
             {
                 float time = _bgmAudioSource.time;
                 return time > 0f ? time : GetBgmTimeFromManager();

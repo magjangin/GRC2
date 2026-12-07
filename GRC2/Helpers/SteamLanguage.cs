@@ -23,7 +23,11 @@ namespace GRC2.Helpers
             if (culture == null)
                 return "english";
 
-            switch (culture.TwoLetterISOLanguageName)
+            string iso = culture.TwoLetterISOLanguageName;
+            if (string.IsNullOrEmpty(iso))
+                return "english";
+
+            switch (iso.ToLowerInvariant())
             {
                 case "ko": return "koreana";
                 case "ja": return "japanese";
