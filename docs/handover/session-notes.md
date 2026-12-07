@@ -10,10 +10,10 @@
 
 ### 7.1 상시 메모 (작업 전에 읽을 것)
 
-- 작업 전 `tools\check_game_version.ps1`로(또는 [environment-and-hooks.md](environment-and-hooks.md) 1절의 Build ID와 현재 설치본 `.acf`의 `buildid`를 직접) 비교한다. 2026-11-24 기준 Build ID·MVID·MelonLoader 0.7.3·Unity 2021.3.31f1 모두 같음(이후 `release.ps1`이 릴리스마다 다시 확인 — 2026-12-07 v0.9.21까지 "기준 빌드와 같습니다", 다르면 `-Publish`가 멈춤). 다르면 **[업데이트_대응_가이드.md](../../GRC%20리드미/maintenance/업데이트_대응_가이드.md)** 순서를 따른다(테스트 → 훅 시그니처 확인 → 기준 빌드 갱신).
-- `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-07 42차 감사 후 게임 PC 기준 547개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
+- 작업 전 `tools\check_game_version.ps1`로(또는 [environment-and-hooks.md](environment-and-hooks.md) 1절의 Build ID와 현재 설치본 `.acf`의 `buildid`를 직접) 비교한다. 2026-11-24 기준 Build ID·MVID·MelonLoader 0.7.3·Unity 2021.3.31f1 모두 같음(이후 `release.ps1`이 릴리스마다 다시 확인 — 2026-12-07 v0.9.22까지 "기준 빌드와 같습니다", 다르면 `-Publish`가 멈춤). 다르면 **[업데이트_대응_가이드.md](../../GRC%20리드미/maintenance/업데이트_대응_가이드.md)** 순서를 따른다(테스트 → 훅 시그니처 확인 → 기준 빌드 갱신).
+- `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-07 43차 감사 후 게임 PC 기준 558개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
 - 릴리즈: `GRC2/Properties/AssemblyInfo.cs`(AssemblyVersion·AssemblyFileVersion·MelonInfo)와 `CHANGELOG.md` 최상단 `## [버전]`을 같이 올리고 main에 머지한 뒤 `.\tools\release.ps1 -Publish -Deploy`(게시 + `hwa` 사본 `Mods\` 배포·해시 확인, 게임이 꺼져 있어야 함, [build-and-release.md](build-and-release.md)). 첨부는 `GRC2.dll` 하나. 버전 표기(AGENTS.md·README.md·environment-and-hooks.md 타임라인·CHANGELOG·아래 7.2 맨 위 항목)는 `AuditRound40Tests`가 AssemblyInfo와 같은지 검사한다.
-- **다음 인게임 확인 목록(2026-12-06~07 10회 반복 감사, 32~42차, v0.9.11~v0.9.21 — 모두 빌드·테스트·게시·`hwa` 사본 배포까지만 했고 게임은 켜지 않았다):**
+- **다음 인게임 확인 목록(2026-12-06~07 10회 반복 감사, 32~43차, v0.9.11~v0.9.22 — 모두 빌드·테스트·게시·`hwa` 사본 배포까지만 했고 게임은 켜지 않았다):**
   ① 시작 로그 `[호환성] 점검 통과 (필드 51개, 상수 37개, 씬 7개, …)`와 `패치된 게임 메서드 47개`(숫자는 위 테스트 줄이 최신) ② 커스텀 곡을 결과 화면까지 —
   BGA가 BGM에 맞는지, `cBGMBeatManager에서 BGM 오디오를 얻지 못해` 줄이 **없는지**(있으면 R25 대체 경로로 돈 것) ③ 게임을 켠 채 hwa에 곡 폴더를 추가하고
   곡 선택에 다시 들어가 `[AlbumManager] 폴더 n개 중 바뀐 1개만 다시 읽었습니다`와 새 곡 표시(P42) ④ 롱노트 모드(LNTYPE 1)·`#LNOBJ`·`#SWITCH` 차트를 넣었다면
@@ -27,6 +27,7 @@
 
 ### 7.2 회차별 기록 (최신이 위)
 
+- **2026-12-07 v0.9.22(43차 감사): 곡이 많을 때의 스캔 비용 측정과 중복 I/O 제거(P43).** 1000곡 합성 hwa로 처음 측정했다(지문 200~280ms, 첫 스캔 0.9~1.5초, 데운 스캔 0.43초 = 열거 145·`info.txt` 읽기 96·`File.Exists` 63·파싱 35ms, 재스캔 0.2초). 지문 계산이 폴더별 파일 이름을 모아 `ScanAlbums(hwa, sigs, names)`에 넘겨 같은 폴더를 다시 열거하지 않고, `SongInfoParser.ParseTxtFile`은 `File.Exists` 없이 읽고 예외로 같은 경고를 낸다. 앨범·차트 골든 동일. 주의: **스캔 결과는 지문이 열거한 목록에서 나온다** — 새 파일 종류를 앨범에 넣을 때도 `AddAlbumFile`만 고치면 된다. `release.ps1`은 `dist`에 이번 노트만 남긴다. 실제 5곡에서는 파싱·변환·재스캔이 모두 수 ms라 체감 병목은 없다. 빌드(경고 0)·테스트(558개)·게시·배포, **인게임 실행은 안 했다.**
 - **2026-12-07 v0.9.21(42차 감사, 두 번째 10회 반복의 첫 번째): 시작 점검 보고서 파일과 패치 수 기대값(R27).** 모드가 시작할 때마다 `UserData/GRC2/compat_report.txt`(직전은 `.prev.txt`)에 판정·설치 버전·계약 수·실제/기대 패치 수·문제 목록을 쓰고, `check_game_version.ps1`이 게임을 켜지 않고 그 결과를 보여 준다(`[참고] 마지막 게임 실행 …`). 실제 패치 수가 `GameCompatibility.ExpectedPatchedMethodCount`(47)보다 적으면 문제로 센다 — **훅을 추가·삭제하면 이 상수도 고칠 것**(`AuditRound42Tests`가 잡음). 같이 `check_game_version.ps1`의 `"$steamBuild로"`(한글이 변수 이름에 붙어 새 Build ID가 빈칸) 버그를 고치고 스크립트 전체 규칙 테스트를 넣었다. `UserData` 경로 코드 3벌은 `PathHelper`로 모음. 참고: 커밋 `48db006`의 메시지 "fix(avalonia)…"는 잘못 붙은 것으로 실제 내용은 41차(R26)의 `release.ps1`·`AuditRound41Tests`다. 빌드(경고 0)·테스트(547개)·게시·배포, **인게임 실행은 안 했다.**
 - **2026-12-07 v0.9.20(41차 감사, 10회 반복의 마지막): 업데이트 당일 분기 리허설과 릴리즈 노트의 검증 게임 버전(R26).** `release.ps1`이 노트에 "검증한 게임 버전"(GameCompatibility 기준 값)과 이 PC의 점검 결과를 적고, `-Publish`일 때 점검이 "다름"이면 빌드 전에 멈춘다(게임이 업데이트되면 업데이트_대응_가이드 3단계 6번으로 기준 값을 먼저 갱신). `AuditRound41Tests`는 가짜 게임 폴더·임시 저장소 사본으로 `check_game_version.ps1`(종료 코드 1·2)과 `release.ps1` 버전 불일치 분기를 실제로 실행한다(powershell.exe 필요, 실제 저장소·태그에 닿지 않음). 10회 반복의 인게임 확인 목록은 7.1에 모았다. 모드 코드 변경 없음. 빌드(경고 0)·테스트(531개)·게시·배포, **인게임 실행은 안 했다.**
 - **2026-12-07 v0.9.19(40차 감사): 세션 노트 재구성과 문서 신선도 테스트(F5).** 이 문서를 7.1 상시 메모 / 7.2 회차별 기록(최신이 위) / 7.3 옛 인게임 기록 / 개관(예전 머리말 원문)으로 다시 놓았다(줄 단위로 옮기기만 하고 절 번호 참조 3곳·릴리스 명령만 고침). `AuditRound40Tests`가 버전 표기 5곳·7.2 맨 위 항목·7.1의 테스트 수·계약 수를 코드와 대조한다. **새 회차는 7.2 맨 위에 넣고, 테스트를 늘리면 7.1의 "게임 PC 기준 n개"를 같은 커밋에서 고칠 것.** 모드 코드 변경 없음. 빌드(경고 0)·테스트(526개)·게시·배포, **인게임 실행은 안 했다.**
