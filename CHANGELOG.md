@@ -4,6 +4,17 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.20] - 2026-12-07
+
+### 업데이트 내성 (41차 감사)
+- **릴리즈 노트에 검증한 게임 버전(R26):** `tools/release.ps1`이 릴리즈 노트에 "검증한 게임 버전"(Steam Build·Assembly-CSharp MVID·Unity·MelonLoader, `GameCompatibility` 기준 값)과 릴리즈를 만든 PC의 점검 결과를 적습니다. 게임이 업데이트됐을 때 이 DLL이 어느 빌드용인지 릴리즈 페이지에서 알 수 있습니다.
+- **기준 빌드와 다르면 게시하지 않음(R26):** `-Publish`일 때 `check_game_version.ps1`이 "다름"이면 빌드 전에 멈춥니다. 기준 값을 새 빌드로 갱신하지 않고 게시해 노트가 사실과 달라지는 것을 막습니다(게시하지 않는 로컬 실행은 예전처럼 경고만).
+- **업데이트 당일 분기 리허설(R26):** `AuditRound41Tests`가 가짜 게임 폴더로 `check_game_version.ps1`을 실제로 실행해 Build ID·MVID·MelonLoader·Unity "다름"과 종료 코드 1, 파일 없음 종료 코드 2를 확인하고, 임시 폴더에 복사한 `release.ps1`이 버전 불일치에서 산출물 전에 멈추는지 봅니다. 지금까지 이 분기들은 한 번도 실행된 적이 없었습니다.
+
+### 문서
+- 인수인계 세션 노트 7.1에 10회 반복 감사(32~41차)의 다음 인게임 확인 목록을 모았습니다. 업데이트 대응 가이드·빌드·릴리스 문서에 게시 차단을 적었습니다.
+- 모드 코드 변경 없음. 테스트 531개.
+
 ## [0.9.19] - 2026-12-07
 
 ### 문서·테스트 (40차 감사)

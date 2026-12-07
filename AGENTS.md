@@ -1,6 +1,6 @@
 # GRC2 — 인수인계 허브 (AGENTS.md)
 
-> **GUNVOLT RECORDS Cychronicle** 커스텀 차트 모드 (v0.9.19, 2026-12-07). BMS·BGM·BGA·아트워크 주입 및 스팀/DLC 우회 (`GRC2.sln`).
+> **GUNVOLT RECORDS Cychronicle** 커스텀 차트 모드 (v0.9.20, 2026-12-07). BMS·BGM·BGA·아트워크 주입 및 스팀/DLC 우회 (`GRC2.sln`).
 
 ## 핵심 환경 & 기준 버전
 
@@ -23,7 +23,7 @@ dotnet build "GRC2\GRC2.csproj" -c Release
 dotnet test "GRC2.Tests\GRC2.Tests.csproj"
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\check_game_version.ps1
 build_debug.bat   # 또는 build_release.bat / test_debug.bat
-.\tools\release.ps1 -Publish -Deploy   # 게시 + hwa 사본 Mods 배포·해시 확인(게임이 꺼져 있어야 함)
+.\tools\release.ps1 -Publish -Deploy   # 게시 + hwa 사본 Mods 배포·해시 확인(게임이 꺼져 있어야 함, 기준 빌드와 다르면 게시 중단)
 ```
 
 ## 주제별 상세 문서 라우팅
