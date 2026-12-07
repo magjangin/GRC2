@@ -137,6 +137,8 @@ $notesFile = Join-Path $dist "release-notes-$tag.md"
 [System.IO.File]::WriteAllText($notesFile, $notes, (New-Object System.Text.UTF8Encoding($false)))
 Write-Host "생성: $distDll"
 Write-Host "생성: $notesFile"
+# 지난 버전의 노트 초안은 GitHub 릴리즈에 이미 올라가 있어 dist에 쌓아 둘 이유가 없습니다(43차 감사 전 v0.9.10~v0.9.21의 12개가 쌓여 있었음).
+Get-ChildItem $dist -Filter 'release-notes-v*.md' -File | Where-Object { $_.Name -ne "release-notes-$tag.md" } | Remove-Item -Force
 
 # ── 배포(-Deploy) ──
 # 예전에는 게시 뒤 손으로(또는 세션 스크립트로) Mods에 복사하고 해시를 비교했습니다. 게임이 켜져 있으면 복사가 실패하거나,

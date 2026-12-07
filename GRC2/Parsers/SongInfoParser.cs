@@ -54,12 +54,8 @@ namespace GRC2.Parsers
         /// <returns>파싱된 곡 정보</returns>
         public static SongInfo ParseTxtFile(string filePath)
         {
-            if (!File.Exists(filePath))
-            {
-                MelonLogger.Warning($"[SongInfoParser] 파일을 찾을 수 없습니다: {filePath}");
-                return new SongInfo();
-            }
-
+            // 예전에는 File.Exists로 먼저 확인했지만, 호출하는 쪽(앨범 스캔)은 방금 열거한 파일을 넘기므로 거의 항상 있고
+            // 확인 한 번이 읽기만큼 비쌌습니다(1000곡 측정에서 약 60ms, P43). 없으면 읽기가 던지는 예외로 같은 경고를 남깁니다.
             try
             {
                 ModLog.Verbose($"[SongInfoParser] 곡 정보 파일 파싱 시작: {Path.GetFileName(filePath)}");
@@ -69,6 +65,11 @@ namespace GRC2.Parsers
 
                 LogParsedSummary(songInfo);
                 return songInfo;
+            }
+            catch (Exception ex) when (ex is FileNotFoundException || ex is DirectoryNotFoundException || ex is ArgumentException)
+            {
+                MelonLogger.Warning($"[SongInfoParser] 파일을 찾을 수 없습니다: {filePath}");
+                return new SongInfo();
             }
             catch (Exception ex)
             {
