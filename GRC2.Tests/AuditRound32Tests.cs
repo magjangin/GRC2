@@ -73,7 +73,7 @@ namespace GRC2.Tests
                 "#WAV0I music.ogg",
                 "#00021:0I",
                 "#00013:01",
-                "#00051:0202",
+                "#00053:0202", // 레인 없는 롱노트 채널(51은 33차부터 홀드로 바꿈, E8)
                 "#00011:01"));
 
             var note = Assert.Single(notes);
