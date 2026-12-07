@@ -141,8 +141,9 @@ namespace GRC2.Core
                     // 지문을 먼저 구해 스캔에 넘깁니다. 스캔이 폴더별 결과를 지문과 함께 기억해 다음 재스캔에서 바뀌지 않은 폴더를 건너뜁니다(P42).
                     // 스캔 도중 파일이 바뀌면 다음 진입 때 지문이 달라 그 폴더만 다시 읽습니다(예전 순서는 그 변경을 놓칠 수 있었음).
                     var folderSignatures = new Dictionary<string, ulong>(StringComparer.OrdinalIgnoreCase);
-                    _albumSignature = AlbumManager.ComputeFolderSignature(_hwaFolderPath, folderSignatures);
-                    AlbumManager.ScanAlbums(_hwaFolderPath, folderSignatures);
+                    var folderFileNames = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+                    _albumSignature = AlbumManager.ComputeFolderSignature(_hwaFolderPath, folderSignatures, folderFileNames);
+                    AlbumManager.ScanAlbums(_hwaFolderPath, folderSignatures, folderFileNames);
                     Mark($"앨범 {AlbumManager.GetAllAlbums().Count}개");
 
                     var currentSongInfo = AlbumManager.GetCurrentSongInfo();
@@ -478,7 +479,8 @@ namespace GRC2.Core
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var folderSignatures = new Dictionary<string, ulong>(StringComparer.OrdinalIgnoreCase);
-            ulong signature = AlbumManager.ComputeFolderSignature(_hwaFolderPath, folderSignatures);
+            var folderFileNames = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+            ulong signature = AlbumManager.ComputeFolderSignature(_hwaFolderPath, folderSignatures, folderFileNames);
             if (signature == 0)
             {
                 // 폴더가 실행 중 삭제된 경우에만 빈 상태로 재스캔해 잔존 앨범을 비웁니다.
@@ -494,7 +496,7 @@ namespace GRC2.Core
                 return;
             }
 
-            AlbumManager.ScanAlbums(_hwaFolderPath, folderSignatures);
+            AlbumManager.ScanAlbums(_hwaFolderPath, folderSignatures, folderFileNames);
             _albumSignature = signature;
             // 바뀌지 않은 폴더의 BMS 파싱 결과는 남깁니다(P42). 예전에는 곡 하나만 추가해도 모든 캐시를 비워 지금 곡을 다시 파싱했습니다.
             PruneBmsCacheToReusedFolders();
