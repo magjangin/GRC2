@@ -222,6 +222,21 @@ namespace GRC2.Harmony
                    cachedAt != GetWriteTimeUtcOrMin(path);
         }
 
+        private static void DestroyClipSafely(AudioClip clip)
+        {
+            if (clip == null)
+                return;
+
+            if (_customBgmAudioSource != null && _customBgmAudioSource.clip == clip)
+            {
+                if (_customBgmAudioSource.isPlaying)
+                    _customBgmAudioSource.Stop();
+                _customBgmAudioSource.clip = null;
+            }
+
+            UnityEngine.Object.Destroy(clip);
+        }
+
         private static void EvictCachedClip(string path)
         {
             CacheOrder.Remove(path);
@@ -229,12 +244,7 @@ namespace GRC2.Harmony
             if (ClipCache.TryGetValue(path, out AudioClip staleClip))
             {
                 ClipCache.Remove(path);
-                if (staleClip != null)
-                {
-                    if (_customBgmAudioSource != null && _customBgmAudioSource.clip == staleClip)
-                        _customBgmAudioSource.clip = null;
-                    UnityEngine.Object.Destroy(staleClip);
-                }
+                DestroyClipSafely(staleClip);
             }
         }
 
@@ -291,9 +301,7 @@ namespace GRC2.Harmony
                 ClipCache.Remove(evictedPath);
                 if (evictedClip != null && evictedClip != clip)
                 {
-                    if (_customBgmAudioSource != null && _customBgmAudioSource.clip == evictedClip)
-                        _customBgmAudioSource.clip = null;
-                    UnityEngine.Object.Destroy(evictedClip);
+                    DestroyClipSafely(evictedClip);
                 }
             }
 

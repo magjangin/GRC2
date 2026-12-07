@@ -4,6 +4,17 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.27] - 2026-12-07
+
+### 리소스·파일 I/O·메모리 안전성 (48차 감사)
+- **임시 폰트 파일 정리 보장:** `BundledFonts`가 내장 폰트/라이선스를 꺼내는 도중 예외가 발생해도 `.tmp` 임시 파일이 남지 않도록 `finally`에서 정리합니다.
+- **아트워크 텍스처 누수 및 요청 정리 보강:** `CustomAssetManager.LoadCustomArtwork`에서 `LoadImage` 이후 단계가 실패해도 미이양 `Texture2D`를 `Destroy`하도록 보강했고, 캐시 미스 시 불필요한 제거 호출을 줄였습니다.
+- **프리뷰 BGM 캐시 축출 안전성:** `CustomBgmPlayer`의 중복 캐시 축출 로직을 `DestroyClipSafely`로 통합하고, 현재 재생 중인 `AudioClip`을 파괴하기 전에 `Stop()`을 먼저 호출하도록 개선했습니다.
+- **경계 조건 가드:** `BgmLoader` 요청 생성 실패 시 `Dispose()` 예외 격리, `CustomKeySettings.Initialize`·`PathHelper.ResolveUserDataFolder`의 공백/null 경로 방어를 추가했습니다.
+
+### 검증
+- 게임 PC에서 빌드(경고 0)·단위 테스트 600개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.26] - 2026-12-07
 
 ### 안정성 (47차 감사)
