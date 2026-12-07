@@ -459,35 +459,70 @@ namespace GRC2.Core
         }
 
         /// <summary>
-        /// 모드 참조 점검 결과를 로그로 남기고 문제 수를 돌려줍니다. 확정 실패 하나하나가 "그 메서드가 처음 불릴 때 JIT에서 실패"를 뜻합니다.
+        /// 모드 참조 점검 결과를 로그와 보고서에 남깁니다. 확정 실패 하나하나가 "그 메서드가 처음 불릴 때 JIT에서 실패"를 뜻합니다.
         /// 패치 클래스에 닿는 실패는 SceneDetector가 그 클래스를 적용하지 않고 훅 실패(<see cref="HookFailures"/>)로도 기록합니다.
         /// </summary>
-        private static int LogModReferenceScan()
+        private static void LogModReferenceScan(CompatReport report)
         {
             var scan = ModReferenceScan;
             if (scan == null)
             {
                 MelonLogger.Msg("[호환성] 모드 참조 점검을 돌리지 못했습니다(Harmony 초기화 전 오류).");
-                return 0;
+                report.AddNote("모드 참조 점검을 돌리지 못함(Harmony 초기화 전 오류)");
+                return;
             }
 
-            int problems = CountModReferenceScanProblems(scan, out bool warnUnreliable);
-            for (int i = 0; i < scan.Failures.Count; i++)
+            report.GameReferences = scan.GameReferences;
+            CountModReferenceScanProblems(scan, out bool warnUnreliable);
+            for (int i = 0; i < scan.Failures.Count && i < MaxLoggedReferenceFailures; i++)
             {
-                if (i < MaxLoggedReferenceFailures)
-                    MelonLogger.Error($"[호환성] 모드 코드가 찾지 못한 참조: {scan.Failures[i]} (이 메서드는 처음 불릴 때 실패합니다)");
+                string message = $"[호환성] 모드 코드가 찾지 못한 참조: {scan.Failures[i]} (이 메서드는 처음 불릴 때 실패합니다)";
+                MelonLogger.Error(message);
+                report.AddProblem(message);
             }
             if (scan.Failures.Count > MaxLoggedReferenceFailures)
-                MelonLogger.Error($"[호환성] 모드 코드가 찾지 못한 참조 {scan.Failures.Count - MaxLoggedReferenceFailures}건 더 있음(생략).");
+            {
+                int elided = scan.Failures.Count - MaxLoggedReferenceFailures;
+                string message = $"[호환성] 모드 코드가 찾지 못한 참조 {elided}건 더 있음(생략).";
+                MelonLogger.Error(message);
+                report.AddProblem(message, elided);
+            }
 
             if (warnUnreliable)
-                MelonLogger.Warning("[호환성] 참조 점검 신뢰도가 낮아(실패·미판정 과다 또는 해석 0건) 훅을 끄지 않았습니다. 점검 자체를 의심하세요(런타임·MelonLoader 변경).");
+            {
+                string message = "[호환성] 참조 점검 신뢰도가 낮아(실패·미판정 과다 또는 해석 0건) 훅을 끄지 않았습니다. 점검 자체를 의심하세요(런타임·MelonLoader 변경).";
+                MelonLogger.Warning(message);
+                report.AddProblem(message);
+            }
 
             if (scan.UnknownErrors > 0)
+            {
                 MelonLogger.Msg($"[호환성] 모드 참조 점검이 판단하지 못한 항목 {scan.UnknownErrors}개(문제로 세지 않음).");
+                report.AddNote($"모드 참조 점검이 판단하지 못한 항목 {scan.UnknownErrors}개");
+            }
 
             Helpers.ModLog.Verbose($"[호환성] 모드 참조 점검: 메서드 {scan.ScannedMethods}개, 외부 참조 {scan.ResolvedReferences}개(게임·엔진 {scan.GameReferences}개), {scan.ElapsedMs}ms");
-            return problems;
+        }
+
+        /// <summary>
+        /// 검증 빌드에서 Harmony가 패치하는 게임 메서드 수(42차 감사, R27). <c>AuditRound42Tests</c>가 모드의 실제 패치 대상 수와,
+        /// <c>AuditRound31Tests</c>가 인수인계 문서의 "패치된 게임 메서드 n개"와 맞춥니다. 훅을 넣거나 빼면 이 값도 고칩니다.
+        /// 시작할 때 실제 수가 이보다 적으면 <c>TargetMethods</c>가 대상을 조용히 놓쳤거나 훅이 빠진 것이라 문제로 셉니다.
+        /// </summary>
+        public const int ExpectedPatchedMethodCount = 47;
+
+        /// <summary>SceneDetector가 Harmony 적용 뒤 기록한 실제 패치 메서드 수. 세지 못했으면 null.</summary>
+        public static int? PatchedMethodCount { get; private set; }
+
+        public static void RecordPatchedMethodCount(int count) => PatchedMethodCount = count;
+
+        /// <summary>패치 수 판정: 기대보다 적으면 문제 문구, 같거나 많으면 null(많은 것은 참고만).</summary>
+        internal static string DescribePatchedMethodShortfall(int? actual, int expected)
+        {
+            if (!actual.HasValue || actual.Value >= expected)
+                return null;
+            return $"[호환성] 패치된 게임 메서드 {actual.Value}개 - 검증 빌드의 {expected}개보다 {expected - actual.Value}개 적습니다. " +
+                "훅 대상이 사라졌거나 이름이 바뀌었습니다(HOOK_MAP.md에서 해당 기능을 찾으세요).";
         }
 
         private static readonly List<string> _hookFailures = new List<string>();
@@ -528,41 +563,59 @@ namespace GRC2.Core
             return names;
         }
 
-        /// <summary>시작 점검 결과를 로그로 남깁니다. 어떤 예외도 밖으로 내보내지 않습니다.</summary>
+        /// <summary>시작 점검 결과를 로그와 보고서 파일(<see cref="CompatReport"/>)로 남깁니다. 어떤 예외도 밖으로 내보내지 않습니다.</summary>
         public static void LogStartupReport(string gameFolder)
         {
-            int problems = 0;
+            var report = new CompatReport();
+            try { report.ModVersion = ToThreePartVersion(typeof(GameCompatibility).Assembly.GetName().Version); }
+            catch { /* 버전 없이 계속 */ }
+
+            void Problem(bool error, string message)
+            {
+                if (error)
+                    MelonLogger.Error(message);
+                else
+                    MelonLogger.Warning(message);
+                report.AddProblem(message);
+            }
 
             void RunStep(string label, Action step)
             {
                 try { step(); }
                 catch (Exception ex)
                 {
-                    problems++;
-                    MelonLogger.Warning($"[호환성] {label} 점검 중 예외(무시하고 계속): {ex.Message}");
+                    Problem(false, $"[호환성] {label} 점검 중 예외(무시하고 계속): {ex.Message}");
                 }
             }
 
             RunStep("훅 실패 목록", () =>
             {
                 foreach (var failure in _hookFailures)
-                {
-                    problems++;
-                    MelonLogger.Error($"[호환성] 훅 적용 실패: {failure} - 이 기능이 꺼졌습니다(대상 메서드 이름·시그니처 변경 의심, HOOK_MAP.md).");
-                }
+                    Problem(true, $"[호환성] 훅 적용 실패: {failure} - 이 기능이 꺼졌습니다(대상 메서드 이름·시그니처 변경 의심, HOOK_MAP.md).");
+            });
+
+            RunStep("패치된 메서드 수", () =>
+            {
+                report.PatchedMethods = PatchedMethodCount;
+                string shortfall = DescribePatchedMethodShortfall(PatchedMethodCount, ExpectedPatchedMethodCount);
+                if (shortfall != null)
+                    Problem(true, shortfall);
+                else if (PatchedMethodCount.HasValue && PatchedMethodCount.Value > ExpectedPatchedMethodCount)
+                    report.AddNote($"패치된 게임 메서드 {PatchedMethodCount.Value}개(검증 {ExpectedPatchedMethodCount}개보다 많음 - 훅을 새로 넣고 기대값을 고치지 않았을 수 있음)");
             });
 
             RunStep("Steam Build ID", () =>
             {
                 var buildId = SteamBuildInfo.ReadInstalledBuildId(gameFolder);
+                report.BuildId = buildId;
                 if (buildId == null)
                 {
                     MelonLogger.Msg("[호환성] Steam Build ID를 읽지 못했습니다(비 Steam 설치이거나 .acf 없음). 어셈블리 MVID로만 점검합니다.");
+                    report.AddNote("Steam Build ID를 읽지 못함(비 Steam 설치이거나 .acf 없음) - MVID로만 점검");
                 }
                 else if (buildId != TestedBuildId)
                 {
-                    problems++;
-                    MelonLogger.Warning($"[호환성] 게임이 업데이트되었을 수 있습니다: 설치 Build ID {buildId} (검증 {TestedBuildId}).");
+                    Problem(false, $"[호환성] 게임이 업데이트되었을 수 있습니다: 설치 Build ID {buildId} (검증 {TestedBuildId}).");
                 }
                 else
                 {
@@ -574,18 +627,14 @@ namespace GRC2.Core
             {
                 // 게임 파일이 그대로여도 MelonLoader·Unity가 바뀌면 훅·TMP·영상 동작이 달라질 수 있습니다(2026-11-24).
                 string melonVersion = RuntimeMelonLoaderVersion();
+                report.MelonLoaderVersion = melonVersion;
                 if (melonVersion != null && melonVersion != TestedMelonLoaderVersion)
-                {
-                    problems++;
-                    MelonLogger.Warning($"[호환성] MelonLoader {melonVersion}가 검증 버전 {TestedMelonLoaderVersion}과 다릅니다. 훅이 두 번 걸리거나 빠지는지 로그로 확인하세요.");
-                }
+                    Problem(false, $"[호환성] MelonLoader {melonVersion}가 검증 버전 {TestedMelonLoaderVersion}과 다릅니다. 훅이 두 번 걸리거나 빠지는지 로그로 확인하세요.");
 
                 string unityVersion = UnityEngine.Application.unityVersion;
+                report.UnityVersion = unityVersion;
                 if (!string.IsNullOrEmpty(unityVersion) && unityVersion != TestedUnityVersion)
-                {
-                    problems++;
-                    MelonLogger.Warning($"[호환성] Unity {unityVersion}가 검증 버전 {TestedUnityVersion}과 다릅니다(게임 엔진 업데이트).");
-                }
+                    Problem(false, $"[호환성] Unity {unityVersion}가 검증 버전 {TestedUnityVersion}과 다릅니다(게임 엔진 업데이트).");
             });
 
             RunStep("어셈블리 MVID", () =>
@@ -593,41 +642,28 @@ namespace GRC2.Core
                 var gameAsm = FindGameAssembly();
                 if (gameAsm == null)
                 {
-                    problems++;
-                    MelonLogger.Warning("[호환성] Assembly-CSharp 어셈블리를 찾지 못해 MVID를 확인할 수 없습니다.");
+                    Problem(false, "[호환성] Assembly-CSharp 어셈블리를 찾지 못해 MVID를 확인할 수 없습니다.");
                     return;
                 }
 
                 var mvid = gameAsm.ManifestModule.ModuleVersionId.ToString();
+                report.Mvid = mvid;
                 if (!string.Equals(mvid, TestedAssemblyMvid, StringComparison.OrdinalIgnoreCase))
-                {
-                    problems++;
-                    MelonLogger.Warning($"[호환성] Assembly-CSharp가 검증본과 다릅니다: MVID {mvid} (검증 {TestedAssemblyMvid}).");
-                }
+                    Problem(false, $"[호환성] Assembly-CSharp가 검증본과 다릅니다: MVID {mvid} (검증 {TestedAssemblyMvid}).");
             });
 
-            int fieldCount = 0;
             RunStep("필드 계약", () =>
             {
-                fieldCount = FieldContracts.Length;
-                var broken = FindBrokenFieldContracts();
-                foreach (var message in broken)
-                {
-                    problems++;
-                    MelonLogger.Error($"[호환성] 게임 필드 불일치: {message}");
-                }
+                report.FieldCount = FieldContracts.Length;
+                foreach (var message in FindBrokenFieldContracts())
+                    Problem(true, $"[호환성] 게임 필드 불일치: {message}");
             });
 
-            int constantCount = 0;
             RunStep("상수 계약", () =>
             {
-                constantCount = ConstantContracts.Length;
-                var brokenConstants = FindBrokenConstantContracts();
-                foreach (var message in brokenConstants)
-                {
-                    problems++;
-                    MelonLogger.Error($"[호환성] 게임 상수 불일치: {message}");
-                }
+                report.ConstantCount = ConstantContracts.Length;
+                foreach (var message in FindBrokenConstantContracts())
+                    Problem(true, $"[호환성] 게임 상수 불일치: {message}");
             });
 
             RunStep("커스텀 MusicID 시작 번호", () =>
@@ -637,8 +673,7 @@ namespace GRC2.Core
                 int customStart = CustomMusicIdRegistry.Start;
                 if (customStart != TestedCustomMusicIdStart)
                 {
-                    problems++;
-                    MelonLogger.Warning($"[호환성] 커스텀 MusicID 시작 번호가 {TestedCustomMusicIdStart} → {customStart}로 바뀌었습니다(원본 곡 추가). " +
+                    Problem(false, $"[호환성] 커스텀 MusicID 시작 번호가 {TestedCustomMusicIdStart} → {customStart}로 바뀌었습니다(원본 곡 추가). " +
                         $"세이브 칸 {TestedCustomMusicIdStart}~{customStart - 1}에 예전 커스텀 곡 기록이 남아 있으면 새 원본 곡 기록처럼 보일 수 있습니다.");
                 }
             });
@@ -646,44 +681,61 @@ namespace GRC2.Core
             RunStep("씬 이름", () =>
             {
                 // 씬 이름은 분기 조건이라 바뀌면 BGM/BGA 주입·기록 차단·제목 치환이 조용히 꺼집니다(2026-11-25, R6).
+                report.SceneCount = GameSceneNames.ExactNames.Length + 1;
                 var buildScenes = ReadBuildSceneNames();
                 if (buildScenes.Count == 0)
                 {
                     MelonLogger.Msg("[호환성] 빌드 설정의 씬 목록을 읽지 못해 씬 이름 점검을 건너뜁니다.");
+                    report.AddNote("빌드 설정의 씬 목록을 읽지 못해 씬 이름 점검을 건너뜀");
                 }
                 else
                 {
                     foreach (var missing in GameSceneNames.FindMissing(buildScenes))
-                    {
-                        problems++;
-                        MelonLogger.Error($"[호환성] 게임 씬 '{missing}'이(가) 없습니다(이름 변경 의심). 이 씬에 걸린 분기가 꺼집니다. 현재 씬: {string.Join(", ", buildScenes)}");
-                    }
+                        Problem(true, $"[호환성] 게임 씬 '{missing}'이(가) 없습니다(이름 변경 의심). 이 씬에 걸린 분기가 꺼집니다. 현재 씬: {string.Join(", ", buildScenes)}");
                 }
             });
 
             RunStep("모드 참조", () =>
             {
                 // 코드로 직접 쓴 게임 멤버(필드 계약 밖)가 아직 있는지(2026-11-29, R12).
-                problems += LogModReferenceScan();
+                LogModReferenceScan(report);
             });
 
             try
             {
-                if (problems == 0)
+                if (report.ProblemCount == 0)
                 {
-                    var scan = ModReferenceScan;
-                    string references = scan == null ? "" : $", 게임 참조 {scan.GameReferences}개";
-                    MelonLogger.Msg($"[호환성] 점검 통과 (필드 {fieldCount}개, 상수 {constantCount}개, 씬 {GameSceneNames.ExactNames.Length + 1}개{references}, 훅 클래스 전부 적용).");
+                    string references = report.GameReferences.HasValue ? $", 게임 참조 {report.GameReferences.Value}개" : "";
+                    MelonLogger.Msg($"[호환성] 점검 통과 (필드 {report.FieldCount}개, 상수 {report.ConstantCount}개, 씬 {report.SceneCount}개{references}, 훅 클래스 전부 적용).");
                 }
                 else
                 {
-                    MelonLogger.Warning($"[호환성] 문제 {problems}건. 곡 선택·결과 화면 등 일부 기능이 동작하지 않을 수 있습니다. " +
+                    MelonLogger.Warning($"[호환성] 문제 {report.ProblemCount}건. 곡 선택·결과 화면 등 일부 기능이 동작하지 않을 수 있습니다. " +
                         "HOOK_MAP.md와 GRC 리드미/maintenance/업데이트_대응_가이드.md의 절차를 따라 훅 시그니처부터 다시 확인하세요.");
                 }
             }
             catch (Exception ex)
             {
                 MelonLogger.Warning($"[호환성] 요약 로그 작성 중 예외(무시하고 계속): {ex.Message}");
+            }
+
+            WriteReportFile(report, gameFolder);
+        }
+
+        /// <summary>보고서를 <c>UserData/GRC2/compat_report.txt</c>에 씁니다(R27). 실패는 경고 한 줄만 남깁니다.</summary>
+        private static void WriteReportFile(CompatReport report, string gameFolder)
+        {
+            try
+            {
+                string folder = Helpers.PathHelper.ResolveModDataFolder(gameFolder);
+                if (CompatReport.TryWrite(folder, report.Format(), out string path, out string error))
+                    Helpers.ModLog.Verbose($"[호환성] 점검 보고서: {path}");
+                else
+                    MelonLogger.Warning($"[호환성] 점검 보고서를 쓰지 못했습니다({error}). 결과는 위 로그에만 있습니다.");
+            }
+            catch (Exception ex)
+            {
+                MelonLogger.Warning($"[호환성] 점검 보고서 작성 중 예외(무시하고 계속): {ex.Message}");
             }
         }
     }
