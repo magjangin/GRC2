@@ -10,10 +10,10 @@
 
 ### 7.1 상시 메모 (작업 전에 읽을 것)
 
-- 작업 전 `tools\check_game_version.ps1`로(또는 [environment-and-hooks.md](environment-and-hooks.md) 1절의 Build ID와 현재 설치본 `.acf`의 `buildid`를 직접) 비교한다. 2026-11-24 기준 Build ID·MVID·MelonLoader 0.7.3·Unity 2021.3.31f1 모두 같음(이후 `release.ps1`이 릴리스마다 다시 확인 — 2026-12-07 v0.9.29까지 "기준 빌드와 같습니다", 다르면 `-Publish`가 멈춤). 다르면 **[업데이트_대응_가이드.md](../../GRC%20리드미/maintenance/업데이트_대응_가이드.md)** 순서를 따른다(테스트 → 훅 시그니처 확인 → 기준 빌드 갱신).
-- `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-07 50차 감사 후 게임 PC 기준 610개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
+- 작업 전 `tools\check_game_version.ps1`로(또는 [environment-and-hooks.md](environment-and-hooks.md) 1절의 Build ID와 현재 설치본 `.acf`의 `buildid`를 직접) 비교한다. 2026-11-24 기준 Build ID·MVID·MelonLoader 0.7.3·Unity 2021.3.31f1 모두 같음(이후 `release.ps1`이 릴리스마다 다시 확인 — 2026-12-07 v0.9.30까지 "기준 빌드와 같습니다", 다르면 `-Publish`가 멈춤). 다르면 **[업데이트_대응_가이드.md](../../GRC%20리드미/maintenance/업데이트_대응_가이드.md)** 순서를 따른다(테스트 → 훅 시그니처 확인 → 기준 빌드 갱신).
+- `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-07 51차 감사 후 게임 PC 기준 610개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
 - 릴리즈: `GRC2/Properties/AssemblyInfo.cs`(AssemblyVersion·AssemblyFileVersion·MelonInfo)와 `CHANGELOG.md` 최상단 `## [버전]`을 같이 올리고 main에 머지한 뒤 `.\tools\release.ps1 -Publish -Deploy`(게시 + `hwa` 사본 `Mods\` 배포·해시 확인, 게임이 꺼져 있어야 함, [build-and-release.md](build-and-release.md)). 첨부는 `GRC2.dll` 하나. 버전 표기(AGENTS.md·README.md·environment-and-hooks.md 타임라인·CHANGELOG·아래 7.2 맨 위 항목)는 `AuditRound40Tests`가 AssemblyInfo와 같은지 검사한다.
-- **다음 인게임 확인 목록(2026-12-06~07 10회 반복 감사, 32~46차, v0.9.11~v0.9.25 — 모두 빌드·테스트·게시·`hwa` 사본 배포까지만 했고 게임은 켜지 않았다):**
+- **다음 인게임 확인 목록(2026-12-06~07 연속 감사 32~51차, v0.9.11~v0.9.30 — 모두 빌드·테스트·게시·`hwa` 사본 배포까지만 했고 게임은 켜지 않았다):**
   ① 시작 로그 `[호환성] 점검 통과 (필드 51개, 상수 37개, 씬 7개, …)`와 `패치된 게임 메서드 47개`(숫자는 위 테스트 줄이 최신) ② 커스텀 곡을 결과 화면까지 —
   BGA가 BGM에 맞는지, `cBGMBeatManager에서 BGM 오디오를 얻지 못해` 줄이 **없는지**(있으면 R25 대체 경로로 돈 것) ③ 게임을 켠 채 hwa에 곡 폴더를 추가하고
   곡 선택에 다시 들어가 `[AlbumManager] 폴더 n개 중 바뀐 1개만 다시 읽었습니다`와 새 곡 표시(P42) ④ 롱노트 모드(LNTYPE 1)·`#LNOBJ`·`#SWITCH` 차트를 넣었다면
@@ -26,6 +26,8 @@
 - 2026-11-18 외부 MusicID 맵 제거: `UserData/GRC2/musicid_map.txt`, `savecustomkey/musicid_map.txt`, `MelonPreferences.cfg`의 `[GRC2_MusicID]`를 모두 쓰지 않고 시작할 때 자동으로 지운다. 배정은 메모리(`_sessionMap`)에서만 수행한다.
 
 ### 7.2 회차별 기록 (최신이 위)
+
+- **2026-12-07 v0.9.30(51차 감사, 42~51차 10회 연속 감사 완주·총괄):** 42차(`v0.9.21`)부터 50차(`v0.9.29`)까지의 감사 결과(시작/실행 중 호환성 보고서, 1000곡 스캔 최적화, `check_songs.ps1`, 문서-코드 심볼 대조, Harmony 패치 IL 예외 격리 전수 검증, 리소스/파일 I/O/메모리 안전성, BGA/차트/오프라인 언어 견고성, 도구/문서/로깅 커버리지)를 총괄하고 `AGENTS.md`·`session-notes.md`·`CHANGELOG.md`·`README.md`·`environment-and-hooks.md`를 최종 최신화했다. 모드 동작 변경 없음. 빌드(경고 0)·테스트(610개)·게시·배포, **인게임 실행은 안 했다.**
 
 - **2026-12-07 v0.9.29(50차 감사): 도구·스크립트·문서 정합성·테스트 커버리지 보강.** `README.md`의 실제 `.cs` 파일 수(`GRC2` 83개, `GRC2.Tests` 71개)를 현행화하고 `AuditRound50Tests`로 자동 검증을 추가했다. `tools/` 내 `.ps1` 구문 검증·`CsSymbolTool` Release 빌드·`check_songs.ps1`·`ModLog`·`ErrorLogger` 테스트 커버리지를 보강했다. 빌드(경고 0)·테스트(610개)·게시·배포, **인게임 실행은 안 했다.**
 
