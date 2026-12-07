@@ -7,6 +7,9 @@ namespace GRC2.Parsers
     /// <summary>
     /// BMS 제어 구문(<c>#RANDOM</c>·<c>#SETRANDOM</c>·<c>#IF</c>·<c>#ELSEIF</c>·<c>#ELSE</c>·<c>#ENDIF</c>·<c>#ENDRANDOM</c>)을 풀어
     /// 고른 분기의 줄만 남깁니다(2026-12-06, 26차 감사, 알려진_문제 E4).
+    /// <c>#SWITCH</c>·<c>#SETSWITCH</c>·<c>#CASE</c>·<c>#SKIP</c>·<c>#DEF</c>·<c>#ENDSW</c>도 같은 방식으로 풉니다(2026-12-07, 35차 감사, E4b).
+    /// C의 switch처럼 맞는 <c>#CASE</c>부터 <c>#SKIP</c>까지(그 사이의 다른 <c>#CASE</c>를 지나) 읽고, 맞는 것이 없으면 <c>#DEF</c>부터 읽습니다.
+    /// 값은 <c>#SETSWITCH n</c>이면 n, 아니면 RANDOM과 같은 기본 분기입니다.
     ///
     /// 예전 파서는 제어 구문을 몰라 모든 분기의 마디 줄을 읽었고, 분기가 있는 BMS는 노트가 겹쳐 들어갔습니다(같은 레인·같은 시각의
     /// 중복 노트, 홀드 짝이 엉킴). 무작위 대신 항상 같은 분기를 고릅니다: <c>#SETRANDOM n</c>이 있으면 n, 없으면 1.
@@ -23,15 +26,36 @@ namespace GRC2.Parsers
             public int SkippedLines;
             /// <summary>짝이 맞지 않는 <c>#IF</c>/<c>#ENDIF</c> 등(파일 끝까지 열린 블록 포함).</summary>
             public int Mismatches;
+            /// <summary>만난 <c>#SWITCH</c>/<c>#SETSWITCH</c> 수(E4b).</summary>
+            public int SwitchBlocks;
 
-            public bool HasControlFlow => RandomBlocks > 0 || SkippedLines > 0 || Mismatches > 0;
+            public bool HasControlFlow => RandomBlocks > 0 || SwitchBlocks > 0 || SkippedLines > 0 || Mismatches > 0;
         }
 
-        private sealed class IfFrame
+        /// <summary>열린 <c>#IF</c> 또는 <c>#SWITCH</c> 블록. 안쪽 줄을 읽을지(<see cref="IsActive"/>)는 바깥 블록까지 반영한 값입니다.</summary>
+        private abstract class Frame
         {
             public bool ParentActive;
+            public abstract bool IsActive { get; }
+        }
+
+        private sealed class IfFrame : Frame
+        {
             public bool BranchTaken;
             public bool Active;
+            public override bool IsActive => Active;
+        }
+
+        private sealed class SwitchFrame : Frame
+        {
+            public int Value;
+            /// <summary>이미 어떤 <c>#CASE</c>(또는 <c>#DEF</c>)로 들어갔는지. 들어간 뒤의 <c>#DEF</c>는 새로 시작하지 않습니다.</summary>
+            public bool Matched;
+            /// <summary>지금 읽는 중인지(맞는 CASE 뒤, SKIP 전).</summary>
+            public bool Executing;
+            /// <summary><c>#SKIP</c>을 만나 <c>#ENDSW</c>까지 버리는 중인지.</summary>
+            public bool Skipped;
+            public override bool IsActive => ParentActive && Executing && !Skipped;
         }
 
         /// <summary>항상 고르는 분기 번호(<c>#SETRANDOM</c>이 없을 때).</summary>
@@ -47,13 +71,13 @@ namespace GRC2.Parsers
             var result = new string[lines.Length];
             // RANDOM 값과, 그 RANDOM이 열릴 때의 IF 깊이(ENDRANDOM에서 ENDIF를 빠뜨린 IF를 함께 닫으려고).
             var randomValues = new Stack<(int Value, int IfDepth)>();
-            var ifFrames = new Stack<IfFrame>();
+            var ifFrames = new Stack<Frame>();
 
             for (int i = 0; i < lines.Length; i++)
             {
                 string line = lines[i];
                 string trimmed = line?.TrimStart();
-                bool active = ifFrames.Count == 0 || ifFrames.Peek().Active;
+                bool active = ifFrames.Count == 0 || ifFrames.Peek().IsActive;
 
                 if (string.IsNullOrEmpty(trimmed) || trimmed[0] != '#')
                 {
@@ -87,8 +111,7 @@ namespace GRC2.Parsers
                 if (TryCommand(trimmed, "ELSEIF", out arg))
                 {
                     result[i] = string.Empty;
-                    if (ifFrames.Count == 0) { report.Mismatches++; continue; }
-                    var frame = ifFrames.Peek();
+                    if (!(ifFrames.Count > 0 && ifFrames.Peek() is IfFrame frame)) { report.Mismatches++; continue; }
                     bool matches = !frame.BranchTaken && randomValues.Count > 0 && TryParsePositive(arg, out int value) && value == randomValues.Peek().Value;
                     frame.Active = frame.ParentActive && matches;
                     frame.BranchTaken |= matches;
@@ -98,8 +121,7 @@ namespace GRC2.Parsers
                 if (IsBareCommand(trimmed, "ELSE"))
                 {
                     result[i] = string.Empty;
-                    if (ifFrames.Count == 0) { report.Mismatches++; continue; }
-                    var frame = ifFrames.Peek();
+                    if (!(ifFrames.Count > 0 && ifFrames.Peek() is IfFrame frame)) { report.Mismatches++; continue; }
                     frame.Active = frame.ParentActive && !frame.BranchTaken;
                     frame.BranchTaken = true;
                     continue;
@@ -108,8 +130,63 @@ namespace GRC2.Parsers
                 if (IsBareCommand(trimmed, "ENDIF") || IsBareCommand(trimmed, "IFEND"))
                 {
                     result[i] = string.Empty;
-                    if (ifFrames.Count == 0) report.Mismatches++;
-                    else ifFrames.Pop();
+                    if (ifFrames.Count > 0 && ifFrames.Peek() is IfFrame) ifFrames.Pop();
+                    else report.Mismatches++;
+                    continue;
+                }
+
+                if (TryCommand(trimmed, "SWITCH", out arg) || TryCommand(trimmed, "SETSWITCH", out arg))
+                {
+                    result[i] = string.Empty;
+                    if (active)
+                        report.SwitchBlocks++;
+                    bool isSet = trimmed.StartsWith("#SETSWITCH", StringComparison.OrdinalIgnoreCase);
+                    ifFrames.Push(new SwitchFrame { ParentActive = active, Value = isSet && TryParsePositive(arg, out int set) ? set : DefaultBranch });
+                    continue;
+                }
+
+                if (TryCommand(trimmed, "CASE", out arg))
+                {
+                    result[i] = string.Empty;
+                    if (!(ifFrames.Count > 0 && ifFrames.Peek() is SwitchFrame sw)) { report.Mismatches++; continue; }
+                    // 이미 읽는 중이면 다음 CASE를 지나 계속 읽습니다(fall-through).
+                    if (!sw.Skipped && !sw.Executing && TryParsePositive(arg, out int value) && value == sw.Value)
+                    {
+                        sw.Executing = true;
+                        sw.Matched = true;
+                    }
+                    continue;
+                }
+
+                if (IsBareCommand(trimmed, "SKIP"))
+                {
+                    result[i] = string.Empty;
+                    if (!(ifFrames.Count > 0 && ifFrames.Peek() is SwitchFrame sw)) { report.Mismatches++; continue; }
+                    if (sw.Executing)
+                        sw.Skipped = true;
+                    continue;
+                }
+
+                if (IsBareCommand(trimmed, "DEF"))
+                {
+                    result[i] = string.Empty;
+                    if (!(ifFrames.Count > 0 && ifFrames.Peek() is SwitchFrame sw)) { report.Mismatches++; continue; }
+                    // 보통 맨 끝에 둡니다. 앞에서 맞는 CASE가 없었을 때만 여기서 시작합니다(뒤쪽 CASE는 미리 보지 않음).
+                    if (!sw.Skipped && !sw.Matched)
+                    {
+                        sw.Executing = true;
+                        sw.Matched = true;
+                    }
+                    continue;
+                }
+
+                if (IsBareCommand(trimmed, "ENDSW") || IsBareCommand(trimmed, "ENDSWITCH"))
+                {
+                    result[i] = string.Empty;
+                    if (!ContainsSwitch(ifFrames)) { report.Mismatches++; continue; }
+                    // ENDIF를 빠뜨린 IF는 이 SWITCH에 속한 것으로 보고 함께 닫습니다.
+                    while (!(ifFrames.Pop() is SwitchFrame))
+                        report.Mismatches++;
                     continue;
                 }
 
@@ -146,6 +223,16 @@ namespace GRC2.Parsers
             return result;
         }
 
+        private static bool ContainsSwitch(Stack<Frame> frames)
+        {
+            foreach (var frame in frames)
+            {
+                if (frame is SwitchFrame)
+                    return true;
+            }
+            return false;
+        }
+
         private static bool ContainsControlFlow(string[] lines)
         {
             foreach (var line in lines)
@@ -155,7 +242,8 @@ namespace GRC2.Parsers
                 string trimmed = line.TrimStart();
                 if (trimmed.Length < 3 || trimmed[0] != '#')
                     continue;
-                if (TryCommand(trimmed, "RANDOM", out _) || TryCommand(trimmed, "SETRANDOM", out _) || TryCommand(trimmed, "IF", out _))
+                if (TryCommand(trimmed, "RANDOM", out _) || TryCommand(trimmed, "SETRANDOM", out _) || TryCommand(trimmed, "IF", out _) ||
+                    TryCommand(trimmed, "SWITCH", out _) || TryCommand(trimmed, "SETSWITCH", out _))
                     return true;
             }
             return false;
