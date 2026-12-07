@@ -241,7 +241,11 @@ namespace GRC2.Parsers
                 // 2단계: 노트 데이터 파싱
                 var unmappedNoteValues = new BmsNoteDataParser.UnmappedNoteValues();
                 var ignoredChannelNotes = new BmsNoteDataParser.IgnoredChannelNotes();
-                ParseNotes(lines, notes, baseBpm, bpmIndexTable, bpmChanges, noteValueWidth, measureLengths, measureStartTicks, unmappedNoteValues, ignoredChannelNotes);
+                // 롱노트 채널(51·52·54·55·56·58)은 모아 두었다가 LNTYPE 1일 때만 홀드로 바꿉니다(E8).
+                int lnType = BmsLongNoteChannels.DetectLnType(lines);
+                var longNotes = new BmsLongNoteChannels.Collector();
+                ParseNotes(lines, notes, baseBpm, bpmIndexTable, bpmChanges, noteValueWidth, measureLengths, measureStartTicks, unmappedNoteValues, ignoredChannelNotes, longNotes);
+                AddLongNotes(longNotes, notes, baseBpm, lnType, sourceName);
                 ReportUnmappedNoteValues(unmappedNoteValues, sourceName);
                 ReportIgnoredChannelNotes(ignoredChannelNotes, sourceName);
 
@@ -412,7 +416,30 @@ namespace GRC2.Parsers
         }
 
         /// <summary>
+        /// 롱노트 채널(LNTYPE 1)에서 모은 칸을 홀드(또는 페어리) 짝으로 바꿔 노트 목록에 더합니다(E8).
+        /// 예전에는 이 채널을 읽지 않아 에디터의 롱노트 모드로 그린 홀드가 사라졌습니다.
+        /// </summary>
+        private static void AddLongNotes(BmsLongNoteChannels.Collector longNotes, List<BmsNote> notes, float baseBpm, int lnType, string sourceName)
+        {
+            if (longNotes == null || longNotes.CellCount == 0)
+                return;
+
+            if (lnType != 1)
+            {
+                SafeLogWarning($"[BmsParser] {sourceName}: #LNTYPE {lnType}은(는) 지원하지 않아 롱노트 채널의 {longNotes.CellCount}칸을 버렸습니다. 에디터에서 LNTYPE 1로 저장하세요.");
+                return;
+            }
+
+            var converted = longNotes.BuildNotes(baseBpm, out int pairs, out int unpaired);
+            notes.AddRange(converted);
+            SafeLogMsg($"[BmsParser] {sourceName}: 롱노트 채널의 롱노트 {pairs}개를 홀드로 바꿨습니다(LNTYPE 1).");
+            if (unpaired > 0)
+                SafeLogWarning($"[BmsParser] {sourceName}: 롱노트 채널에 끝이 없는 시작이 {unpaired}개 있어 일반 노트로 넣었습니다. 차트를 확인하세요.");
+        }
+
+        /// <summary>
         /// 게임 레인이 없는 연주 채널(1P 13·17·19, 2P 21~29, 롱노트 51~59·61~69)의 노트는 버립니다(E7).
+        /// 단 LNTYPE 1이면 레인이 있는 롱노트 채널(51·52·54·55·56·58)은 홀드로 바꾸므로(E8) 여기 오지 않습니다.
         /// 예전에는 아무 로그 없이 버려져, 다른 레인에 잘못 찍었거나 롱노트 채널로 배치한 노트가 왜 빠졌는지 알 수 없었습니다.
         /// 노트 종류 표 값(01~0A, 11~1B)만 세므로 2P 채널의 BGM 표시(<c>#00021:0I</c>)로는 경고하지 않습니다.
         /// </summary>
@@ -509,7 +536,8 @@ namespace GRC2.Parsers
             Dictionary<int, float> measureLengths = null,
             float[] measureStartTicks = null,
             BmsNoteDataParser.UnmappedNoteValues unmappedNoteValues = null,
-            BmsNoteDataParser.IgnoredChannelNotes ignoredChannelNotes = null)
+            BmsNoteDataParser.IgnoredChannelNotes ignoredChannelNotes = null,
+            BmsLongNoteChannels.Collector longNotes = null)
         {
             int currentMeasure = 0;
 
@@ -531,8 +559,16 @@ namespace GRC2.Parsers
                     bool isNoteChannel = BmsNoteDataParser.ChannelToLaneMap.ContainsKey(channel);
                     if (!isBpmChannel && !isNoteChannel)
                     {
-                        if (ignoredChannelNotes != null && BmsNoteDataParser.IsIgnoredPlayableChannel(channel))
+                        if (longNotes != null && BmsLongNoteChannels.IsLaneLongNoteChannel(channel))
+                        {
+                            float lnStartTick = TickOf(currentMeasure, 0f, measureLengths, measureStartTicks);
+                            float lnLength = measureLengths != null && measureLengths.TryGetValue(currentMeasure, out float lnLen) ? lnLen : 1.0f;
+                            longNotes.AddLine(channel, trimmed.Substring(measureMatch.Length).Trim(), noteValueWidth, lnStartTick, lnLength);
+                        }
+                        else if (ignoredChannelNotes != null && BmsNoteDataParser.IsIgnoredPlayableChannel(channel))
+                        {
                             ignoredChannelNotes.AddLine(channel, trimmed.Substring(measureMatch.Length), noteValueWidth);
+                        }
                         continue;
                     }
 
