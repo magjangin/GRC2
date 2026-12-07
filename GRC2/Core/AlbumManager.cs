@@ -402,6 +402,15 @@ namespace GRC2.Core
         /// 앨범 키별 지문)가 있으면, 지문이 지난 스캔과 같은 폴더는 이전 결과를 다시 씁니다(P42).
         /// </summary>
         public static void ScanAlbums(string hwaFolderPath, IReadOnlyDictionary<string, ulong> folderSignatures)
+            => ScanAlbums(hwaFolderPath, folderSignatures, null);
+
+        /// <summary>
+        /// <see cref="ScanAlbums(string, IReadOnlyDictionary{string, ulong})"/>와 같고, <paramref name="folderFileNames"/>(지문 계산이 함께 모은
+        /// 앨범 키별 파일 이름)가 있으면 다시 읽는 폴더의 파일 목록을 디스크에서 또 열거하지 않고 그 목록을 씁니다(P43).
+        /// 스캔 결과가 지문과 정확히 같은 파일 목록에서 나오므로, 지문과 스캔 사이에 파일이 바뀌어도 둘이 어긋나지 않습니다.
+        /// </summary>
+        public static void ScanAlbums(string hwaFolderPath, IReadOnlyDictionary<string, ulong> folderSignatures,
+            IReadOnlyDictionary<string, string[]> folderFileNames)
         {
             try
             {
@@ -469,7 +478,9 @@ namespace GRC2.Core
                     }
                     else
                     {
-                        albumInfo = ScanAlbumFolder(albumFolder);
+                        string[] knownFileNames = null;
+                        folderFileNames?.TryGetValue(albumKey, out knownFileNames);
+                        albumInfo = ScanAlbumFolder(albumFolder, knownFileNames);
                         if (hasSignature)
                             _scanCache[albumKey] = (signature, albumInfo);
                         else
@@ -526,8 +537,18 @@ namespace GRC2.Core
         /// 폴더 지문도 채웁니다(P42). 읽다가 오류가 난 폴더는 넣지 않아 다음 스캔에서 늘 다시 읽습니다.
         /// </summary>
         public static ulong ComputeFolderSignature(string hwaFolderPath, Dictionary<string, ulong> perFolderSignatures)
+            => ComputeFolderSignature(hwaFolderPath, perFolderSignatures, null);
+
+        /// <summary>
+        /// 위와 같고, <paramref name="perFolderFileNames"/>가 있으면 폴더마다 열거한 파일 이름(이름순)도 앨범 키별로 채웁니다(P43).
+        /// 곧바로 <see cref="ScanAlbums(string, IReadOnlyDictionary{string, ulong}, IReadOnlyDictionary{string, string[]})"/>에 넘기면 스캔이
+        /// 같은 폴더를 다시 열거하지 않습니다(1000곡 측정에서 약 145ms). 지문과 함께 버리고, 나중 스캔에 다시 쓰지 않습니다.
+        /// </summary>
+        public static ulong ComputeFolderSignature(string hwaFolderPath, Dictionary<string, ulong> perFolderSignatures,
+            Dictionary<string, string[]> perFolderFileNames)
         {
             perFolderSignatures?.Clear();
+            perFolderFileNames?.Clear();
             ulong hash = FnvOffset;
 
             try
@@ -536,9 +557,11 @@ namespace GRC2.Core
                 if (!root.Exists)
                     return 0;
 
-                ulong rootSignature = ComputeSingleFolderSignature(root);
+                ulong rootSignature = ComputeSingleFolderSignature(root, out string[] rootNames, perFolderFileNames != null);
                 if (perFolderSignatures != null)
                     perFolderSignatures[RootAlbumKey] = rootSignature;
+                if (perFolderFileNames != null)
+                    perFolderFileNames[RootAlbumKey] = rootNames;
                 MixInt64(ref hash, (long)rootSignature);
 
                 foreach (var dir in root.EnumerateDirectories()
@@ -547,9 +570,11 @@ namespace GRC2.Core
                 {
                     try
                     {
-                        ulong folderSignature = ComputeSingleFolderSignature(dir);
+                        ulong folderSignature = ComputeSingleFolderSignature(dir, out string[] names, perFolderFileNames != null);
                         if (perFolderSignatures != null)
                             perFolderSignatures[dir.Name] = folderSignature;
+                        if (perFolderFileNames != null)
+                            perFolderFileNames[dir.Name] = names;
                         MixInt64(ref hash, (long)folderSignature);
                     }
                     catch (Exception subEx)
@@ -572,15 +597,21 @@ namespace GRC2.Core
         private const ulong FnvPrime = 1099511628211UL;
 
         /// <summary>폴더 하나의 지문: 폴더 이름과 파일마다 이름·크기·수정 시각(이름순). 하위 폴더는 보지 않습니다(곡 폴더는 한 단계).</summary>
-        private static ulong ComputeSingleFolderSignature(DirectoryInfo dir)
+        private static ulong ComputeSingleFolderSignature(DirectoryInfo dir, out string[] fileNames, bool collectNames)
         {
             ulong hash = FnvOffset;
             MixText(ref hash, dir.Name);
-            foreach (var file in dir.EnumerateFiles().OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase))
+            // OrderBy(안정 정렬)를 그대로 씁니다. 대소문자만 다른 이름이 있는 폴더에서도 지문 순서가 예전과 같아야 합니다(골든 지문).
+            var files = dir.EnumerateFiles().OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase).ToArray();
+            fileNames = collectNames ? new string[files.Length] : null;
+            for (int i = 0; i < files.Length; i++)
             {
+                var file = files[i];
                 MixText(ref hash, file.Name);
                 MixInt64(ref hash, file.Length);
                 MixInt64(ref hash, file.LastWriteTimeUtc.Ticks);
+                if (fileNames != null)
+                    fileNames[i] = file.Name;
             }
             return hash;
         }
@@ -664,7 +695,13 @@ namespace GRC2.Core
         /// <summary>
         /// 특정 앨범 폴더 스캔
         /// </summary>
-        internal static AlbumInfo ScanAlbumFolder(string albumFolderPath)
+        internal static AlbumInfo ScanAlbumFolder(string albumFolderPath) => ScanAlbumFolder(albumFolderPath, null);
+
+        /// <summary>
+        /// 앨범 폴더 하나를 읽습니다. <paramref name="knownFileNames"/>가 있으면 디스크를 열거하지 않고 그 이름들을 이 폴더의 파일로 씁니다(P43,
+        /// 지문 계산이 방금 열거한 목록). 경로는 열거할 때와 같은 <c>Path.Combine(폴더, 이름)</c>이라 결과가 같습니다.
+        /// </summary>
+        internal static AlbumInfo ScanAlbumFolder(string albumFolderPath, string[] knownFileNames)
         {
             try
             {
@@ -677,7 +714,7 @@ namespace GRC2.Core
                     AlbumName = Path.GetFileName(trimmedPath)
                 };
 
-                if (!TryPopulateAlbumFiles(albumInfo))
+                if (!TryPopulateAlbumFiles(albumInfo, knownFileNames))
                 {
                     return null;
                 }
@@ -745,8 +782,18 @@ namespace GRC2.Core
             return info;
         }
 
-        private static bool TryPopulateAlbumFiles(AlbumInfo albumInfo)
+        private static bool TryPopulateAlbumFiles(AlbumInfo albumInfo, string[] knownFileNames)
         {
+            if (knownFileNames != null)
+            {
+                foreach (var name in knownFileNames)
+                {
+                    if (!string.IsNullOrEmpty(name))
+                        AddAlbumFile(albumInfo, Path.Combine(albumInfo.AlbumFolderPath, name));
+                }
+                return true;
+            }
+
             try
             {
                 foreach (var filePath in Directory.EnumerateFiles(albumInfo.AlbumFolderPath, "*.*", SearchOption.TopDirectoryOnly))
