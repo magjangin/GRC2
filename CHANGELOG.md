@@ -4,6 +4,19 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.30] - 2026-12-07
+
+### 총괄 및 인수인계 최신화 (51차 감사, 42~51차 10회 연속 감사 완주)
+- **42~51차(v0.9.21~v0.9.30) 10회 감사 시리즈 총괄:**
+  - 업데이트 내성·진단: `compat_report.txt` 시작 보고서 및 패치 수 기대값(47개, 42차), 실행 중 호환성 경고 기록(44차), 문서-코드 심볼 대조(46차).
+  - 성능·곡 점검: 1000곡 규모 스캔 중복 I/O 제거(43차), `tools/check_songs.ps1`·48kHz 샘플레이트 HUD 경고(45차).
+  - 안정성·안전성: 모든 Harmony 패치 IL 예외 격리 전수 보강(47차), 임시 폰트/텍스처/프리뷰 클립·경계 조건 안전성 개선(48차), BGA 동기화 `NaN` 방어·차트 후처리 폴백·오프라인 언어 매핑 정규화(49차), `README.md` 소스 수 정합성 자동화 및 도구/스크립트/로깅 커버리지 보강(50차).
+- **인수인계 문서 최종 최신화:** `AGENTS.md`, `docs/handover/session-notes.md`, `docs/handover/environment-and-hooks.md`, `README.md`를 `v0.9.30` 기준으로 최종 동기화했습니다.
+- 모드 런타임 동작 변경 없음.
+
+### 검증
+- 게임 PC에서 빌드(경고 0)·단위 테스트 610개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.29] - 2026-12-07
 
 ### 도구·문서 정합성·테스트 커버리지 (50차 감사)
