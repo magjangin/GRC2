@@ -19,6 +19,7 @@ namespace GRC2.Injectors
         private const float MaxTimeoutSeconds = 60f;      // 최대 60초
         private const float LogIntervalSeconds = 2f;      // 2초마다 로딩 진행 로그
         private const double SecondsPerMb = 0.1;          // 10MB당 1초
+        private const float SampleRateWarningSeconds = 8f; // 샘플레이트 경고 표시 시간(NoteArrayHooks 경고와 같음)
 
         private static AudioClip _loadedCustomClip;
         private static UnityWebRequest _activeRequest;
@@ -155,9 +156,12 @@ namespace GRC2.Injectors
                 MelonLogger.Msg($"[BgmLoader] 주입할 BGM: {clipNameForLog}, 길이: {audioClip.length:F3}초 ({audioClip.samples} 샘플)");
 
                 // 노트 시계는 NoteSampleTime.SampleRate(48000Hz)로 계산합니다. 다른 샘플레이트의 BGM이면 노트가 그 비율만큼 밀립니다(B1).
-                if (audioClip.frequency != NoteSampleTime.SampleRate)
+                // 로그만으로는 플레이 중에 알 수 없어 화면에도 띄웁니다(B1b). 곡 폴더는 게임 없이 tools/check_songs.ps1로 미리 점검할 수 있습니다.
+                string sampleRateWarning = NoteSampleTime.DescribeSampleRateMismatch(audioClip.frequency);
+                if (sampleRateWarning != null)
                 {
                     MelonLogger.Error($"[BgmLoader] ⚠ BGM 샘플레이트가 {audioClip.frequency}Hz입니다. 노트 타이밍이 맞으려면 48000Hz로 다시 저장해야 합니다.");
+                    Core.GameHud.ShowWarning(sampleRateWarning, SampleRateWarningSeconds);
                 }
 
                 AudioSource beatAudioSource = bgmBeatManager.getAudioSorce();
