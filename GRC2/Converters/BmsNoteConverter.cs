@@ -64,8 +64,14 @@ namespace GRC2.Converters
                 catch (Exception ex)
                 {
                     Helpers.ErrorLogger.LogWarning(ex, "[BmsNoteConverter]", "로더 후처리 중 오류");
-                    if (noteList.Count > 0 && noteList[noteList.Count - 1] != null)
-                        noteList[noteList.Count - 1].isLast = true;
+                    for (int i = noteList.Count - 1; i >= 0; i--)
+                    {
+                        if (noteList[i] != null)
+                        {
+                            noteList[i].isLast = true;
+                            break;
+                        }
+                    }
                 }
 
                 var noteArray = noteList.ToArray();
