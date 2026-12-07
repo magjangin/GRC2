@@ -86,11 +86,7 @@ namespace GRC2.Core
             _sessionMap = null;
 
             var legacyFiles = new List<string>();
-            string userData = null;
-            try { userData = MelonLoader.Utils.MelonEnvironment.UserDataDirectory; }
-            catch { /* 아래 대체 경로 사용 */ }
-            if (string.IsNullOrEmpty(userData) && !string.IsNullOrEmpty(gameFolder))
-                userData = Path.Combine(gameFolder, "UserData");
+            string userData = Helpers.PathHelper.ResolveUserDataFolder(gameFolder);
             if (!string.IsNullOrEmpty(userData))
                 legacyFiles.Add(Path.Combine(Path.Combine(userData, LegacyDataFolderName), CustomMusicIdAllocator.LegacyMapFileName));
             if (!string.IsNullOrEmpty(gameFolder))

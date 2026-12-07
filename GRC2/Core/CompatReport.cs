@@ -1,0 +1,149 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+
+namespace GRC2.Core
+{
+    /// <summary>
+    /// 시작 호환성 점검 결과를 <c>UserData/GRC2/compat_report.txt</c>에 남깁니다(2026-12-07, 42차 감사, R27).
+    ///
+    /// 게임이 업데이트되면 지금까지는 <c>MelonLoader/Latest.log</c> 수천 줄에서 <c>[호환성]</c> 줄을 찾아야 했고, 다음 실행이 로그를 덮어쓰면
+    /// 직전 결과도 사라졌습니다. 이 파일은 마지막 실행의 판정·설치 버전·계약 수·문제 목록을 한곳에 두고, 직전 실행은
+    /// <c>compat_report.prev.txt</c>로 한 번 보관합니다. <c>tools/check_game_version.ps1</c>이 게임을 켜지 않고 이 파일을 읽어
+    /// "마지막으로 게임을 켰을 때 점검이 통과했는지"를 보여 줍니다.
+    ///
+    /// 머리 부분은 <c>키=값</c> 한 줄씩(ASCII 키)이라 스크립트가 정규식 한 줄로 읽습니다. 값의 줄바꿈은 공백으로 바꿉니다.
+    /// </summary>
+    public sealed class CompatReport
+    {
+        public const string FileName = "compat_report.txt";
+        public const string PreviousFileName = "compat_report.prev.txt";
+
+        public DateTimeOffset Time { get; set; } = DateTimeOffset.Now;
+        public string ModVersion { get; set; }
+        /// <summary>설치된 Steam Build ID. 읽지 못했으면 null(독립 사본은 정상).</summary>
+        public string BuildId { get; set; }
+        public string Mvid { get; set; }
+        public string UnityVersion { get; set; }
+        public string MelonLoaderVersion { get; set; }
+        public int FieldCount { get; set; }
+        public int ConstantCount { get; set; }
+        public int SceneCount { get; set; }
+        /// <summary>Harmony가 실제로 패치한 게임 메서드 수. 세지 못했으면 null.</summary>
+        public int? PatchedMethods { get; set; }
+        public int? GameReferences { get; set; }
+
+        private readonly List<string> _problems = new List<string>();
+        private readonly List<string> _notes = new List<string>();
+
+        /// <summary>문제 수(시작 로그의 "문제 n건"과 같은 값). 목록 줄 수보다 클 수 있습니다(생략한 참조 실패).</summary>
+        public int ProblemCount { get; private set; }
+        public IReadOnlyList<string> Problems => _problems;
+        public IReadOnlyList<string> Notes => _notes;
+
+        /// <summary>문제 한 줄을 남깁니다. <paramref name="count"/>는 이 줄이 대표하는 문제 수(생략 줄은 여러 건).</summary>
+        public void AddProblem(string line, int count = 1)
+        {
+            if (count < 0)
+                count = 0;
+            ProblemCount += count;
+            if (!string.IsNullOrEmpty(line))
+                _problems.Add(line);
+        }
+
+        /// <summary>문제로 세지 않는 참고 한 줄(예: Build ID를 읽지 못함).</summary>
+        public void AddNote(string line)
+        {
+            if (!string.IsNullOrEmpty(line))
+                _notes.Add(line);
+        }
+
+        public string Verdict => ProblemCount == 0 ? "pass" : "problems";
+
+        private static string Clean(string value)
+        {
+            if (string.IsNullOrEmpty(value))
+                return "-";
+            return value.Replace("\r\n", " ").Replace('\r', ' ').Replace('\n', ' ').Trim();
+        }
+
+        private static string Num(int? value) => value.HasValue ? value.Value.ToString(CultureInfo.InvariantCulture) : "-";
+
+        /// <summary>파일에 쓸 본문. 줄 끝은 CRLF(메모장으로 열어도 줄이 나뉨).</summary>
+        public string Format()
+        {
+            var sb = new StringBuilder();
+            void Line(string text) => sb.Append(text).Append("\r\n");
+
+            Line("# GRC2 시작 호환성 보고서 - 게임을 켤 때마다 덮어씁니다(직전 실행은 " + PreviousFileName + ").");
+            Line("# 문제가 있으면 GRC 리드미/maintenance/업데이트_대응_가이드.md 순서를 따르세요. 같은 내용이 MelonLoader/Latest.log의 [호환성] 줄에 있습니다.");
+            Line("time=" + Time.ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture));
+            Line("mod=" + Clean(ModVersion));
+            Line("verdict=" + Verdict);
+            Line("problems=" + ProblemCount.ToString(CultureInfo.InvariantCulture));
+            Line("build=" + Clean(BuildId));
+            Line("tested_build=" + GameCompatibility.TestedBuildId);
+            Line("mvid=" + Clean(Mvid));
+            Line("tested_mvid=" + GameCompatibility.TestedAssemblyMvid);
+            Line("unity=" + Clean(UnityVersion));
+            Line("melonloader=" + Clean(MelonLoaderVersion));
+            Line("fields=" + FieldCount.ToString(CultureInfo.InvariantCulture));
+            Line("constants=" + ConstantCount.ToString(CultureInfo.InvariantCulture));
+            Line("scenes=" + SceneCount.ToString(CultureInfo.InvariantCulture));
+            Line("patched_methods=" + Num(PatchedMethods));
+            Line("expected_patched_methods=" + GameCompatibility.ExpectedPatchedMethodCount.ToString(CultureInfo.InvariantCulture));
+            Line("game_references=" + Num(GameReferences));
+            Line("");
+            Line("[문제]");
+            if (_problems.Count == 0)
+                Line("- 없음");
+            foreach (var problem in _problems)
+                Line("- " + Clean(problem));
+            Line("");
+            Line("[참고]");
+            if (_notes.Count == 0)
+                Line("- 없음");
+            foreach (var note in _notes)
+                Line("- " + Clean(note));
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// <paramref name="folder"/>에 보고서를 씁니다. 같은 이름의 이전 파일은 <see cref="PreviousFileName"/>으로 옮깁니다.
+        /// 실패해도 예외를 내보내지 않고 이유를 돌려줍니다(시작 점검은 진단 전용이라 모드 동작을 막지 않음).
+        /// </summary>
+        public static bool TryWrite(string folder, string text, out string path, out string error)
+        {
+            path = null;
+            error = null;
+            if (string.IsNullOrEmpty(folder))
+            {
+                error = "UserData 폴더를 정하지 못함";
+                return false;
+            }
+
+            try
+            {
+                Directory.CreateDirectory(folder);
+                path = Path.Combine(folder, FileName);
+                string previous = Path.Combine(folder, PreviousFileName);
+                if (File.Exists(path))
+                {
+                    if (File.Exists(previous))
+                        File.Delete(previous);
+                    File.Move(path, previous);
+                }
+                // BOM 없는 UTF-8: 스크립트(Get-Content -Encoding UTF8)와 메모장 모두 그대로 읽습니다.
+                File.WriteAllText(path, text ?? string.Empty, new UTF8Encoding(false));
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return false;
+            }
+        }
+    }
+}

@@ -4,6 +4,20 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.21] - 2026-12-07
+
+### 업데이트 내성 (42차 감사)
+- **시작 점검 보고서 파일(R27):** 모드가 게임을 켤 때마다 시작 호환성 점검 결과(판정, 설치된 Steam Build·MVID·Unity·MelonLoader, 계약 수, 실제·기대 패치 메서드 수, 문제 목록)를 `UserData/GRC2/compat_report.txt`에 남깁니다(직전 실행은 `compat_report.prev.txt`). 지금까지는 `Latest.log`에만 있어 다음 실행이 덮어쓰면 사라졌습니다.
+- **패치 수 기대값(R27):** 실제로 패치된 게임 메서드가 검증 빌드의 47개보다 적으면 시작 점검이 문제로 셉니다. 훅 대상이 조용히 빠져도 "점검 통과"가 찍히던 빈틈을 막습니다.
+- **`tools/check_game_version.ps1`:** 게임을 켜지 않고도 마지막 게임 실행의 점검 결과를 보여 줍니다(`[참고] 마지막 게임 실행 … 통과` / `[주의] … 문제 n건`).
+
+### 수정
+- `check_game_version.ps1`에서 스팀 설치본이 업데이트됐을 때 새 Build ID가 빈칸으로 나오던 문제(PowerShell이 `$steamBuild로`의 한글까지 변수 이름으로 읽음). 모든 스크립트에서 같은 모양을 막는 테스트를 넣었습니다.
+- `UserData` 경로를 구하던 코드 세 벌을 하나로 모았고, 결과 화면 진단 캡처는 경로를 정하지 못하면 예외 대신 건너뜁니다.
+
+### 검증
+- 게임 PC에서 빌드(경고 0)·단위 테스트 547개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.20] - 2026-12-07
 
 ### 업데이트 내성 (41차 감사)
