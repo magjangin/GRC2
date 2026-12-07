@@ -244,7 +244,10 @@ namespace GRC2.Parsers
                 // 롱노트 채널(51·52·54·55·56·58)은 모아 두었다가 LNTYPE 1일 때만 홀드로 바꿉니다(E8).
                 int lnType = BmsLongNoteChannels.DetectLnType(lines);
                 var longNotes = new BmsLongNoteChannels.Collector();
-                ParseNotes(lines, notes, baseBpm, bpmIndexTable, bpmChanges, noteValueWidth, measureLengths, measureStartTicks, unmappedNoteValues, ignoredChannelNotes, longNotes);
+                // #LNOBJ 값(레인 채널 안의 롱노트 끝 표시)은 끝 칸으로 표시해 두고 정렬 뒤 앞 노트와 짝짓습니다(E9).
+                var lnObjValues = BmsLnObj.DetectValues(lines, out var rejectedLnObj);
+                var lnObj = lnObjValues.Count > 0 ? new BmsLnObj.Marker(lnObjValues) : null;
+                ParseNotes(lines, notes, baseBpm, bpmIndexTable, bpmChanges, noteValueWidth, measureLengths, measureStartTicks, unmappedNoteValues, ignoredChannelNotes, longNotes, lnObj);
                 AddLongNotes(longNotes, notes, baseBpm, lnType, sourceName);
                 ReportUnmappedNoteValues(unmappedNoteValues, sourceName);
                 ReportIgnoredChannelNotes(ignoredChannelNotes, sourceName);
@@ -252,6 +255,9 @@ namespace GRC2.Parsers
                 // 노트 순서 무결성 보장: 마디 정의가 뒤섞인 파일이라도 Tick 순으로 정렬 (P30).
                 // 같은 Tick의 노트(동시 노트)는 파일 순서를 지켜야 하므로 안정 정렬을 씁니다(P34: List.Sort는 순서를 뒤섞음).
                 StableSort.SortInPlace(notes, CompareByTick);
+
+                // 2-1단계: #LNOBJ 끝 칸을 같은 채널 바로 앞 노트와 짝지어 홀드로 (E9). 홀드 매칭보다 먼저 해야 합니다.
+                ApplyLnObj(lnObj, rejectedLnObj, notes, sourceName);
 
                 // 3단계: 홀드 노트 매칭 (02-19 쌍)
                 HoldNoteProcessor.MatchHoldNotes(notes);
@@ -438,6 +444,24 @@ namespace GRC2.Parsers
         }
 
         /// <summary>
+        /// <c>#LNOBJ</c> 끝 칸을 같은 채널 바로 앞 노트와 짝지어 홀드로 바꾸고 결과를 알립니다(E9).
+        /// 예전에는 LNOBJ 값이 노트 종류 표에 없어 일반 노트로 들어가, 홀드 하나가 일반 노트 두 개가 됐습니다.
+        /// </summary>
+        private static void ApplyLnObj(BmsLnObj.Marker lnObj, List<string> rejectedTokens, List<BmsNote> notes, string sourceName)
+        {
+            if (rejectedTokens != null && rejectedTokens.Count > 0)
+                SafeLogWarning($"[BmsParser] {sourceName}: #LNOBJ {string.Join(", ", rejectedTokens)}은(는) 노트 종류 표의 값(01~0A, 11~1B)과 겹쳐 쓰지 않습니다. 표에 없는 값(예: ZZ)으로 바꾸세요.");
+            if (lnObj == null || lnObj.EndCount == 0)
+                return;
+
+            lnObj.Apply(notes, out int converted, out int dropped);
+            if (converted > 0)
+                SafeLogMsg($"[BmsParser] {sourceName}: #LNOBJ 롱노트 {converted}개를 홀드로 바꿨습니다.");
+            if (dropped > 0)
+                SafeLogWarning($"[BmsParser] {sourceName}: #LNOBJ 끝 칸 {dropped}개는 같은 채널 바로 앞에 홀드 시작이 될 노트(일반 노트·02)가 없어 버렸습니다. 플릭·페어리는 홀드 시작이 될 수 없습니다.");
+        }
+
+        /// <summary>
         /// 게임 레인이 없는 연주 채널(1P 13·17·19, 2P 21~29, 롱노트 51~59·61~69)의 노트는 버립니다(E7).
         /// 단 LNTYPE 1이면 레인이 있는 롱노트 채널(51·52·54·55·56·58)은 홀드로 바꾸므로(E8) 여기 오지 않습니다.
         /// 예전에는 아무 로그 없이 버려져, 다른 레인에 잘못 찍었거나 롱노트 채널로 배치한 노트가 왜 빠졌는지 알 수 없었습니다.
@@ -537,7 +561,8 @@ namespace GRC2.Parsers
             float[] measureStartTicks = null,
             BmsNoteDataParser.UnmappedNoteValues unmappedNoteValues = null,
             BmsNoteDataParser.IgnoredChannelNotes ignoredChannelNotes = null,
-            BmsLongNoteChannels.Collector longNotes = null)
+            BmsLongNoteChannels.Collector longNotes = null,
+            BmsLnObj.Marker lnObj = null)
         {
             int currentMeasure = 0;
 
@@ -590,7 +615,7 @@ namespace GRC2.Parsers
                     // 노트 채널 처리 (11-12, 14-16, 18)
                     if (isNoteChannel)
                     {
-                        var parsedNotes = BmsNoteDataParser.ParseNoteData(currentMeasure, channel, data, noteValueWidth, startTick, lengthMultiplier, unmappedNoteValues);
+                        var parsedNotes = BmsNoteDataParser.ParseNoteData(currentMeasure, channel, data, noteValueWidth, startTick, lengthMultiplier, unmappedNoteValues, lnObj);
                         // ⚡ 파싱된 노트에 BaseBpm 설정 (매칭 시간 오차 범위 계산용)
                         foreach (var note in parsedNotes)
                         {
