@@ -97,8 +97,15 @@ namespace GRC2.Harmony
             [HarmonyFinalizer]
             private static void Finalizer()
             {
-                _inMusicSelectPanel = false;
-                _panelAlbum = null;
+                try
+                {
+                    _inMusicSelectPanel = false;
+                    _panelAlbum = null;
+                }
+                catch (Exception ex)
+                {
+                    Helpers.ModLog.WarningThrottled("credit-panel-finalizer", $"[CreditTextPatch] 패널 상태 정리 오류: {ex.Message}");
+                }
             }
         }
 

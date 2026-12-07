@@ -32,11 +32,11 @@ namespace GRC2.Harmony
 
         private static void ApplySway(cNotecWorkBase __instance, int currentSample)
         {
-            if (!CustomKeySettings.NoteSway || ReferenceEquals(__instance, null))
-                return;
-
             try
             {
+                if (!CustomKeySettings.NoteSway || ReferenceEquals(__instance, null))
+                    return;
+
                 var createParam = __instance.getCreateParam();
                 if (createParam?.createData == null)
                     return;

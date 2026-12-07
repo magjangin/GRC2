@@ -151,12 +151,19 @@ namespace GRC2.Harmony
             [HarmonyPostfix]
             private static void Postfix(cMusicSelectSceneUIUpdater __instance)
             {
-                if (__instance == null)
+                try
                 {
-                    return;
-                }
+                    if (__instance == null)
+                    {
+                        return;
+                    }
 
-                NoticeChangedMusicPostfix(__instance, __instance.mCurentMusicId);
+                    NoticeChangedMusicPostfix(__instance, __instance.mCurentMusicId);
+                }
+                catch (Exception ex)
+                {
+                    MelonLogger.Warning($"[AudioClipPatch] 초기 화면 곡 동기화 실패: {ex.Message}");
+                }
             }
         }
     }

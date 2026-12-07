@@ -60,11 +60,11 @@ namespace GRC2.Harmony
                 out Snapshot __state)
             {
                 __state = null;
-                if (!ShouldBlock || sceneInitParam == null)
-                    return;
-
                 try
                 {
+                    if (!ShouldBlock || sceneInitParam == null)
+                        return;
+
                     var saveDirector = SingletonMonoBehaviour<sSaveDataDirector>.Instance;
                     var playerMusicData = saveDirector != null ? saveDirector.getCurrentActiveGameData()?.playerMusicData : null;
                     if (playerMusicData == null)
@@ -98,27 +98,27 @@ namespace GRC2.Harmony
             [HarmonyFinalizer]
             private static void Finalizer(cRythmGameResultSceneUpdater __instance, Snapshot __state)
             {
-                if (!ShouldBlock)
-                    return;
-
-                // 필드가 사라져도 아래 기록 원복은 계속해야 하므로 이 줄만 건너뜁니다.
-                if (__instance != null && OldHighScoreRef.IsAvailable)
-                {
-                    try
-                    {
-                        OldHighScoreRef[__instance] = 0;
-                    }
-                    catch (Exception ex)
-                    {
-                        ErrorLogger.LogWarning(ex, "[RecordBlockPatch]", "이전 하이스코어 초기화 오류");
-                    }
-                }
-
-                if (__state == null)
-                    return;
-
                 try
                 {
+                    if (!ShouldBlock)
+                        return;
+
+                    // 필드가 사라져도 아래 기록 원복은 계속해야 하므로 이 줄만 건너뜁니다.
+                    if (__instance != null && OldHighScoreRef.IsAvailable)
+                    {
+                        try
+                        {
+                            OldHighScoreRef[__instance] = 0;
+                        }
+                        catch (Exception ex)
+                        {
+                            ErrorLogger.LogWarning(ex, "[RecordBlockPatch]", "이전 하이스코어 초기화 오류");
+                        }
+                    }
+
+                    if (__state == null)
+                        return;
+
                     var saveDirector = SingletonMonoBehaviour<sSaveDataDirector>.Instance;
                     var playerMusicData = saveDirector != null ? saveDirector.getCurrentActiveGameData()?.playerMusicData : null;
                     if (playerMusicData == null || __state.MusicId < 0 || __state.MusicId >= playerMusicData.Length)
@@ -148,11 +148,11 @@ namespace GRC2.Harmony
             [HarmonyPrefix]
             private static void Prefix(cRythmGameResultSceneUpdater __instance)
             {
-                if (__instance == null || !ShouldBlock || !OldHighScoreRef.IsAvailable)
-                    return;
-
                 try
                 {
+                    if (__instance == null || !ShouldBlock || !OldHighScoreRef.IsAvailable)
+                        return;
+
                     OldHighScoreRef[__instance] = 0;
                 }
                 catch (Exception ex)
