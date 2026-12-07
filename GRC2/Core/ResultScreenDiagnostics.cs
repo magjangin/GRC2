@@ -179,7 +179,9 @@ namespace GRC2.Core
 
         private static void CaptureScreen()
         {
-            string folder = Path.Combine(MelonLoader.Utils.MelonEnvironment.UserDataDirectory, "GRC2");
+            string folder = Helpers.PathHelper.ResolveModDataFolder(null);
+            if (folder == null)
+                return;
             Directory.CreateDirectory(folder);
             string path = Path.Combine(folder, CaptureFileName);
             ScreenCapture.CaptureScreenshot(path);

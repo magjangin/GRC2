@@ -336,7 +336,9 @@ namespace GRC2.Core
         {
             try
             {
-                MelonLogger.Msg($"[SceneDetector] 패치된 게임 메서드 {_harmonyInstance.GetPatchedMethods().Count()}개");
+                int count = _harmonyInstance.GetPatchedMethods().Count();
+                GameCompatibility.RecordPatchedMethodCount(count);
+                MelonLogger.Msg($"[SceneDetector] 패치된 게임 메서드 {count}개");
             }
             catch (Exception ex)
             {
