@@ -29,6 +29,8 @@ GRC2는 GUNVOLT RECORDS Cychronicle에 커스텀 차트, BGM, BGA, 아트워크,
 - **설정 파일 쓰는 법:** 한 줄에 `키=값`이고 `#`·`//`로 시작하는 줄은 주석입니다. 값 뒤에 공백을 두고 줄 끝 주석을 달 수 있습니다(`AutoPlay=1 # 연습용`, v0.9.15, H3b).
   같은 키가 여러 번 있으면 마지막 값을 쓰고 경고합니다. 이전 버전이 만든 파일이라 새 키가 빠져 있으면 그 키는 기본값을 쓰고 로그로 알려 줍니다.
   모든 키와 설명이 든 새 파일이 필요하면 `config.txt`를 지우고 게임을 켜세요.
+- **곡 점검:** 곡을 넣은 뒤 `powershell -NoProfile -ExecutionPolicy Bypass -File tools\check_songs.ps1`을 돌리면 게임을 켜지 않고 곡마다 쓰일 파일과
+  BGM 샘플레이트를 보여 주고, 48kHz가 아닌 BGM(노트가 점점 밀림)이나 UTF-8이 아닌 `info.txt`(제목이 깨짐)를 알려 줍니다(v0.9.24). 플레이 중에도 48kHz가 아니면 화면 위쪽에 경고가 뜹니다.
 - **곡 수:** 약 7,900곡까지(MusicID 54~7999, 게임 예약 값 제외, 외부 맵 파일 없이 메모리에서 자동 배정). 예전 상한은 458곡이었습니다.
 - **곡 추가·수정:** 게임을 켠 채 `hwa`에 곡을 넣거나 `info.txt`·BMS·아트워크를 고치면, 곡 선택 화면에 다시 들어올 때 반영됩니다.
 - **긴 곡 제목:** 곡 선택 화면에서 선택한 곡의 제목이 칸보다 길면 옆으로 흘러가며 끝까지 보여 줍니다.
@@ -52,7 +54,7 @@ GRC2는 GUNVOLT RECORDS Cychronicle에 커스텀 차트, BGM, BGA, 아트워크,
 dotnet test GRC2.sln --logger "console;verbosity=normal"
 ```
 
-또는 `test_debug.bat`을 실행하거나 아래처럼 테스트 프로젝트를 직접 지정하세요(2026-12-07 v0.9.23 기준, 실제 차트·곡 폴더 골든 테스트 포함). 설치된 게임이 검증 빌드와 같은지는 `tools\check_game_version.ps1`로 게임을 켜지 않고 확인합니다.
+또는 `test_debug.bat`을 실행하거나 아래처럼 테스트 프로젝트를 직접 지정하세요(2026-12-07 v0.9.24 기준, 실제 차트·곡 폴더 골든 테스트 포함). 설치된 게임이 검증 빌드와 같은지는 `tools\check_game_version.ps1`로 게임을 켜지 않고 확인합니다.
 
 ```powershell
 dotnet test GRC2.Tests\GRC2.Tests.csproj --no-restore --logger "console;verbosity=normal"

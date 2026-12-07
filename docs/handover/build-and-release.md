@@ -29,6 +29,12 @@
   - 2026-12-07(v0.9.21, R27)부터 `<GamePath>\UserData\GRC2\compat_report.txt`(모드가 게임 시작마다 쓰는 시작 점검 결과)를 읽어 마지막 게임 실행의 판정·패치 수를
     `[참고]`(통과) 또는 `[주의]`(문제 n건 + 앞 5줄)로 보여 준다(종료 코드에는 넣지 않음). 파일이 없으면 v0.9.21 이상으로 아직 게임을 켜지 않은 것이다.
   - 기본 `-GamePath`는 `H:\GUNVOLT RECORDS Cychronicle hwa`이며, 사본에 `.acf`가 없어 Build ID를 건너뛰고 대신 `-SteamPath`(기본 스팀 설치본)의 Build ID를 `[참고]`로 보여 준다(종료 코드에는 포함하지 않음).
+- **곡 폴더 점검(2026-12-07 v0.9.24, B1b/T1):**
+  ```powershell
+  powershell -NoProfile -ExecutionPolicy Bypass -File tools\check_songs.ps1
+  ```
+  - `<GamePath>\hwa`의 곡마다 모드가 고를 BMS·BGM·BGA·이미지·정보 파일과 BGM 샘플레이트를 보여 주고, 48000Hz가 아닌 BGM(노트가 밀림, B1)이나 UTF-8이 아닌 info.txt(G2)를 `[문제]`로 알린다.
+  - 종료 코드 0 = 문제 없음, 1 = 문제 있음, 2 = hwa 없음. 게임을 켜지 않고 돌리며 파일을 바꾸지 않는다. 곡을 새로 넣었을 때 먼저 돌린다.
 - **배포 처리 및 위치:**
   - 배포는 `build_debug.bat`, `build_release.bat` 스크립트가 처리한다(내용에 `Mods\` 경로 복사 포함).
   - 기본 배포 위치: `H:\GUNVOLT RECORDS Cychronicle hwa\Mods\`(스크립트 기본값, 바탕화면 바로가기가 실행하는 독립 사본).
