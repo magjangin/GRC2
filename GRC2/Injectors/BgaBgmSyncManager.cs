@@ -73,8 +73,12 @@ namespace GRC2.Injectors
                 var picked = FindBestAudioSource(UnityEngine.Object.FindObjectsOfType<AudioSource>());
                 string scene = ActiveSceneName.Current;
                 if (picked != null)
-                    ModLog.InfoOnChange("bga-sync-heuristic:" + scene,
-                        $"[BGAPlayerHook] {scene}: cBGMBeatManager에서 BGM 오디오를 얻지 못해 이름·재생 상태로 '{picked.name}'에 맞춥니다(게임 업데이트로 매니저가 바뀌었는지 확인).");
+                {
+                    string message = $"[BGAPlayerHook] {scene}: cBGMBeatManager에서 BGM 오디오를 얻지 못해 이름·재생 상태로 '{picked.name}'에 맞춥니다(게임 업데이트로 매니저가 바뀌었는지 확인).";
+                    ModLog.InfoOnChange("bga-sync-heuristic:" + scene, message);
+                    // 매니저 대신 이름으로 고른 것은 게임 업데이트의 신호라 보고서에도 남깁니다(R28). 소스가 없는 경우는 씬 시작 때 잠깐 생길 수 있어 넣지 않습니다.
+                    Core.GameCompatibility.RecordRuntimeIssue("bga-sync-heuristic", message);
+                }
                 else
                     ModLog.InfoOnChange("bga-sync-heuristic:" + scene,
                         $"[BGAPlayerHook] {scene}: BGM으로 볼 오디오 소스가 없어 BGA를 멈춰 두고 1초마다 다시 찾습니다.");

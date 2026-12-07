@@ -154,7 +154,9 @@ namespace GRC2.Core
                 if (field == null)
                 {
                     // TextMeshPro 버전이 바뀌어 필드 이름이 달라지면 조용히 폰트마다 붙이는 길로 갔습니다. 원인을 알 수 있게 남깁니다(39차 R25).
-                    MelonLogger.Warning($"{LogPrefix} TMP_Settings.m_fallbackFontAssets 필드를 찾지 못했습니다(TextMeshPro 버전 변경 의심). 게임 폰트마다 fallback을 붙입니다.");
+                    string message = $"{LogPrefix} TMP_Settings.m_fallbackFontAssets 필드를 찾지 못했습니다(TextMeshPro 버전 변경 의심). 게임 폰트마다 fallback을 붙입니다.";
+                    MelonLogger.Warning(message);
+                    GameCompatibility.RecordRuntimeIssue("tmp-fallback-field", message);
                     return false;
                 }
                 field.SetValue(settings, list);
