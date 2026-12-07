@@ -3,7 +3,7 @@
 This document is the maintenance map for Harmony and MelonLoader entry points.
 Every hook should have a clear owner, purpose, and removal condition.
 
-Every patched game method must appear in this file as `Type.Method` (a namespace or outer
+Every patched game method must appear in this file as `<Type>.<Method>` (a namespace or outer
 type in front is fine; `*` matches part of a name, e.g. `MusicData.get*Text`).
 `AuditRound31Tests` (R23, 2026-12-06) compares this file with the mod's patch classes
 (`TargetMethod(s)` included), so a hook added without a line here fails the tests, and the
@@ -35,7 +35,7 @@ Main startup path. It:
 - locates the game `hwa` folder;
 - logs startup compatibility (`GameCompatibility.LogStartupReport`: Build ID, `Assembly-CSharp` MVID, `FieldContracts`, `ConstantContracts`,
   and every hook that failed to apply — `GameCompatibility.RecordHookFailure`, filled by the per-class retry and by
-  `CreditTextPatch.TargetMethods`; since 2026-11-23 a missing hook target no longer prints `점검 통과`);
+  `CreditTextPatch.CreditGetterPatch.TargetMethods`; since 2026-11-23 a missing hook target no longer prints `점검 통과`);
 - reads `savecustomkey/config.txt` first (it decides `VerboseLog`), then runs
   `CustomMusicIdRegistry.Initialize` (resets the in-memory session map and deletes
   any leftover `musicid_map.txt` or `[GRC2_MusicID]` section in `MelonPreferences.cfg`);
@@ -46,7 +46,7 @@ Main startup path. It:
 - supplies parsed BMS data to the already-registered note-array hook;
 - logs one line with per-phase timings (`모드 초기화 완료 146ms (Harmony 71ms, …)`);
 - (the BGM/BGA injection loop needs no initialisation: it reads the current
-  album's paths every tick; `BgmBgaInjector.Initialize` was removed 2026-10-04).
+  album's paths every tick; the old `Initialize` entry point of `BgmBgaInjector` was removed 2026-10-04).
 
 ### `SceneDetector.OnSceneWasLoaded`
 
