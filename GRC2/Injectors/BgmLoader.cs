@@ -79,7 +79,7 @@ namespace GRC2.Injectors
             {
                 if (ReferenceEquals(_activeRequest, request))
                     _activeRequest = null;
-                request?.Dispose();
+                try { request?.Dispose(); } catch { }
                 MelonLogger.Warning($"[BgmLoader] BGM 요청 생성 오류: {ex.Message}");
                 yield break;
             }

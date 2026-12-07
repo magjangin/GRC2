@@ -109,6 +109,9 @@ namespace GRC2.Core
 
         public static void Initialize(string gameFolder)
         {
+            if (string.IsNullOrWhiteSpace(gameFolder))
+                return;
+
             try
             {
                 var folder = Path.Combine(gameFolder, FolderName);

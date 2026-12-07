@@ -49,24 +49,33 @@ namespace GRC2.Core
                 return;
             }
 
+            Texture2D texture = null;
+            bool ownershipTransferred = false;
             try
             {
                 byte[] imageData = File.ReadAllBytes(normalizedPath);
-                Texture2D texture = new Texture2D(2, 2);
+                texture = new Texture2D(2, 2);
                 // CPU 측 비압축 픽셀 버퍼를 즉시 해제해 RAM 점유를 줄입니다(비동기 경로와 동일).
                 if (!texture.LoadImage(imageData, true))
                 {
-                    UnityEngine.Object.Destroy(texture);
                     return;
                 }
 
                 Sprite sprite = CreateArtworkSprite(normalizedPath, texture);
+                ownershipTransferred = true;
                 CacheArtwork(normalizedPath, sprite);
                 SelectArtwork(sprite);
             }
             catch (Exception ex)
             {
                 MelonLogger.Warning($"[CustomAssetManager] 아트워크 로드 실패: {ex.Message}");
+            }
+            finally
+            {
+                if (!ownershipTransferred && texture != null)
+                {
+                    UnityEngine.Object.Destroy(texture);
+                }
             }
         }
 
@@ -118,16 +127,15 @@ namespace GRC2.Core
         {
             sprite = null;
             string normalizedPath = PathHelper.GetFullPathOrNull(imagePath);
-            if (normalizedPath == null ||
-                !ArtworkCache.TryGetValue(normalizedPath, out sprite) ||
-                sprite == null ||
-                IsArtworkCacheStale(normalizedPath))
+            if (normalizedPath == null || !ArtworkCache.TryGetValue(normalizedPath, out sprite))
             {
-                if (normalizedPath != null)
-                {
-                    EvictCachedArtwork(normalizedPath);
-                }
+                sprite = null;
+                return false;
+            }
 
+            if (sprite == null || IsArtworkCacheStale(normalizedPath))
+            {
+                EvictCachedArtwork(normalizedPath);
                 sprite = null;
                 return false;
             }
@@ -208,6 +216,7 @@ namespace GRC2.Core
                     }
                     catch (Exception ex)
                     {
+                        try { request?.Dispose(); } catch { }
                         MelonLogger.Warning(
                             $"[CustomAssetManager] 비동기 아트워크 요청 생성 실패 ({Path.GetFileName(imagePath)}): {ex.Message}");
                         yield break;

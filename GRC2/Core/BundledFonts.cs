@@ -66,6 +66,7 @@ namespace GRC2.Core
         private static string WriteResource(string fileName, string folder)
         {
             string path = Path.Combine(folder, fileName);
+            string temp = path + ".tmp";
             try
             {
                 using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(ResourcePrefix + fileName))
@@ -81,7 +82,6 @@ namespace GRC2.Core
                         return path;
 
                     // 다른 프로세스가 읽는 중에 반쯤 쓴 파일이 남지 않게 임시 파일에 쓰고 바꿉니다.
-                    string temp = path + ".tmp";
                     using (var file = File.Create(temp))
                         stream.CopyTo(file);
                     if (File.Exists(path))
@@ -95,6 +95,23 @@ namespace GRC2.Core
             {
                 MelonLogger.Warning($"{LogPrefix} 내장 파일을 꺼내지 못했습니다({path}): {ex.Message}");
                 return File.Exists(path) ? path : null;
+            }
+            finally
+            {
+                TryDeleteQuietly(temp);
+            }
+        }
+
+        private static void TryDeleteQuietly(string filePath)
+        {
+            try
+            {
+                if (File.Exists(filePath))
+                    File.Delete(filePath);
+            }
+            catch
+            {
+                // 임시 파일 정리 실패는 무시합니다.
             }
         }
     }
