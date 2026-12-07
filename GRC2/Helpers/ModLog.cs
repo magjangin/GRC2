@@ -69,10 +69,14 @@ namespace GRC2.Helpers
                 count = 1;
                 return true;
             }
-            _warningCountByKey.TryGetValue(key, out count);
-            if (count < int.MaxValue)
-                count++;
-            _warningCountByKey[key] = count;
+            // 게임은 메인 스레드에서만 부르지만, 테스트는 병렬로 불러 Dictionary가 깨질 수 있어 잠급니다(F4, 비용은 경고 때만).
+            lock (_warningCountByKey)
+            {
+                _warningCountByKey.TryGetValue(key, out count);
+                if (count < int.MaxValue)
+                    count++;
+                _warningCountByKey[key] = count;
+            }
 
             int n = count;
             while (n >= 10 && n % 10 == 0)
@@ -85,10 +89,13 @@ namespace GRC2.Helpers
         {
             if (key == null)
                 return true;
-            if (_lastByKey.TryGetValue(key, out var last) && last == message)
-                return false;
-            _lastByKey[key] = message;
-            return true;
+            lock (_lastByKey)
+            {
+                if (_lastByKey.TryGetValue(key, out var last) && last == message)
+                    return false;
+                _lastByKey[key] = message;
+                return true;
+            }
         }
     }
 }

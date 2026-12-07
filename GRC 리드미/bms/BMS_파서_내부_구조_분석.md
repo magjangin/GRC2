@@ -15,7 +15,10 @@ public static List<BmsNote> ParseBmsFile(string filePath, bool printSummary = tr
     int noteValueWidth = DetectNoteDataValueWidth(lines);                // 2 또는 3
     CollectBpmInfo(lines, ref baseBpm, ref baseFreq, bpmIndexTable);      // 1. #BPM, #BPMxx:
     var measureLengths = CollectMeasureLengths(lines);                    // 1-1. 채널 02 마디 길이 배율
-    ParseNotes(lines, notes, baseBpm, bpmIndexTable, bpmChanges, noteValueWidth, measureLengths, measureStartTicks);
+    int lnType = BmsLongNoteChannels.DetectLnType(lines);                // #LNTYPE (없으면 1)
+    ParseNotes(..., unmappedNoteValues, ignoredChannelNotes, longNotes);  // 2. 레인 채널 노트 + 롱노트 채널 칸 모으기
+    AddLongNotes(longNotes, notes, baseBpm, lnType, sourceName);          // 2-1. LNTYPE 1 롱노트 칸 → 홀드/페어리 짝(E8)
+    ReportUnmappedNoteValues(...); ReportIgnoredChannelNotes(...);        // 2-2. 표에 없는 값(E6)·레인 없는 채널 노트(E7) 경고
     StableSort.SortInPlace(notes, CompareByTick);                         // Tick 안정 정렬
     HoldNoteProcessor.MatchHoldNotes(notes);                              // 3. 02-19 짝 (tick 기준)
     FairyNoteProcessor.MatchFairyNotes(notes);                            // 4. 11~18 - 1A/1B 1차 짝 (tick 기준)
@@ -66,6 +69,10 @@ ChannelToLaneMap = {
     { 14, (0, false) }, { 15, (1, false) }, { 18, (2, false) },   // 오른쪽 Lane_1~3
 };
 ```
+
+- 롱노트 채널 51·52·54·55·56·58(= 레인 채널 + 40)은 `#LNTYPE 1`이면 `BmsLongNoteChannels.Collector`가 칸을 모아 채널마다
+  시간순으로 둘씩 짝지어 같은 레인의 `Hold`/`HoldEnd`(시작이 11~18, 끝이 1A/1B면 `Fairy`/`FairyEnd`)를 만듭니다(v0.9.12, E8).
+- 그 밖의 연주 채널(1P 13·17·19, 2P 21~29, 53·57·59, 61~69)은 버리고, 노트 종류 표 값이 있으면 차트마다 한 번 경고합니다(v0.9.11, E7).
 
 ## 노트 데이터
 
