@@ -122,19 +122,26 @@ namespace GRC2.Harmony
             cRythmGameResultSceneManageObject.InitializeParam sceneInitParam,
             soRythmGameMusicDataMap.MusicID? __state)
         {
-            _activeTemplateMusicId = null;
-            RestoreTemplateMusicId(sceneInitParam, __state);
+            try
+            {
+                _activeTemplateMusicId = null;
+                RestoreTemplateMusicId(sceneInitParam, __state);
+            }
+            catch (Exception ex)
+            {
+                ErrorLogger.LogWarning(ex, "[ResultSceneUpdaterPatch]", "InitializePreFadeFinalizer 오류");
+            }
         }
 
         internal static void RestoreTemplateMusicId(
             cRythmGameResultSceneManageObject.InitializeParam sceneInitParam,
             soRythmGameMusicDataMap.MusicID? originalTemplateId)
         {
-            if (sceneInitParam == null || !originalTemplateId.HasValue)
-                return;
-
             try
             {
+                if (sceneInitParam == null || !originalTemplateId.HasValue)
+                    return;
+
                 sceneInitParam.musicData.id = originalTemplateId.Value;
             }
             catch (Exception ex)
@@ -145,9 +152,16 @@ namespace GRC2.Harmony
 
         internal static void RestoreCoLoadAssetsMusicId(ref soRythmGameMusicDataMap.MusicData musicData)
         {
-            if (_activeTemplateMusicId.HasValue)
+            try
             {
-                musicData.id = _activeTemplateMusicId.Value;
+                if (_activeTemplateMusicId.HasValue)
+                {
+                    musicData.id = _activeTemplateMusicId.Value;
+                }
+            }
+            catch (Exception ex)
+            {
+                ErrorLogger.LogWarning(ex, "[ResultSceneUpdaterPatch]", "coLoadAssets 템플릿 MusicID 복원 오류");
             }
         }
 

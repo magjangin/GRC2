@@ -110,11 +110,11 @@ namespace GRC2.Harmony
             [HarmonyPrefix]
             private static void Prefix(cMusicSelectSortAndFilterUIWindowManager __instance, FilterMethodMap firstFilterMap)
             {
-                if (__instance == null || firstFilterMap == null)
-                    return;
-
                 try
                 {
+                    if (__instance == null || firstFilterMap == null)
+                        return;
+
                     EnsureCustomButton(__instance);
                 }
                 catch (Exception ex)
@@ -134,11 +134,11 @@ namespace GRC2.Harmony
             [HarmonyPostfix]
             private static void Postfix(cMusicSelectScrollView __instance, FilterMethodMap filterMethodMap, bool __result)
             {
-                if (!__result || __instance == null || !IsCustomFilterSelected(filterMethodMap) || !CellListRef.IsAvailable)
-                    return;
-
                 try
                 {
+                    if (!__result || __instance == null || !IsCustomFilterSelected(filterMethodMap) || !CellListRef.IsAvailable)
+                        return;
+
                     var cells = CellListRef[__instance];
                     if (cells == null)
                         return;
