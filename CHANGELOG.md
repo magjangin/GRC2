@@ -4,6 +4,16 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.29] - 2026-12-07
+
+### 도구·문서 정합성·테스트 커버리지 (50차 감사)
+- **소스 파일 수 정합성 복구 및 자동 검증:** `README.md`의 오래된 C# 소스 파일 수(`GRC2` 77개, `GRC2.Tests` 43개)를 실제(`GRC2` 83개, `GRC2.Tests` 71개)로 현행화하고, `AuditRound50Tests.Readme_SourceFileCounts_MatchActualCsFiles`가 항상 대조하도록 고정했습니다.
+- **도구·스크립트 일괄 점검:** `tools/` 아래 모든 PowerShell 스크립트(`.ps1`)의 구문 검증, Python 스캔 스크립트(`method_length_scan.py`, `cs_outline.py`), `CsSymbolTool` Release 빌드 및 `check_songs.ps1` 점검을 확인했습니다.
+- **로깅 유틸리티 커버리지 보강:** `ModLog.ShouldLogThrottled`·`ShouldLogOnChange` 및 `ErrorLogger`의 null/중첩 예외 처리 단위 테스트를 추가했습니다.
+
+### 검증
+- 게임 PC에서 빌드(경고 0)·단위 테스트 610개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.28] - 2026-12-07
 
 ### 차트·BGA·오프라인 보존 (49차 감사)
