@@ -109,7 +109,8 @@ namespace GRC2.Parsers
             int valueWidth = 2,
             float measureStartTick = -1f,
             float measureLengthMultiplier = 1.0f,
-            UnmappedNoteValues unmapped = null)
+            UnmappedNoteValues unmapped = null,
+            BmsLnObj.Marker lnObj = null)
         {
             var notes = new List<BmsNote>();
 
@@ -125,12 +126,29 @@ namespace GRC2.Parsers
             {
                 var value = hexValues[i];
                 if (value == 0) continue;
-                if (unmapped != null && !IsMappedNoteValue(value))
-                    unmapped.Add(FormatNoteValue(value, valueWidth));
 
                 // measure 내 위치 계산 (0.0 ~ 1.0)
                 var positionInMeasure = (float)i / measureLength;
                 var tick = startTick + positionInMeasure * measureLengthMultiplier;
+
+                // #LNOBJ 값은 같은 채널 바로 앞 노트를 홀드 시작으로 만드는 끝 칸입니다(E9). 짝짓기는 정렬 뒤 BmsLnObj.Marker.Apply가 합니다.
+                if (lnObj != null && lnObj.IsEndValue(value))
+                {
+                    var end = new BmsNote
+                    {
+                        Channel = channel,
+                        Tick = tick,
+                        Lane = lane,
+                        IsLeft = isLeft,
+                        Type = NoteType.HoldEnd
+                    };
+                    lnObj.AddEnd(end);
+                    notes.Add(end);
+                    continue;
+                }
+
+                if (unmapped != null && !IsMappedNoteValue(value))
+                    unmapped.Add(FormatNoteValue(value, valueWidth));
 
                 NoteDirection? direction;
                 var noteType = GetNoteType(value, out direction);
