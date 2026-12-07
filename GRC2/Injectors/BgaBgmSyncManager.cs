@@ -68,7 +68,17 @@ namespace GRC2.Injectors
                     return bgmAudioSource;
                 }
 
-                return FindBestAudioSource(UnityEngine.Object.FindObjectsOfType<AudioSource>());
+                // 게임 타입(cBGMBeatManager)으로 얻지 못했을 때만 이름·재생 상태로 고릅니다. 게임 업데이트로 매니저가 바뀌면 이 길로 오므로,
+                // 무엇을 골랐는지 씬마다 한 번 남깁니다(39차 R25). 예전에는 아무 로그 없이 골라, 엉뚱한 소스에 맞춰도 알 수 없었습니다.
+                var picked = FindBestAudioSource(UnityEngine.Object.FindObjectsOfType<AudioSource>());
+                string scene = ActiveSceneName.Current;
+                if (picked != null)
+                    ModLog.InfoOnChange("bga-sync-heuristic:" + scene,
+                        $"[BGAPlayerHook] {scene}: cBGMBeatManager에서 BGM 오디오를 얻지 못해 이름·재생 상태로 '{picked.name}'에 맞춥니다(게임 업데이트로 매니저가 바뀌었는지 확인).");
+                else
+                    ModLog.InfoOnChange("bga-sync-heuristic:" + scene,
+                        $"[BGAPlayerHook] {scene}: BGM으로 볼 오디오 소스가 없어 BGA를 멈춰 두고 1초마다 다시 찾습니다.");
+                return picked;
             }
             catch (Exception ex)
             {
@@ -84,29 +94,58 @@ namespace GRC2.Injectors
                 return null;
             }
 
-            AudioSource bestAudioSource = null;
-            int bestScore = -1;
-            foreach (var audioSource in allAudioSources)
+            var candidates = new (string Name, string ClipName, bool IsPlaying, bool HasClip)[allAudioSources.Length];
+            for (int i = 0; i < allAudioSources.Length; i++)
             {
-                if (audioSource == null) continue;
+                var audioSource = allAudioSources[i];
+                if (audioSource == null)
+                {
+                    candidates[i] = (null, null, false, false);
+                    continue;
+                }
+                var clip = audioSource.clip;
+                candidates[i] = (audioSource.name, clip != null ? clip.name : null, audioSource.isPlaying, clip != null);
+            }
 
-                int score = ScoreAudioSourceCandidate(audioSource);
+            int best = ChooseBgmCandidate(candidates);
+            return best >= 0 ? allAudioSources[best] : null;
+        }
+
+        /// <summary>
+        /// 휴리스틱으로 BGM이라고 볼 최소 점수(39차 R25). 재생 중(+4)이거나 BGM다운 이름(+5)이어야 넘습니다.
+        /// 예전에는 0점(재생하지 않고 이름도 클립도 없는 소스)도 골라, 매니저가 없는 씬에서 멈춘 소스에 BGA를 맞출 수 있었습니다.
+        /// </summary>
+        internal const int MinBgmCandidateScore = 4;
+
+        /// <summary>후보 중 점수가 가장 높고 <see cref="MinBgmCandidateScore"/> 이상인 것의 인덱스. 없으면 -1. 같은 점수면 앞의 것.</summary>
+        internal static int ChooseBgmCandidate(System.Collections.Generic.IReadOnlyList<(string Name, string ClipName, bool IsPlaying, bool HasClip)> candidates)
+        {
+            if (candidates == null)
+                return -1;
+
+            int best = -1;
+            int bestScore = MinBgmCandidateScore - 1;
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                var c = candidates[i];
+                if (c.Name == null && c.ClipName == null && !c.IsPlaying && !c.HasClip)
+                    continue;
+                int score = ScoreAudioSourceCandidate(c.Name, c.ClipName, c.IsPlaying, c.HasClip);
                 if (score > bestScore)
                 {
                     bestScore = score;
-                    bestAudioSource = audioSource;
+                    best = i;
                 }
             }
 
-            return bestAudioSource;
+            return best;
         }
 
-        private static int ScoreAudioSourceCandidate(AudioSource audioSource)
+        internal static int ScoreAudioSourceCandidate(string sourceName, string clipName, bool isPlaying, bool hasClip)
         {
             int score = 0;
-            string name = audioSource.name ?? "";
-            var clip = audioSource.clip;
-            string clipName = clip != null ? (clip.name ?? "") : "";
+            string name = sourceName ?? "";
+            clipName = clipName ?? "";
 
             if (ContainsOrdinalIgnoreCase(clipName, "SE_") ||
                 ContainsOrdinalIgnoreCase(clipName, "_SE") ||
@@ -124,12 +163,12 @@ namespace GRC2.Injectors
                 score += 5;
             }
 
-            if (audioSource.isPlaying)
+            if (isPlaying)
             {
                 score += 4;
             }
 
-            if (audioSource.clip != null)
+            if (hasClip)
             {
                 score += 2;
             }
