@@ -188,7 +188,7 @@ namespace GRC2.Tests
             }
         }
 
-        private static (int ExitCode, string Output) RunScript(string scriptPath, string arguments)
+        internal static (int ExitCode, string Output) RunScript(string scriptPath, string arguments)
         {
             string command = "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; & '" + scriptPath.Replace("'", "''") + "' " + arguments + "; exit $LASTEXITCODE";
             var info = new System.Diagnostics.ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"" + command.Replace("\"", "\\\"") + "\"")

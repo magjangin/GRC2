@@ -159,6 +159,13 @@ function Show-LastStartupReport([string]$installPath) {
         $lines = @(([regex]::Match($text, '(?ms)^\[문제\]\r?\n(.*?)(?:\r?\n\r?\n|\z)').Groups[1].Value -split "\r?\n") | Where-Object { $_ } | Select-Object -First 5)
         foreach ($line in $lines) { Write-Host "       $line" }
     }
+    # 플레이 중에야 드러나는 호환성 저하(필드를 처음 쓸 때 실패, BGM 매니저 대체 경로 등, 44차 감사 R28). v0.9.21 보고서에는 이 줄이 없습니다.
+    $runtime = Get-ReportValue 'runtime_issues'
+    if ($runtime -and $runtime -ne '0') {
+        Write-Host "[주의] 같은 실행의 플레이 중 호환성 경고 ${runtime}건:"
+        $lines = @(([regex]::Match($text, '(?ms)^\[실행 중\]\r?\n(.*?)(?:\r?\n\r?\n|\z)').Groups[1].Value -split "\r?\n") | Where-Object { $_ } | Select-Object -First 5)
+        foreach ($line in $lines) { Write-Host "       $line" }
+    }
 }
 Show-LastStartupReport $GamePath
 

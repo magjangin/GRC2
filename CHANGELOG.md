@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.23] - 2026-12-07
+
+### 업데이트 내성 (44차 감사)
+- **플레이 중에야 드러나는 호환성 저하도 보고서에 남깁니다(R28).** 게임이 업데이트되면 일부 실패는 시작 점검을 통과하고 곡을 칠 때에야 나타납니다(게임 필드를 처음 쓸 때 못 찾음, BGA가 게임의 BGM 매니저 대신 이름으로 오디오를 고름, 글꼴 대체 필드 없음). 이제 이런 경고가 `UserData/GRC2/compat_report.txt`의 `[실행 중]` 절에 한 번씩 기록되고, `tools/check_game_version.ps1`이 게임을 켜지 않고 보여 줍니다.
+- 정상 환경에서는 아무것도 기록하지 않으며 동작도 같습니다.
+
+### 검증
+- 게임 PC에서 빌드(경고 0)·단위 테스트 568개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.22] - 2026-12-07
 
 ### 병목 (43차 감사)
