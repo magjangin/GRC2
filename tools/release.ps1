@@ -4,9 +4,9 @@
 
 .DESCRIPTION
   1) 버전 일치 확인: AssemblyVersion(앞 3자리) = AssemblyFileVersion = MelonInfo = CHANGELOG.md 최상단 ## [버전]
-  2) tools\check_game_version.ps1 (설치본이 검증 기준 빌드와 다르면 경고만)
+  2) tools\check_game_version.ps1 (설치본이 검증 기준 빌드와 다르면 경고만. -Publish면 게시하지 않고 멈춤 — 41차 감사 R26)
   3) dotnet build -c Release + dotnet test (전부 통과해야 함)
-  4) dist\GRC2.dll 복사 + SHA256 + 릴리즈 노트 초안(dist\release-notes-v<버전>.md)
+  4) dist\GRC2.dll 복사 + SHA256 + 릴리즈 노트 초안(dist\release-notes-v<버전>.md, 검증한 게임 빌드 포함)
   -Publish: main이 origin/main과 같고 작업 트리가 깨끗한지 확인 → 태그 v<버전> 푸시 → gh release create (첨부: GRC2.dll)
   -Deploy: (게시가 있으면 게시 뒤에) dist\GRC2.dll을 <GamePath>\Mods\GRC2.dll로 복사하고 SHA256·파일 버전이 같은지 확인합니다.
            게임이 실행 중이면 DLL이 잠겨 있으므로 복사하지 않고 실패합니다(2026-12-07, 38차 감사, R24).
@@ -47,9 +47,15 @@ Write-Host "버전 $asmVer 확인 (AssemblyInfo / MelonInfo / CHANGELOG 일치)"
 
 # ── 2. 게임 버전 점검(경고만) ──
 & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check_game_version.ps1') -GamePath $GamePath
-if ($LASTEXITCODE -eq 2) {
+$gameCheck = $LASTEXITCODE
+if ($gameCheck -eq 2) {
     Write-Warning "게임 경로 또는 파일을 찾지 못해 버전 점검을 건너뛰었습니다: $GamePath"
-} elseif ($LASTEXITCODE -ne 0) {
+} elseif ($gameCheck -ne 0) {
+    # 릴리즈 노트는 GameCompatibility의 기준 빌드를 "검증한 게임 버전"으로 적습니다. 설치본이 그 기준과 다른 채로 게시하면
+    # 노트가 사실과 달라집니다(R26). 새 빌드에 맞췄다면 업데이트_대응_가이드 3단계 6번(기준 값 갱신)을 먼저 합니다.
+    if ($Publish) {
+        throw "설치본이 검증 기준 빌드와 달라 게시하지 않습니다. 업데이트_대응_가이드.md 3단계를 마치고 GameCompatibility 기준 값을 갱신한 뒤 다시 실행하세요."
+    }
     Write-Warning "설치본이 검증 기준 빌드와 다릅니다. 업데이트_대응_가이드.md를 먼저 확인하세요."
 }
 
@@ -83,10 +89,24 @@ $dllSha = (Get-FileHash $distDll -Algorithm SHA256).Hash.ToLower()
 $section = [regex]::Match((Get-Content -Raw -Encoding UTF8 $changelog), "(?ms)^## \[$([regex]::Escape($asmVer))\][^\n]*\n(.*?)(?=^## \[|\z)").Groups[1].Value.Trim()
 if ([string]::IsNullOrWhiteSpace($section)) { throw "CHANGELOG.md에서 ## [$asmVer] 릴리즈 노트 본문을 찾지 못했습니다." }
 $compatPath = Join-Path $root 'GRC2\Core\GameCompatibility.cs'
-$testedMelon = if (Test-Path $compatPath) {
-    [regex]::Match((Get-Content -Raw -Encoding UTF8 $compatPath), 'TestedMelonLoaderVersion\s*=\s*"([^"]+)"').Groups[1].Value
-} else { '' }
+$compatText = if (Test-Path $compatPath) { Get-Content -Raw -Encoding UTF8 $compatPath } else { '' }
+function Get-TestedValue([string]$name) {
+    return [regex]::Match($compatText, $name + '\s*=\s*"([^"]+)"').Groups[1].Value
+}
+$testedMelon = Get-TestedValue 'TestedMelonLoaderVersion'
 if ([string]::IsNullOrWhiteSpace($testedMelon)) { $testedMelon = '0.7.3' }
+# 릴리즈마다 어떤 게임 빌드에서 검증했는지 남깁니다. 게임이 업데이트됐을 때 사용자가 이 DLL이 새 빌드용인지 알 수 있습니다(R26).
+$testedBuild = Get-TestedValue 'TestedBuildId'
+$testedMvid = Get-TestedValue 'TestedAssemblyMvid'
+$testedUnity = Get-TestedValue 'TestedUnityVersion'
+if ([string]::IsNullOrWhiteSpace($testedBuild) -or [string]::IsNullOrWhiteSpace($testedMvid) -or [string]::IsNullOrWhiteSpace($testedUnity)) {
+    throw "GameCompatibility.cs에서 기준 빌드 값(TestedBuildId/TestedAssemblyMvid/TestedUnityVersion)을 읽지 못했습니다."
+}
+$gameCheckNote = switch ($gameCheck) {
+    0 { '릴리즈를 만든 PC의 게임에서 위 값과 같음을 확인했습니다(`tools\check_game_version.ps1`).' }
+    2 { '릴리즈를 만든 PC에서 게임 파일을 찾지 못해 설치본과 대조하지 못했습니다.' }
+    default { '릴리즈를 만든 PC의 게임은 위 값과 달랐습니다(게시하지 않은 초안).' }
+}
 
 $prevTagEap = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
@@ -99,6 +119,12 @@ $section
 ### 설치
 
 ``GRC2.dll``을 게임 폴더의 ``Mods\``에 넣으세요. MelonLoader $testedMelon 이 설치되어 있어야 합니다.
+
+### 검증한 게임 버전
+
+- Steam Build ``$testedBuild`` (Assembly-CSharp MVID ``$testedMvid``), Unity $testedUnity, MelonLoader $testedMelon
+- $gameCheckNote
+- 게임이 업데이트되면 시작 로그(``MelonLoader\Latest.log``)에 ``[호환성]`` 경고가 나옵니다. 그때는 새 빌드에 맞춘 릴리즈가 나왔는지 확인하세요.
 
 ### SHA256
 
