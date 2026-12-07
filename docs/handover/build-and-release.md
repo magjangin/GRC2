@@ -38,4 +38,7 @@
 
 - **GitHub 릴리스에 배포할 때는 빌드된 `.dll` 파일 자체를 릴리스 에셋으로 올린다.** zip으로 묶어 올리지 않는다.
 - 여러 DLL이 필요하면 각 `.dll`을 개별 에셋으로 첨부한다. (2026-12-01 사용자 지시)
-- 릴리스 절차: `GRC2/Properties/AssemblyInfo.cs`(AssemblyVersion·AssemblyFileVersion·MelonInfo)와 `CHANGELOG.md` 최상단 `## [버전]`을 같이 올리고 `main`에 머지한 뒤 `.\tools\release.ps1 -Publish` 실행. 첨부는 `GRC2.dll` 하나.
+- 릴리스 절차: `GRC2/Properties/AssemblyInfo.cs`(AssemblyVersion·AssemblyFileVersion·MelonInfo)와 `CHANGELOG.md` 최상단 `## [버전]`을 같이 올리고 `main`에 머지한 뒤 `.\tools\release.ps1 -Publish -Deploy` 실행. 첨부는 `GRC2.dll` 하나.
+- `-Deploy`(2026-12-07 v0.9.17, 38차 감사, R24): 게시가 끝난 뒤(게시하지 않으면 산출물 직후) `dist\GRC2.dll`을 `<GamePath>\Mods\GRC2.dll`로 복사하고
+  SHA256과 파일 버전(`<버전>.0`)이 같은지 확인합니다. `GamePath` 아래 경로의 프로세스(게임)가 실행 중이면 복사하지 않고 실패하므로, 게임을 끄고 `-Deploy`만 다시 실행합니다
+  (게시는 이미 끝났으므로 `-Publish`는 빼야 태그 중복 오류가 나지 않음). 예전에는 게시 뒤 손으로 복사하고 해시를 비교했습니다.
