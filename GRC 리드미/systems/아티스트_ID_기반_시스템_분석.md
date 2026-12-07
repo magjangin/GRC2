@@ -23,7 +23,7 @@
 한글 표기 변환은 [CharacterNames.cs](../../GRC2/Helpers/CharacterNames.cs)의 `CharacterNames.Normalize()` 한 곳에 있고,
 [AlbumManager.cs](../../GRC2/Core/AlbumManager.cs)(첫 곡 등록·조회)와
 [MusicScrollViewHooks.cs](../../GRC2/Harmony/MusicScrollViewHooks.cs)(`artistID` 결정)가 이것을 씁니다.
-(2026-09-29 이전에는 `AlbumManager.NormalizeArtistId()`와 `MusicScrollViewHooks.NormalizeCharacterName()` 두 곳에 같은 내용이 있었습니다.)
+(2026-09-29 이전에는 AlbumManager의 NormalizeArtistId()와 MusicScrollViewHooks의 NormalizeCharacterName() 두 곳에 같은 내용이 있었습니다. 지금은 없는 이름이라 코드 표기 없이 적습니다.)
 
 ## 1. 캐릭터별 첫 곡 등록
 

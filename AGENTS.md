@@ -1,6 +1,6 @@
 # GRC2 — 인수인계 허브 (AGENTS.md)
 
-> **GUNVOLT RECORDS Cychronicle** 커스텀 차트 모드 (v0.9.24, 2026-12-07). BMS·BGM·BGA·아트워크 주입 및 스팀/DLC 우회 (`GRC2.sln`).
+> **GUNVOLT RECORDS Cychronicle** 커스텀 차트 모드 (v0.9.25, 2026-12-07). BMS·BGM·BGA·아트워크 주입 및 스팀/DLC 우회 (`GRC2.sln`).
 
 ## 핵심 환경 & 기준 버전
 
@@ -15,6 +15,7 @@
 3. **안전성·성능:** 문자열 비교는 `Ordinal[IgnoreCase]`, 정규식 숫자는 `[0-9]`만. 상세 로그는 `ModLog.Verbose($"...")`(부작용 금지), 반복 경고는 `ModLog.WarningThrottled`, 동시 노트는 `StableSort`.
 4. **우회·세이브·ID:** `SteamAPI.Init` 실패를 `true`로 강제 금지. `BlockSave`는 결과 씬 4필드 복원으로만 좁힘. MusicID(`54~7999`)는 외부 맵 파일 없이 메모리(`_sessionMap`) 배정.
 5. **릴리스 에셋 (2026-12-01):** GitHub 릴리스에는 `.zip` 대신 빌드된 **`.dll` 파일 자체**를 개별 첨부.
+6. **문서의 코드 이름 (2026-12-07):** 살아 있는 문서의 `` `형식.멤버` ``는 `AuditRound46Tests`가 모드·게임 어셈블리와 대조한다. 이름을 바꾸면 문서도 고치고, 지운 이름을 기록할 때는 백틱 없이 쓴다.
 
 ## 핵심 빌드·테스트·배포 명령
 
