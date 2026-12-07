@@ -42,3 +42,6 @@
 - `-Deploy`(2026-12-07 v0.9.17, 38차 감사, R24): 게시가 끝난 뒤(게시하지 않으면 산출물 직후) `dist\GRC2.dll`을 `<GamePath>\Mods\GRC2.dll`로 복사하고
   SHA256과 파일 버전(`<버전>.0`)이 같은지 확인합니다. `GamePath` 아래 경로의 프로세스(게임)가 실행 중이면 복사하지 않고 실패하므로, 게임을 끄고 `-Deploy`만 다시 실행합니다
   (게시는 이미 끝났으므로 `-Publish`는 빼야 태그 중복 오류가 나지 않음). 예전에는 게시 뒤 손으로 복사하고 해시를 비교했습니다.
+- 문서 버전·수치(2026-12-07 v0.9.19, 40차 감사, F5): 버전을 올릴 때 AGENTS.md 첫 줄·README.md 테스트 안내·environment-and-hooks.md 타임라인과 MelonInfo 줄·
+  CHANGELOG 최상단·session-notes 7.2 맨 위 항목을 같이 고칩니다. 테스트를 추가·삭제하면 session-notes 7.1의 "게임 PC 기준 n개"도 같은 커밋에서 고칩니다.
+  `AuditRound40Tests`가 이 값들을 코드(AssemblyInfo·실제 테스트 수·`GameCompatibility` 계약 수)와 대조하므로, 빠뜨리면 `release.ps1`의 테스트 단계에서 멈춥니다.
