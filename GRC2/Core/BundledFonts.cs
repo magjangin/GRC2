@@ -58,12 +58,8 @@ namespace GRC2.Core
 
         private static string ResolveFolder(string gameFolder)
         {
-            string userData = null;
-            try { userData = MelonLoader.Utils.MelonEnvironment.UserDataDirectory; }
-            catch { /* 아래 대체 경로 사용 */ }
-            if (string.IsNullOrEmpty(userData) && !string.IsNullOrEmpty(gameFolder))
-                userData = Path.Combine(gameFolder, "UserData");
-            return string.IsNullOrEmpty(userData) ? null : Path.Combine(Path.Combine(userData, "GRC2"), "fonts");
+            string modData = Helpers.PathHelper.ResolveModDataFolder(gameFolder);
+            return modData == null ? null : Path.Combine(modData, "fonts");
         }
 
         /// <summary>리소스를 파일로 씁니다. 같은 크기의 파일이 이미 있으면 그대로 둡니다. 실패하면 null.</summary>

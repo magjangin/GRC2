@@ -66,7 +66,7 @@ if ($acfPath -and (Test-Path $acfPath)) {
         if ($steamBuild -eq $testedBuild) {
             Write-Host "[참고] 스팀 설치본 Build ID $steamBuild - 검증 빌드와 같음"
         } else {
-            Write-Host "[참고] 스팀 설치본이 Build ID $steamBuild로 업데이트됨(검증 $testedBuild). 사본은 그대로입니다. 새 빌드에 맞추려면 업데이트_대응_가이드.md를 따르세요."
+            Write-Host "[참고] 스팀 설치본이 Build ID ${steamBuild}로 업데이트됨(검증 $testedBuild). 사본은 그대로입니다. 새 빌드에 맞추려면 업데이트_대응_가이드.md를 따르세요."
         }
     }
 }
@@ -136,6 +136,31 @@ Show-ModsState '대상' $GamePath $repoVersion
 if ($SteamPath -and ($SteamPath -ine $GamePath) -and (Test-Path $SteamPath)) {
     Show-ModsState '스팀 설치본' $SteamPath $repoVersion
 }
+
+# 마지막 게임 실행의 시작 점검 결과(2026-12-07, 42차 감사, R27): 모드가 시작할 때 UserData\GRC2\compat_report.txt에 남깁니다.
+# 게임을 켜지 않고도 "마지막으로 켰을 때 [호환성] 점검이 통과했는지"를 볼 수 있습니다. 참고 정보라 종료 코드에는 넣지 않습니다.
+function Show-LastStartupReport([string]$installPath) {
+    $report = Join-Path $installPath 'UserData\GRC2\compat_report.txt'
+    if (-not (Test-Path $report)) {
+        Write-Host "[참고] 마지막 게임 실행의 점검 보고서 없음(v0.9.21 이상으로 아직 게임을 켜지 않음): $report"
+        return
+    }
+    $text = Get-Content -Raw -Encoding UTF8 $report
+    function Get-ReportValue([string]$key) { return [regex]::Match($text, '(?m)^' + [regex]::Escape($key) + '=([^\r\n]*)').Groups[1].Value }
+    $time = Get-ReportValue 'time'
+    $mod = Get-ReportValue 'mod'
+    $problems = Get-ReportValue 'problems'
+    $patched = Get-ReportValue 'patched_methods'
+    $expected = Get-ReportValue 'expected_patched_methods'
+    if ($problems -eq '0') {
+        Write-Host "[참고] 마지막 게임 실행($time, 모드 $mod): 시작 점검 통과, 패치된 게임 메서드 ${patched}개(기대 ${expected}개)"
+    } else {
+        Write-Host "[주의] 마지막 게임 실행($time, 모드 $mod): 시작 점검 문제 ${problems}건, 패치된 게임 메서드 ${patched}개(기대 ${expected}개). 목록: $report"
+        $lines = @(([regex]::Match($text, '(?ms)^\[문제\]\r?\n(.*?)(?:\r?\n\r?\n|\z)').Groups[1].Value -split "\r?\n") | Where-Object { $_ } | Select-Object -First 5)
+        foreach ($line in $lines) { Write-Host "       $line" }
+    }
+}
+Show-LastStartupReport $GamePath
 
 if ($ok) {
     Write-Host '기준 빌드와 같습니다.'
