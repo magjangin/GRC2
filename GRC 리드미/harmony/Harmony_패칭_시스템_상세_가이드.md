@@ -16,7 +16,7 @@ MelonLoader가 모드 어셈블리의 `[HarmonyPatch]`를 먼저 자동 적용�
 `AccessTools.FieldRefAccess`를 부르면, 업데이트로 필드 하나가 사라졌을 때 정적 초기화가 던져 같은 클래스의 다른 기능까지 멈춥니다.
 `LazyFieldRef`는 처음 쓸 때 조회하고, 못 찾으면 `[호환성]` 경고를 한 번 남긴 뒤 그 필드를 쓰는 경로만 예외를 받습니다.
 노트·커서처럼 자주 불리는 경로는 `IsAvailable`로 먼저 확인해 예외·경고가 반복되지 않게 합니다. `LazyFieldRefTests`가
-정적 초기화의 `AccessTools.FieldRef` / `FieldRefAccess`(`readonly` 여부 무관) 재도입을 막고, `GameCompatibilityTests`가 이름을 `FieldContracts`와 대조합니다. 또한 `GameFlowHooks.PreMusicStartWindowOpenedPatch.ArtworkImageRef`처럼 패치별 `LazyFieldRef`는 바깥 클래스 `.cctor`가 아닌 해당 중첩 패치 클래스 안에 두어 다른 패치가 연쇄 중단되지 않게 합니다.
+정적 초기화의 `AccessTools.FieldRefAccess`(`readonly` 여부 무관) 재도입을 막고, `GameCompatibilityTests`가 이름을 `FieldContracts`와 대조합니다. 또한 `GameFlowHooks.PreMusicStartWindowOpenedPatch.ArtworkImageRef`처럼 패치별 `LazyFieldRef`는 바깥 클래스 `.cctor`가 아닌 해당 중첩 패치 클래스 안에 두어 다른 패치가 연쇄 중단되지 않게 합니다.
 
 ## 프로젝트 참조
 
