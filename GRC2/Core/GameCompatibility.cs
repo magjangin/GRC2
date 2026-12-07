@@ -719,24 +719,100 @@ namespace GRC2.Core
                 MelonLogger.Warning($"[호환성] 요약 로그 작성 중 예외(무시하고 계속): {ex.Message}");
             }
 
-            WriteReportFile(report, gameFolder);
+            AdoptReport(report, r => WriteReportFile(r, gameFolder));
         }
 
-        /// <summary>보고서를 <c>UserData/GRC2/compat_report.txt</c>에 씁니다(R27). 실패는 경고 한 줄만 남깁니다.</summary>
-        private static void WriteReportFile(CompatReport report, string gameFolder)
+        /// <summary>
+        /// 시작 점검 보고서를 이번 실행의 보고서로 정하고 파일로 씁니다. 시작 점검보다 먼저 들어온 실행 중 경고
+        /// (Harmony 적용 중 <c>LazyFieldRef</c> 등)를 먼저 옮겨 담아 첫 파일에 함께 들어가게 합니다.
+        /// </summary>
+        internal static void AdoptReport(CompatReport report, Func<CompatReport, string> writeFile)
+        {
+            lock (RuntimeLock)
+            {
+                foreach (var pending in _pendingRuntimeIssues)
+                    report.AddRuntimeIssue(pending);
+                _pendingRuntimeIssues.Clear();
+                _report = report;
+                _reportPath = writeFile?.Invoke(report);
+            }
+        }
+
+        private static readonly object RuntimeLock = new object();
+        private static readonly HashSet<string> _runtimeIssueKeys = new HashSet<string>(StringComparer.Ordinal);
+        private static readonly List<string> _pendingRuntimeIssues = new List<string>();
+        private static CompatReport _report;
+        private static string _reportPath;
+
+        /// <summary>이번 실행에서 기록한 실행 중 경고 키 수(테스트·진단용).</summary>
+        internal static int RuntimeIssueKeyCount
+        {
+            get { lock (RuntimeLock) return _runtimeIssueKeys.Count; }
+        }
+
+        /// <summary>
+        /// 시작 점검 뒤(플레이 중)에 드러난 호환성 저하를 보고서 파일의 <c>[실행 중]</c> 절에 더합니다(2026-12-07, 44차 감사, R28).
+        /// 예: 필드를 처음 쓸 때 못 찾음(<c>LazyFieldRef</c>), BGM 매니저 대신 이름으로 오디오를 고름(R25), TMP fallback 필드 없음.
+        /// 같은 <paramref name="key"/>는 한 실행에 한 번만 기록합니다. 로그는 부르는 쪽이 이미 남기므로 여기서는 파일만 다시 씁니다.
+        /// 시작 점검 전이면 모아 두었다가 보고서를 만들 때 넣습니다. 어떤 예외도 내보내지 않습니다.
+        /// </summary>
+        public static void RecordRuntimeIssue(string key, string message)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(key) || string.IsNullOrEmpty(message))
+                    return;
+                lock (RuntimeLock)
+                {
+                    if (!_runtimeIssueKeys.Add(key))
+                        return;
+                    if (_report == null)
+                    {
+                        _pendingRuntimeIssues.Add(message);
+                        return;
+                    }
+                    _report.AddRuntimeIssue(message);
+                    if (_reportPath != null && !CompatReport.TryRewrite(_reportPath, _report.Format(), out string error))
+                        Helpers.ModLog.Verbose($"[호환성] 보고서에 실행 중 경고를 더하지 못했습니다({error}).");
+                }
+            }
+            catch
+            {
+                // 진단 기록이 게임 흐름을 깨지 않게 삼킵니다.
+            }
+        }
+
+        /// <summary>테스트용: 실행 중 경고 상태를 비웁니다.</summary>
+        internal static void ResetRuntimeIssuesForTest()
+        {
+            lock (RuntimeLock)
+            {
+                _runtimeIssueKeys.Clear();
+                _pendingRuntimeIssues.Clear();
+                _report = null;
+                _reportPath = null;
+            }
+        }
+
+
+        /// <summary>보고서를 <c>UserData/GRC2/compat_report.txt</c>에 쓰고 경로를 돌려줍니다(R27). 실패는 경고 한 줄만 남기고 null.</summary>
+        private static string WriteReportFile(CompatReport report, string gameFolder)
         {
             try
             {
                 string folder = Helpers.PathHelper.ResolveModDataFolder(gameFolder);
                 if (CompatReport.TryWrite(folder, report.Format(), out string path, out string error))
+                {
                     Helpers.ModLog.Verbose($"[호환성] 점검 보고서: {path}");
-                else
-                    MelonLogger.Warning($"[호환성] 점검 보고서를 쓰지 못했습니다({error}). 결과는 위 로그에만 있습니다.");
+                    return path;
+                }
+                MelonLogger.Warning($"[호환성] 점검 보고서를 쓰지 못했습니다({error}). 결과는 위 로그에만 있습니다.");
             }
             catch (Exception ex)
             {
                 MelonLogger.Warning($"[호환성] 점검 보고서 작성 중 예외(무시하고 계속): {ex.Message}");
             }
+            return null;
         }
     }
 }
