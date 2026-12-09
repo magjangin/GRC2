@@ -81,6 +81,7 @@ namespace GRC2.Core
             if (paths.Count == 0)
             {
                 MelonLogger.Warning($"{LogPrefix} fallback으로 쓸 폰트 파일을 찾지 못했습니다(시스템 폰트 폴더: {systemFolder}). 게임 폰트에 없는 글자는 □로 보입니다.");
+                RecordFallbackOutcome(0, 0);
                 return;
             }
 
@@ -92,6 +93,27 @@ namespace GRC2.Core
             }
 
             MelonLogger.Msg($"{LogPrefix} fallback 폰트 {_fallbackFonts.Count}/{paths.Count}개 준비: {string.Join(", ", _fallbackFonts.Select(f => f.name))}");
+            RecordFallbackOutcome(paths.Count, _fallbackFonts.Count);
+        }
+
+        /// <summary>
+        /// fallback 폰트를 하나도 만들지 못한 이유를 보고서 문구로 돌려줍니다. 하나라도 만들었으면 null(2026-12-09, 59차 감사, R35).
+        /// 후보 파일은 있는데 전부 실패하면 TextMeshPro·FontEngine이 바뀐 신호일 가능성이 큽니다(모드 내장 글꼴은 늘 후보에 있음).
+        /// </summary>
+        internal static string DescribeFallbackOutcome(int candidates, int created)
+        {
+            if (created > 0)
+                return null;
+            if (candidates <= 0)
+                return "[호환성] fallback 폰트 파일을 하나도 찾지 못했습니다(모드 내장 글꼴도 꺼내지 못함) - 커스텀 곡 정보에서 게임 폰트에 없는 글자가 □로 보입니다.";
+            return $"[호환성] fallback 폰트 후보 {candidates}개를 모두 TMP 폰트로 만들지 못했습니다 - TextMeshPro 버전이 바뀌었을 수 있습니다. 게임 폰트에 없는 글자가 □로 보입니다(HOOK_MAP.md).";
+        }
+
+        private static void RecordFallbackOutcome(int candidates, int created)
+        {
+            string message = DescribeFallbackOutcome(candidates, created);
+            if (message != null)
+                GameCompatibility.RecordRuntimeIssue("font-fallback-none", message);
         }
 
         private static TMP_FontAsset CreateDynamicFontAsset(string path)
@@ -142,7 +164,8 @@ namespace GRC2.Core
             var settings = TMP_Settings.instance;
             if (settings == null)
             {
-                MelonLogger.Warning($"{LogPrefix} TMP Settings가 없어 게임 폰트마다 fallback을 붙입니다.");
+                // 씬을 불러올 때마다 여기 오므로 경고는 한 번만 남깁니다(59차 감사, R35).
+                ModLog.WarningThrottled("font-tmp-settings-null", $"{LogPrefix} TMP Settings가 없어 게임 폰트마다 fallback을 붙입니다.");
                 return false;
             }
 

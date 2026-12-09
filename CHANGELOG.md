@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.38] - 2026-12-09
+
+### 업데이트 내성 (59차 감사, R35)
+- **fallback 글꼴을 하나도 못 만들면 보고서에:** 커스텀 곡 정보의 □를 막는 대체 글꼴을 하나도 만들지 못하면(TextMeshPro가 바뀐 신호일 수 있음) `compat_report.txt`의 `[실행 중]` 절에 남깁니다. 후보 파일이 없는 경우와 후보를 모두 못 만든 경우를 나눠 적습니다.
+- TMP 설정이 없을 때의 경고가 씬마다 반복되지 않습니다.
+
+### 검증
+- 게임 PC에서 빌드(경고 0)·단위 테스트 679개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.37] - 2026-12-09
 
 ### 병목·업데이트 내성 (58차 감사, R34)
