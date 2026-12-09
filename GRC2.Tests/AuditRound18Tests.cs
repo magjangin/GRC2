@@ -90,14 +90,14 @@ namespace GRC2.Tests
             {
                 // 1) 유효한 설정 로드
                 File.WriteAllText(cfgPath, "AutoPlay=1\nNoteSwayAmplitude=999\n", new UTF8Encoding(false));
-                bool okValid = (bool)loadMethod.Invoke(null, new object[] { cfgPath });
+                bool okValid = (bool)loadMethod.Invoke(null, new object[] { cfgPath, null }) /* 57차: out changedWhileReading */;
                 Assert.True(okValid);
                 Assert.True(CustomKeySettings.AutoPlay);
                 Assert.Equal(200f, CustomKeySettings.NoteSwayAmplitude);
 
                 // 2) 알 수 없는 키만 있는 파일은 false를 반환하고 기존 설정을 유지해야 함
                 File.WriteAllText(cfgPath, "UnknownTypoKey=1\nAnotherBadKey=0\n", new UTF8Encoding(false));
-                bool okUnknown = (bool)loadMethod.Invoke(null, new object[] { cfgPath });
+                bool okUnknown = (bool)loadMethod.Invoke(null, new object[] { cfgPath, null }) /* 57차: out changedWhileReading */;
                 Assert.False(okUnknown);
                 Assert.True(CustomKeySettings.AutoPlay);
                 Assert.Equal(200f, CustomKeySettings.NoteSwayAmplitude);
