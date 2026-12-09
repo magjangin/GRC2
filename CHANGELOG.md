@@ -4,6 +4,16 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.36] - 2026-12-09
+
+### 안정성 (57차 감사, R33)
+- **저장 도중의 설정 파일을 반영하지 않습니다:** `savecustomkey/config.txt`를 에디터가 저장하는 순간에 읽으면 일부 키가 기본값으로 돌아갈 수 있었습니다. 이제 읽기 전후 파일 수정 시각이 다르면 이전 값을 유지하고 다음 씬에서 다시 읽습니다.
+- **오타 난 키에 가까운 키를 알려 줍니다:** `AutoPaly=1`처럼 쓰면 "AutoPlay을(를) 쓰려던 것이면 이름을 고치세요"를 함께 남깁니다(대소문자·밑줄·공백 무시, 두 글자까지 틀린 것).
+- `NoteSpeedChaosMin`이 `NoteSpeedChaosMax`보다 크면 둘을 바꿔 쓴다고 알립니다.
+
+### 검증
+- 게임 PC에서 빌드(경고 0)·단위 테스트 670개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.35] - 2026-12-09
 
 ### 업데이트 내성 (56차 감사, R32)

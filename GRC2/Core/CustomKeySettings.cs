@@ -130,12 +130,16 @@ namespace GRC2.Core
 
                 _filePath = filePath;
 
-                if (!Load(filePath))
+                bool changedWhileReading = false;
+                if (!Load(filePath, out changedWhileReading))
                 {
-                    SafeWarn("[CustomKeySettings] 설정 파일에서 유효한 항목을 찾지 못했습니다. 기본값으로 진행합니다.");
+                    SafeWarn(changedWhileReading
+                        ? "[CustomKeySettings] 설정 파일을 읽는 도중 파일이 바뀌어 기본값으로 진행합니다. 다음 씬에서 다시 읽습니다."
+                        : "[CustomKeySettings] 설정 파일에서 유효한 항목을 찾지 못했습니다. 기본값으로 진행합니다.");
                 }
 
-                _loadedWriteTimeUtc = GetWriteTimeUtcOrDefault(filePath);
+                // 읽는 도중 바뀌었으면 "읽은 시각"을 비워 두어 다음 Reload가 반드시 다시 읽게 합니다(57차 감사, R33).
+                _loadedWriteTimeUtc = changedWhileReading ? DateTime.MinValue : GetWriteTimeUtcOrDefault(filePath);
                 _announcedWriteTimeUtc = _loadedWriteTimeUtc;
                 SafeMsg("[CustomKeySettings] 로드 완료: " + DescribeSettings());
             }
@@ -169,9 +173,13 @@ namespace GRC2.Core
 
                 // Load는 파일을 전부 읽어 딕셔너리를 만든 뒤에야 프로퍼티에 대입하므로,
                 // ReadAllLines가 던지면 값이 반쯤 바뀐 상태로 남지 않습니다.
-                if (!Load(_filePath))
+                if (!Load(_filePath, out bool changedWhileReading))
                 {
-                    SafeWarn("[CustomKeySettings] 설정 파일에서 유효한 항목을 찾지 못해 이전 값을 유지합니다.");
+                    // 읽는 도중 바뀐 경우는 저장이 끝나지 않은 것이라 경고 대신 안내만 하고, 다음 씬에서 다시 읽습니다(R33).
+                    if (changedWhileReading)
+                        SafeMsg("[CustomKeySettings] 설정 파일을 읽는 도중 파일이 바뀌어 이번에는 반영하지 않습니다(이전 값 유지, 다음 씬에서 다시 읽음).");
+                    else
+                        SafeWarn("[CustomKeySettings] 설정 파일에서 유효한 항목을 찾지 못해 이전 값을 유지합니다.");
                     return;
                 }
 
@@ -309,9 +317,18 @@ namespace GRC2.Core
         /// 설정 파일을 읽어 프로퍼티에 반영합니다. 유효한 "키=값" 항목을 하나도 찾지 못하면
         /// (파일이 비었거나 저장 도중이라 반쯤 읽힌 경우) 아무것도 대입하지 않고 false를 돌려줍니다.
         /// </summary>
-        private static bool Load(string filePath)
+        private static bool Load(string filePath, out bool changedWhileReading)
         {
-            string text = Helpers.TextFileDecoder.Decode(File.ReadAllBytes(filePath), out bool isValidUtf8);
+            // 에디터가 저장하는 도중(파일을 비운 뒤 다시 쓰는 사이)에 읽으면 키 일부만 잡혀 나머지가 기본값으로 돌아갈 수 있습니다.
+            // 예전 방어(항목이 하나도 없을 때만 무시)는 반쯤 쓴 파일을 막지 못했습니다. 읽기 전후 수정 시각이 다르면 반영하지 않습니다(R33).
+            if (!TryReadStable(filePath, GetWriteTimeUtcOrDefault, out byte[] bytes))
+            {
+                changedWhileReading = true;
+                return false;
+            }
+
+            changedWhileReading = false;
+            string text = Helpers.TextFileDecoder.Decode(bytes, out bool isValidUtf8);
             if (!isValidUtf8)
                 SafeWarn($"[CustomKeySettings] 설정 파일이 UTF-8이 아닙니다({filePath}). 한글 설정값이 깨질 수 있으므로 UTF-8로 저장하세요.");
 
@@ -348,7 +365,87 @@ namespace GRC2.Core
             NoteSpeedChaosMax = ParseRangedFloat(values, "NoteSpeedChaosMax", DefaultNoteSpeedChaosMax, MinNoteSpeedChaos, MaxNoteSpeedChaos);
             NoteSpeedChaosPerLane = ParseBool(values, "NoteSpeedChaosPerLane", DefaultNoteSpeedChaosPerLane);
             VerboseLog = ParseBool(values, "VerboseLog", DefaultVerboseLog);
+
+            if (NoteSpeedChaosMin > NoteSpeedChaosMax)
+                SafeWarn($"[CustomKeySettings] NoteSpeedChaosMin({Num(NoteSpeedChaosMin)})이 NoteSpeedChaosMax({Num(NoteSpeedChaosMax)})보다 커서 둘을 바꿔 씁니다.");
             return true;
+        }
+
+        /// <summary>
+        /// 파일을 읽고, 읽기 전후의 수정 시각(<paramref name="writeTimeUtc"/>)이 같을 때만 true를 돌려줍니다(2026-12-09, 57차 감사, R33).
+        /// 시각을 읽지 못하면(<see cref="DateTime.MinValue"/>) 비교할 수 없으니 읽은 내용을 그대로 씁니다. 읽기 예외는 그대로 던집니다.
+        /// </summary>
+        internal static bool TryReadStable(string filePath, Func<string, DateTime> writeTimeUtc, out byte[] bytes)
+        {
+            DateTime before = writeTimeUtc(filePath);
+            bytes = File.ReadAllBytes(filePath);
+            DateTime after = writeTimeUtc(filePath);
+            if (before == DateTime.MinValue || after == DateTime.MinValue)
+                return true;
+            if (before == after)
+                return true;
+            bytes = null;
+            return false;
+        }
+
+        /// <summary>
+        /// 알 수 없는 키와 가장 가까운 아는 키를 찾습니다(2026-12-09, 57차 감사, R33). 대소문자·밑줄·하이픈·공백을 무시하고 같으면 그 키,
+        /// 아니면 편집 거리(이웃 글자 바꿈 포함) 2 이하에서 가장 가까운 키(같으면 새 설정 파일 순서로 앞선 키)를, 없으면 null을 돌려줍니다.
+        /// 예전에는 <c>AutoPaly=1</c>처럼 쓰면 "알 수 없는 키"라고만 해 어느 키를 잘못 썼는지 직접 찾아야 했습니다.
+        /// </summary>
+        internal static string SuggestKnownKey(string unknownKey)
+        {
+            string normalized = NormalizeKey(unknownKey);
+            if (normalized.Length == 0)
+                return null;
+
+            string best = null;
+            int bestDistance = int.MaxValue;
+            foreach (var known in KnownKeyOrder)
+            {
+                int distance = EditDistance(normalized, NormalizeKey(known));
+                if (distance < bestDistance)
+                {
+                    best = known;
+                    bestDistance = distance;
+                }
+            }
+
+            return bestDistance <= 2 ? best : null;
+        }
+
+        private static string NormalizeKey(string key)
+        {
+            if (string.IsNullOrEmpty(key))
+                return string.Empty;
+            var sb = new System.Text.StringBuilder(key.Length);
+            foreach (char c in key)
+            {
+                if (c == '_' || c == '-' || char.IsWhiteSpace(c))
+                    continue;
+                sb.Append(char.ToLowerInvariant(c));
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>최적 문자열 정렬 거리(삽입·삭제·바꿈·이웃 글자 맞바꿈 각 1).</summary>
+        private static int EditDistance(string a, string b)
+        {
+            var d = new int[a.Length + 1, b.Length + 1];
+            for (int i = 0; i <= a.Length; i++) d[i, 0] = i;
+            for (int j = 0; j <= b.Length; j++) d[0, j] = j;
+            for (int i = 1; i <= a.Length; i++)
+            {
+                for (int j = 1; j <= b.Length; j++)
+                {
+                    int cost = a[i - 1] == b[j - 1] ? 0 : 1;
+                    int value = Math.Min(Math.Min(d[i - 1, j] + 1, d[i, j - 1] + 1), d[i - 1, j - 1] + cost);
+                    if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1])
+                        value = Math.Min(value, d[i - 2, j - 2] + 1);
+                    d[i, j] = value;
+                }
+            }
+            return d[a.Length, b.Length];
         }
 
         /// <summary>
@@ -424,9 +521,15 @@ namespace GRC2.Core
             foreach (var key in values.Keys)
             {
                 if (KnownKeys.Contains(key))
+                {
                     hasKnownKey = true;
-                else
-                    SafeWarn($"[CustomKeySettings] 알 수 없는 설정 키를 무시합니다: {key}");
+                    continue;
+                }
+
+                string suggestion = SuggestKnownKey(key);
+                SafeWarn(suggestion != null
+                    ? $"[CustomKeySettings] 알 수 없는 설정 키를 무시합니다: {key} ({suggestion}을(를) 쓰려던 것이면 이름을 고치세요)"
+                    : $"[CustomKeySettings] 알 수 없는 설정 키를 무시합니다: {key}");
             }
             return hasKnownKey;
         }
