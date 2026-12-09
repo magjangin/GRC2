@@ -10,10 +10,10 @@
 
 ### 7.1 상시 메모 (작업 전에 읽을 것)
 
-- 작업 전 `tools\check_game_version.ps1`로(또는 [environment-and-hooks.md](environment-and-hooks.md) 1절의 Build ID와 현재 설치본 `.acf`의 `buildid`를 직접) 비교한다. 2026-11-24 기준 Build ID·MVID·MelonLoader 0.7.3·Unity 2021.3.31f1 모두 같음(이후 `release.ps1`이 릴리스마다 다시 확인 — 2026-12-09 v0.9.31까지 "기준 빌드와 같습니다", 다르면 `-Publish`가 멈춤). 다르면 **[업데이트_대응_가이드.md](../../GRC%20리드미/maintenance/업데이트_대응_가이드.md)** 순서를 따른다(테스트 → 훅 시그니처 확인 → 기준 빌드 갱신).
-- `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-09 52차 감사 후 게임 PC 기준 618개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
+- 작업 전 `tools\check_game_version.ps1`로(또는 [environment-and-hooks.md](environment-and-hooks.md) 1절의 Build ID와 현재 설치본 `.acf`의 `buildid`를 직접) 비교한다. 2026-11-24 기준 Build ID·MVID·MelonLoader 0.7.3·Unity 2021.3.31f1 모두 같음(이후 `release.ps1`이 릴리스마다 다시 확인 — 2026-12-09 v0.9.32까지 "기준 빌드와 같습니다", 다르면 `-Publish`가 멈춤). 다르면 **[업데이트_대응_가이드.md](../../GRC%20리드미/maintenance/업데이트_대응_가이드.md)** 순서를 따른다(테스트 → 훅 시그니처 확인 → 기준 빌드 갱신).
+- `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-09 53차 감사 후 게임 PC 기준 627개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
 - 릴리즈: `GRC2/Properties/AssemblyInfo.cs`(AssemblyVersion·AssemblyFileVersion·MelonInfo)와 `CHANGELOG.md` 최상단 `## [버전]`을 같이 올리고 main에 머지한 뒤 `.\tools\release.ps1 -Publish -Deploy`(게시 + `hwa` 사본 `Mods\` 배포·해시 확인, 게임이 꺼져 있어야 함, [build-and-release.md](build-and-release.md)). 첨부는 `GRC2.dll` 하나. 버전 표기(AGENTS.md·README.md·environment-and-hooks.md 타임라인·CHANGELOG·아래 7.2 맨 위 항목)는 `AuditRound40Tests`가 AssemblyInfo와 같은지 검사한다.
-- **다음 인게임 확인 목록(2026-12-06~09 연속 감사 32~52차, v0.9.11~v0.9.31 — 모두 빌드·테스트·게시·`hwa` 사본 배포까지만 했고 게임은 켜지 않았다):**
+- **다음 인게임 확인 목록(2026-12-06~09 연속 감사 32~53차, v0.9.11~v0.9.32 — 모두 빌드·테스트·게시·`hwa` 사본 배포까지만 했고 게임은 켜지 않았다):**
   ① 시작 로그 `[호환성] 점검 통과 (필드 51개, 상수 37개, 씬 7개, …)`와 `패치된 게임 메서드 47개`(숫자는 위 테스트 줄이 최신) ② 커스텀 곡을 결과 화면까지 —
   BGA가 BGM에 맞는지, `cBGMBeatManager에서 BGM 오디오를 얻지 못해` 줄이 **없는지**(있으면 R25 대체 경로로 돈 것) ③ 게임을 켠 채 hwa에 곡 폴더를 추가하고
   곡 선택에 다시 들어가 `[AlbumManager] 폴더 n개 중 바뀐 1개만 다시 읽었습니다`와 새 곡 표시(P42) ④ 롱노트 모드(LNTYPE 1)·`#LNOBJ`·`#SWITCH` 차트를 넣었다면
@@ -27,6 +27,7 @@
 
 ### 7.2 회차별 기록 (최신이 위)
 
+- **2026-12-09 v0.9.32(53차 감사): 게임 업데이트 신호를 보고서에(R30).** `GameCompatibility.FindUpdateSignal`(예외 사슬에서 `MissingMemberException`·`TypeLoadException`)과 `RecordExceptionIfUpdateSignal`을 넣고 `ErrorLogger`의 두 함수가 모든 예외 로그에서 부른다(위치·종류·메시지별 한 번). 이름으로만 찾는 플레이 씬 `ArtWork` 이미지·`VideoPlayer`·`cBGMBeatManager`를 못 찾은 세 경로도 `RecordRuntimeIssue`를 부른다(BGM은 매니저가 있으면 파일 문제로 보고 넣지 않음). **새 대체 경로·이름 탐색을 만들면 `RecordRuntimeIssue`를 부르고 `AuditRound53Tests.NameLookupFailures_RecordRuntimeIssues`에 한 줄 넣을 것.** 남은 것: 예외 객체 없이 `WarningThrottled`로만 남기는 catch. 빌드(경고 0)·테스트(627개)·게시·배포, **인게임 실행은 안 했다.**
 - **2026-12-09 v0.9.31(52차 감사, 세 번째 연속 감사 52~66차의 첫 번째): 빠진 훅을 이름으로(R29).** `GameCompatibility.ExpectedPatchedMethods`(훅 47개, `형식.메서드`, 서수 정렬)를 넣고 `SceneDetector`가 `GameCompatibility.RecordPatchedMethods`로 실제 이름을 기록한다. 시작 점검은 개수 비교 대신 이름 차집합(`FindMissingPatchedMethods`, 중복은 개수까지)으로 `[호환성] 패치되지 않은 훅 대상 n개: …`를 문제로 넣고, `compat_report.txt` 맨 끝에 `[패치된 메서드]` 절을 쓴다(`check_game_version.ps1`이 읽는 `[문제]`·`[실행 중]` 절은 빈 줄에서 끝나므로 영향 없음). **훅을 넣거나 빼면 목록과 `ExpectedPatchedMethodCount`를 같이 고칠 것**(`AuditRound52Tests`가 실패 메시지로 새 목록을 찍어 줌). 같이 `CompatReport`의 겹친 `<summary>`를 고치고 소스 규칙 테스트를 넣었다. 빌드(경고 0)·테스트(618개)·게시·배포, **인게임 실행은 안 했다.**
 - **2026-12-07 v0.9.30(51차 감사, 42~51차 10회 연속 감사 완주·총괄):** 42차(`v0.9.21`)부터 50차(`v0.9.29`)까지의 감사 결과(시작/실행 중 호환성 보고서, 1000곡 스캔 최적화, `check_songs.ps1`, 문서-코드 심볼 대조, Harmony 패치 IL 예외 격리 전수 검증, 리소스/파일 I/O/메모리 안전성, BGA/차트/오프라인 언어 견고성, 도구/문서/로깅 커버리지)를 총괄하고 `AGENTS.md`·`session-notes.md`·`CHANGELOG.md`·`README.md`·`environment-and-hooks.md`를 최종 최신화했다. 모드 동작 변경 없음. 빌드(경고 0)·테스트(610개)·게시·배포, **인게임 실행은 안 했다.**
 

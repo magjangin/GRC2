@@ -913,6 +913,44 @@ namespace GRC2.Core
             }
         }
 
+        /// <summary>
+        /// 예외 사슬(내부 예외·형식 초기화·리플렉션 호출 포장)에서 게임 업데이트의 신호인 예외를 찾습니다(53차 감사, R30).
+        /// <see cref="MissingMemberException"/>(필드·메서드 없음)과 <see cref="TypeLoadException"/>(형식 없음)은 모드가 쓰는 게임 멤버가
+        /// 사라졌다는 뜻이라, 그냥 "오류"로 로그에만 두면 업데이트 당일 보고서(<c>compat_report.txt</c>)가 통과로 보입니다. 없으면 null.
+        /// </summary>
+        internal static Exception FindUpdateSignal(Exception ex)
+        {
+            for (int depth = 0; ex != null && depth < 8; depth++)
+            {
+                if (ex is MissingMemberException || ex is TypeLoadException)
+                    return ex;
+                ex = ex.InnerException;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// <paramref name="ex"/>가 게임 업데이트의 신호(<see cref="FindUpdateSignal"/>)면 보고서 <c>[실행 중]</c> 절에 한 번 남깁니다.
+        /// <c>ErrorLogger</c>가 모든 예외 로그에서 부릅니다. 어떤 예외도 내보내지 않습니다.
+        /// </summary>
+        public static void RecordExceptionIfUpdateSignal(string context, Exception ex)
+        {
+            try
+            {
+                var signal = FindUpdateSignal(ex);
+                if (signal == null)
+                    return;
+                string where = string.IsNullOrEmpty(context) ? "(위치 모름)" : context.Trim();
+                string kind = signal.GetType().Name;
+                RecordRuntimeIssue("exception:" + kind + ":" + where + ":" + signal.Message,
+                    $"[호환성] {where}에서 {kind}: {signal.Message} - 모드가 쓰는 게임 멤버가 사라졌거나 바뀌었습니다(게임 업데이트 의심, HOOK_MAP.md).");
+            }
+            catch
+            {
+                // 진단 기록이 게임 흐름을 깨지 않게 삼킵니다.
+            }
+        }
+
         /// <summary>테스트용: 실행 중 경고 상태를 비웁니다.</summary>
         internal static void ResetRuntimeIssuesForTest()
         {

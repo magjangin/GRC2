@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.32] - 2026-12-09
+
+### 업데이트 내성 (53차 감사, R30)
+- **사라진 게임 멤버 예외를 보고서에:** 훅 안에서 잡힌 `MissingMethodException`·`MissingFieldException`·`TypeLoadException`(감싼 예외 안에 있어도)을 `UserData/GRC2/compat_report.txt`의 `[실행 중]` 절에 위치별로 한 번 남깁니다. 예전에는 로그에만 있어, 게임 업데이트 당일 `tools\check_game_version.ps1`이 "통과"로 보였습니다.
+- **이름으로 찾는 대상을 못 찾으면 보고서에:** 플레이 씬 `ArtWork` 이미지, BGA용 `VideoPlayer`, BGM용 `cBGMBeatManager`를 끝내 못 찾은 경우도 기록합니다. BGM은 매니저는 있는데 파일만 못 읽은 경우를 따로 안내합니다(보고서에는 넣지 않음).
+
+### 검증
+- 게임 PC에서 빌드(경고 0)·단위 테스트 627개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.31] - 2026-12-09
 
 ### 업데이트 내성 (52차 감사, R29)
