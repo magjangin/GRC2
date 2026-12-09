@@ -151,8 +151,11 @@ namespace GRC2.Harmony
 
                 if (firstMusicId == null)
                 {
-                    MelonLogger.Warning(
-                        $"[GameFlowHooks] '{artistId ?? "unknown"}'에 대응하는 원본 기준 곡을 찾지 못했습니다.");
+                    // 곡 목록 주입이 템플릿 곡을 늘 등록하므로 여기까지 오면 목록 구조가 바뀐 신호입니다. 팝업은 원본에 없는 ID로 열립니다(61차 감사, R37).
+                    string message = $"[GameFlowHooks] '{artistId ?? "unknown"}'에 대응하는 원본 기준 곡을 찾지 못했습니다.";
+                    MelonLogger.Warning(message);
+                    GameCompatibility.RecordRuntimeIssue("popup-template-missing",
+                        "[호환성] 시작 확인 팝업에 빌려 쓸 원본 곡(템플릿)을 찾지 못했습니다 - 곡 목록 주입(MusicScrollViewHooks)이 템플릿을 등록하지 못했습니다(HOOK_MAP.md).");
                     return;
                 }
 
