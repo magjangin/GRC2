@@ -87,29 +87,52 @@ namespace GRC2.Tests
             return sb.ToString();
         }
 
+        /// <summary>시드 하나로 차트를 차례로 만듭니다. 변환은 병렬로 돌려도 차트(그리고 실패 번호)는 늘 같습니다.</summary>
+        internal static string[] MakeCharts(int seed, int count)
+        {
+            var rng = new Random(seed);
+            var charts = new string[count];
+            for (int i = 0; i < count; i++)
+                charts[i] = MakeChart(rng);
+            return charts;
+        }
+
+        /// <summary>
+        /// 차트마다 <paramref name="check"/>를 병렬로 돌리고, 실패 문구를 차트 번호순으로 앞 5개만 돌려줍니다.
+        /// 한 스레드로 3000개를 돌리던 때는 이 테스트 하나(9초)가 전체 테스트 시간을 정했습니다(2026-12-09, 64차 감사, R40).
+        /// 변환은 스레드마다 격리되어 있어(<c>AuditRound33Tests.Conversion_IsIsolatedPerThread</c>) 병렬로 돌려도 결과가 같고, 이것도 함께 검증됩니다.
+        /// </summary>
+        internal static List<string> RunParallel(string[] charts, Func<int, string, string> check)
+        {
+            var failures = new string[charts.Length];
+            System.Threading.Tasks.Parallel.For(0, charts.Length, i =>
+            {
+                try
+                {
+                    failures[i] = check(i, charts[i]);
+                }
+                catch (Exception ex)
+                {
+                    failures[i] = $"#{i} 예외 {ex.GetType().Name}: {ex.Message}\n{charts[i]}";
+                }
+            });
+            return failures.Where(f => f != null).Take(5).ToList();
+        }
+
         /// <summary>무작위 차트 3000개: 예외가 나지 않고, 변환됐으면 게임에 넘기면 안 되는 상태가 없어야 합니다.</summary>
         [Fact]
         public void RandomCharts_NeverThrow_AndConvertedNotesAreValid()
         {
-            var rng = new Random(55);
-            var failures = new List<string>();
             int converted = 0;
-            for (int i = 0; i < 3000 && failures.Count < 5; i++)
+            var failures = RunParallel(MakeCharts(55, 3000), (i, chart) =>
             {
-                string chart = MakeChart(rng);
-                try
-                {
-                    var summary = ChartConversionProbe.Run(chart);
-                    if (summary.Converted)
-                        converted++;
-                    if (summary.Violations.Count > 0)
-                        failures.Add($"#{i} 위반 {string.Join(" / ", summary.Violations.Take(3))}\n{chart}");
-                }
-                catch (Exception ex)
-                {
-                    failures.Add($"#{i} 예외 {ex.GetType().Name}: {ex.Message}\n{chart}");
-                }
-            }
+                var summary = ChartConversionProbe.Run(chart);
+                if (summary.Converted)
+                    System.Threading.Interlocked.Increment(ref converted);
+                return summary.Violations.Count > 0
+                    ? $"#{i} 위반 {string.Join(" / ", summary.Violations.Take(3))}\n{chart}"
+                    : null;
+            });
 
             _output.WriteLine($"변환된 차트 {converted}개");
             Assert.True(failures.Count == 0, string.Join("\n----\n", failures));
@@ -120,15 +143,17 @@ namespace GRC2.Tests
         [Fact]
         public void RandomCharts_ConvertDeterministically_FromCachedNotes()
         {
-            var rng = new Random(5502);
-            for (int i = 0; i < 500; i++)
+            var failures = RunParallel(MakeCharts(5502, 500), (i, chart) =>
             {
-                string chart = MakeChart(rng);
                 var notes = GRC2.Parsers.BmsParser.ParseBmsText(chart);
                 var first = ChartConversionProbe.RunNotes(notes);
                 var second = ChartConversionProbe.RunNotes(notes);
-                Assert.True(first.Fingerprint == second.Fingerprint, $"#{i} 두 번째 변환이 다름\n{first.Fingerprint}\n{second.Fingerprint}\n{chart}");
-            }
+                return first.Fingerprint == second.Fingerprint
+                    ? null
+                    : $"#{i} 두 번째 변환이 다름\n{first.Fingerprint}\n{second.Fingerprint}\n{chart}";
+            });
+
+            Assert.True(failures.Count == 0, string.Join("\n----\n", failures));
         }
 
         /// <summary>퍼즈 테스트가 처음 찾은 차트(시드 55, 2645번). 같은 레인의 페어리 끝(1A)이 뒤의 페어리 시작(18)과 짝이 됐습니다(R31).</summary>
