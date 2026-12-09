@@ -204,7 +204,7 @@ namespace GRC2.Processors
                 }
 
                 float timeDelta = end.Time - start.Time;
-                if (float.IsNaN(timeDelta) || float.IsInfinity(timeDelta) || timeDelta < -timeTolerance)
+                if (float.IsNaN(timeDelta) || float.IsInfinity(timeDelta) || timeDelta < -timeTolerance || EndsBeforeStart(start, end))
                 {
                     UnlinkFairyPair(start, end);
                     invalidated++;
@@ -235,7 +235,7 @@ namespace GRC2.Processors
                     continue;
 
                 float delta = end.Time - start.Time;
-                if (float.IsNaN(delta) || float.IsInfinity(delta) || delta < -timeTolerance)
+                if (float.IsNaN(delta) || float.IsInfinity(delta) || delta < -timeTolerance || EndsBeforeStart(start, end))
                     continue;
                 if (preferWindow && delta > windowSeconds)
                     continue;
@@ -534,7 +534,8 @@ namespace GRC2.Processors
                     note.IsLeft != fairyEnd.IsLeft ||
                     note.EndNote != null ||
                     (usedStarts != null && usedStarts.Contains(note)) ||
-                    fairyEnd.Time < note.Time - timeTolerance)
+                    fairyEnd.Time < note.Time - timeTolerance ||
+                    EndsBeforeStart(note, fairyEnd))
                 {
                     continue;
                 }
@@ -550,6 +551,18 @@ namespace GRC2.Processors
             }
 
             return best;
+        }
+
+        /// <summary>
+        /// 끝 노트가 게임 시각(perfectSample)으로 시작보다 이른지 봅니다(2026-12-09, 55차 감사, R31).
+        /// 짝짓기는 시간 오차(<see cref="NoteProcessorHelper.CalculateTimeTolerance"/>, 최소 0.02초)만큼 이른 끝도 받아들였습니다.
+        /// 같은 레인에 끝(1A/1B)이 시작(11~18)보다 1/192마디쯤 앞에 놓인 차트에서는 그 끝이 뒤의 시작과 짝이 되어,
+        /// 게임에 끝 샘플이 시작 샘플보다 작은 페어리가 넘어갔습니다(퍼즈 테스트 F6가 찾음). 같은 샘플은 허용합니다.
+        /// </summary>
+        internal static bool EndsBeforeStart(BmsNote start, BmsNote end)
+        {
+            if (start == null || end == null) return false;
+            return ToSampleIndex(end.Time) < ToSampleIndex(start.Time);
         }
 
         private static int ToSampleIndex(float timeSeconds)
