@@ -68,7 +68,7 @@ namespace GRC2.Core
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[CustomAssetManager] 아트워크 로드 실패: {ex.Message}");
+                ModLog.Warning($"[CustomAssetManager] 아트워크 로드 실패: {ex.Message}", ex);
             }
             finally
             {
@@ -217,8 +217,8 @@ namespace GRC2.Core
                     catch (Exception ex)
                     {
                         try { request?.Dispose(); } catch { }
-                        MelonLogger.Warning(
-                            $"[CustomAssetManager] 비동기 아트워크 요청 생성 실패 ({Path.GetFileName(imagePath)}): {ex.Message}");
+                        ModLog.Warning(
+                            $"[CustomAssetManager] 비동기 아트워크 요청 생성 실패 ({Path.GetFileName(imagePath)}): {ex.Message}", ex);
                         yield break;
                     }
 
@@ -253,8 +253,8 @@ namespace GRC2.Core
                         }
                         catch (Exception ex)
                         {
-                            MelonLogger.Warning(
-                                $"[CustomAssetManager] 비동기 아트워크 디코딩 실패 ({Path.GetFileName(imagePath)}): {ex.Message}");
+                            ModLog.Warning(
+                                $"[CustomAssetManager] 비동기 아트워크 디코딩 실패 ({Path.GetFileName(imagePath)}): {ex.Message}", ex);
                         }
                     }
                 }
@@ -342,8 +342,8 @@ namespace GRC2.Core
                 }
                 catch (Exception ex)
                 {
-                    MelonLogger.Warning(
-                        $"[CustomAssetManager] 아트워크 완료 콜백 실패: {ex.Message}");
+                    ModLog.Warning(
+                        $"[CustomAssetManager] 아트워크 완료 콜백 실패: {ex.Message}", ex);
                 }
             }
         }

@@ -44,7 +44,7 @@ namespace GRC2.Harmony
             }
             catch (Exception ex)
             {
-                ModLog.WarningThrottled("gameflow-predataload-prefix", $"[GameFlowHooks] initializePreDataLoad 전처리 오류: {ex.Message}");
+                ModLog.WarningThrottled("gameflow-predataload-prefix", $"[GameFlowHooks] initializePreDataLoad 전처리 오류: {ex.Message}", ex);
             }
         }
 
@@ -60,7 +60,7 @@ namespace GRC2.Harmony
             }
             catch (Exception ex)
             {
-                ModLog.WarningThrottled("gameflow-predataload-finalizer", $"[GameFlowHooks] initializePreDataLoad 정리 오류: {ex.Message}");
+                ModLog.WarningThrottled("gameflow-predataload-finalizer", $"[GameFlowHooks] initializePreDataLoad 정리 오류: {ex.Message}", ex);
             }
         }
 
@@ -74,7 +74,7 @@ namespace GRC2.Harmony
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[GameFlowHooks] backToPreScreen 정리 오류: {ex.Message}");
+                ModLog.Warning($"[GameFlowHooks] backToPreScreen 정리 오류: {ex.Message}", ex);
             }
         }
 
@@ -90,7 +90,7 @@ namespace GRC2.Harmony
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[GameFlowHooks] backToPreScreen 후처리 정리 오류: {ex.Message}");
+                ModLog.Warning($"[GameFlowHooks] backToPreScreen 후처리 정리 오류: {ex.Message}", ex);
             }
         }
 
@@ -107,7 +107,7 @@ namespace GRC2.Harmony
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[GameFlowHooks] startRythmGame 정리 오류: {ex.Message}");
+                ModLog.Warning($"[GameFlowHooks] startRythmGame 정리 오류: {ex.Message}", ex);
             }
         }
 
@@ -166,8 +166,8 @@ namespace GRC2.Harmony
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning(
-                    $"[GameFlowHooks] coOpenPreMusicStartWindow MusicID 보정 오류: {ex.Message}");
+                ModLog.Warning(
+                    $"[GameFlowHooks] coOpenPreMusicStartWindow MusicID 보정 오류: {ex.Message}", ex);
             }
         }
 
@@ -189,7 +189,7 @@ namespace GRC2.Harmony
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[GameFlowHooks] coOpenPreMusicStartWindow 후처리 오류: {ex.Message}");
+                ModLog.Warning($"[GameFlowHooks] coOpenPreMusicStartWindow 후처리 오류: {ex.Message}", ex);
             }
         }
 
@@ -211,7 +211,7 @@ namespace GRC2.Harmony
                 }
                 catch (Exception ex)
                 {
-                    ModLog.WarningThrottled("gameflow-popup-dispose", $"[GameFlowHooks] 팝업 코루틴 정리 오류: {ex.Message}");
+                    ModLog.WarningThrottled("gameflow-popup-dispose", $"[GameFlowHooks] 팝업 코루틴 정리 오류: {ex.Message}", ex);
                 }
 
                 try
@@ -225,7 +225,7 @@ namespace GRC2.Harmony
                 }
                 catch (Exception ex)
                 {
-                    ModLog.WarningThrottled("gameflow-popup-restore", $"[GameFlowHooks] 팝업 MusicID 복원 오류: {ex.Message}");
+                    ModLog.WarningThrottled("gameflow-popup-restore", $"[GameFlowHooks] 팝업 MusicID 복원 오류: {ex.Message}", ex);
                 }
             }
         }
@@ -276,8 +276,8 @@ namespace GRC2.Harmony
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning(
-                    $"[GameFlowHooks] setCurrentSelectDataToGameData 보정 오류: {ex.Message}");
+                ModLog.Warning(
+                    $"[GameFlowHooks] setCurrentSelectDataToGameData 보정 오류: {ex.Message}", ex);
             }
         }
 
@@ -308,7 +308,7 @@ namespace GRC2.Harmony
             }
             catch (Exception ex)
             {
-                ModLog.WarningThrottled("gameflow-usable-id", $"[GameFlowHooks] getIsUsableMusicID 보정 오류: {ex.Message}");
+                ModLog.WarningThrottled("gameflow-usable-id", $"[GameFlowHooks] getIsUsableMusicID 보정 오류: {ex.Message}", ex);
             }
         }
 
@@ -360,7 +360,7 @@ namespace GRC2.Harmony
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[GameFlowHooks] 시작 전 아트워크 적용 오류: {ex.Message}");
+                ModLog.Warning($"[GameFlowHooks] 시작 전 아트워크 적용 오류: {ex.Message}", ex);
             }
         }
 

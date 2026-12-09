@@ -131,7 +131,7 @@ namespace GRC2.Core
             {
                 if (font != null)
                     UnityEngine.Object.Destroy(font);
-                MelonLogger.Warning($"{LogPrefix} 폰트 생성 실패({path}): {ex.Message}");
+                ModLog.Warning($"{LogPrefix} 폰트 생성 실패({path}): {ex.Message}", ex);
                 return null;
             }
         }
@@ -279,7 +279,7 @@ namespace GRC2.Core
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"{LogPrefix} 글자 진단 실패: {ex.Message}");
+                ModLog.Warning($"{LogPrefix} 글자 진단 실패: {ex.Message}", ex);
             }
         }
 

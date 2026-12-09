@@ -53,8 +53,8 @@ namespace GRC2.Harmony
             }
             catch (Exception ex)
             {
-                MelonLoader.MelonLogger.Warning(
-                    $"[ArtWorkPatch] 커버 이미지 교체 실패: {ex.Message}");
+                Helpers.ModLog.Warning(
+                    $"[ArtWorkPatch] 커버 이미지 교체 실패: {ex.Message}", ex);
             }
         }
     }

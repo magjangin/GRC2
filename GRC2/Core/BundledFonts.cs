@@ -40,7 +40,7 @@ namespace GRC2.Core
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"{LogPrefix} 내장 글꼴 폴더를 만들지 못했습니다({folder}): {ex.Message}");
+                ModLog.Warning($"{LogPrefix} 내장 글꼴 폴더를 만들지 못했습니다({folder}): {ex.Message}", ex);
                 return fonts;
             }
 
@@ -93,7 +93,7 @@ namespace GRC2.Core
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"{LogPrefix} 내장 파일을 꺼내지 못했습니다({path}): {ex.Message}");
+                ModLog.Warning($"{LogPrefix} 내장 파일을 꺼내지 못했습니다({path}): {ex.Message}", ex);
                 return File.Exists(path) ? path : null;
             }
             finally

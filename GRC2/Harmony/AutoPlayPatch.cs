@@ -36,7 +36,7 @@ namespace GRC2.Harmony
                 }
                 catch (System.Exception ex)
                 {
-                    ModLog.WarningThrottled("autoplay-create", $"[AutoPlayPatch] mIsCurrentAutoPlay 설정 오류: {ex.Message}");
+                    ModLog.WarningThrottled("autoplay-create", $"[AutoPlayPatch] mIsCurrentAutoPlay 설정 오류: {ex.Message}", ex);
                 }
             }
         }
@@ -54,7 +54,7 @@ namespace GRC2.Harmony
                 }
                 catch (System.Exception ex)
                 {
-                    ModLog.WarningThrottled("autoplay-set", $"[AutoPlayPatch] setIsAutoPlay 설정 오류: {ex.Message}");
+                    ModLog.WarningThrottled("autoplay-set", $"[AutoPlayPatch] setIsAutoPlay 설정 오류: {ex.Message}", ex);
                 }
             }
         }
