@@ -7,7 +7,7 @@
 
 ## 3. 설계 의도와 우회 사유 (Rationale)
 
-- **스팀/DLC 우회는 오프라인 보존 목적이다.** `SteamAPI.Init`, `SteamApps.BIsDlcInstalled`, `cDlcDirector.IsNotYetPurchased`, `IntiCreates.Application.isDLCEnable`을 건드린다(`GRC2/Harmony/SteamApiHijacker.cs`). 다만 **`Init` 결과를 true로 강제하지 않는다**: 강제하면 `cDlcDirector.Initialize()`가 `SteamApps.GetDLCCount()`에서 예외를 던져 `sAddressableDirector`가 영원히 대기한다(알려진_문제 A3). Init 결과를 기록해 두고 성공했을 때만 `RunCallbacks`/`Shutdown`을 원본으로 보낸다.
+- **스팀/DLC 우회는 오프라인 보존 목적이다.** `SteamAPI.Init`, `SteamApps.BIsDlcInstalled`, `cDlcDirector.IsNotYetPurchased`, `IntiCreates.Application.isDLCEnable`을 건드린다(`GRC2/Harmony/SteamApiHijacker.cs`). 다만 **`Init` 결과를 true로 강제하지 않는다**: 강제하면 `cDlcDirector.Initialize()`가 `SteamApps.GetDLCCount()`에서 예외를 던져 `sAddressableDirector`가 영원히 대기한다(알려진_문제 A3). Init 결과를 기록해 두고 성공했을 때만 `RunCallbacks`/`Shutdown`을 원본으로 보낸다. DLC는 `cDlcDirector.Initialize` 뒤에 게임 폴더의 `DataAddon/번호` 폴더를 직접 등록한다. `SteamApiHijacker.SelectDlcFolders`가 번호 순·게임 이름(앞자리 0 없음) 우선으로 골라 실행마다 같고, `DataAddon`이 없거나 하나도 등록하지 못하면 보고서 `[실행 중]`에 남긴다(56차, 알려진_문제 R32).
 - **세이브 차단(`BlockSave`)은 결과 씬으로만 좁혀져 있다.** 부팅 중 저장까지 막으면 세이브 없는 부팅이 무한 반복된다(A1). 결과 씬에서는 곡 기록 4개 필드를 스냅샷으로 되돌려 AutoPlay 기록이 세이브에 남지 않게 한다(`RecordBlockPatch`).
 - **노트 변환은 원본 로더의 후처리를 전부 재현하지 않는다**(H15, 의도적으로 미수정). 홀드/페어리 노트는 끝 노트 짝이 없으면 주입하지 않는다 — 게임의 `cFairyModeNotesManager.createNote`가 null 검사 없이 접근해 `createAllNote`가 NRE로 곡 로딩을 통째로 깨기 때문이다(`BmsNoteConverter.cs` 주석).
 - **BGM은 48kHz만 가정한다.** 노트 시계를 BGM 샘플레이트에 맞추지 않고, 아니면 오류 로그만 남긴다(B1).
