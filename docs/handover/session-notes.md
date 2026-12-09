@@ -10,10 +10,10 @@
 
 ### 7.1 상시 메모 (작업 전에 읽을 것)
 
-- 작업 전 `tools\check_game_version.ps1`로(또는 [environment-and-hooks.md](environment-and-hooks.md) 1절의 Build ID와 현재 설치본 `.acf`의 `buildid`를 직접) 비교한다. 2026-11-24 기준 Build ID·MVID·MelonLoader 0.7.3·Unity 2021.3.31f1 모두 같음(이후 `release.ps1`이 릴리스마다 다시 확인 — 2026-12-09 v0.9.34까지 "기준 빌드와 같습니다", 다르면 `-Publish`가 멈춤). 다르면 **[업데이트_대응_가이드.md](../../GRC%20리드미/maintenance/업데이트_대응_가이드.md)** 순서를 따른다(테스트 → 훅 시그니처 확인 → 기준 빌드 갱신).
-- `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-09 55차 감사 후 게임 PC 기준 643개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
+- 작업 전 `tools\check_game_version.ps1`로(또는 [environment-and-hooks.md](environment-and-hooks.md) 1절의 Build ID와 현재 설치본 `.acf`의 `buildid`를 직접) 비교한다. 2026-11-24 기준 Build ID·MVID·MelonLoader 0.7.3·Unity 2021.3.31f1 모두 같음(이후 `release.ps1`이 릴리스마다 다시 확인 — 2026-12-09 v0.9.35까지 "기준 빌드와 같습니다", 다르면 `-Publish`가 멈춤). 다르면 **[업데이트_대응_가이드.md](../../GRC%20리드미/maintenance/업데이트_대응_가이드.md)** 순서를 따른다(테스트 → 훅 시그니처 확인 → 기준 빌드 갱신).
+- `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-09 56차 감사 후 게임 PC 기준 650개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
 - 릴리즈: `GRC2/Properties/AssemblyInfo.cs`(AssemblyVersion·AssemblyFileVersion·MelonInfo)와 `CHANGELOG.md` 최상단 `## [버전]`을 같이 올리고 main에 머지한 뒤 `.\tools\release.ps1 -Publish -Deploy`(게시 + `hwa` 사본 `Mods\` 배포·해시 확인, 게임이 꺼져 있어야 함, [build-and-release.md](build-and-release.md)). 첨부는 `GRC2.dll` 하나. 버전 표기(AGENTS.md·README.md·environment-and-hooks.md 타임라인·CHANGELOG·아래 7.2 맨 위 항목)는 `AuditRound40Tests`가 AssemblyInfo와 같은지 검사한다.
-- **다음 인게임 확인 목록(2026-12-06~09 연속 감사 32~55차, v0.9.11~v0.9.34 — 모두 빌드·테스트·게시·`hwa` 사본 배포까지만 했고 게임은 켜지 않았다):**
+- **다음 인게임 확인 목록(2026-12-06~09 연속 감사 32~56차, v0.9.11~v0.9.35 — 모두 빌드·테스트·게시·`hwa` 사본 배포까지만 했고 게임은 켜지 않았다):**
   ① 시작 로그 `[호환성] 점검 통과 (필드 51개, 상수 37개, 씬 7개, …)`와 `패치된 게임 메서드 47개`(숫자는 위 테스트 줄이 최신) ② 커스텀 곡을 결과 화면까지 —
   BGA가 BGM에 맞는지, `cBGMBeatManager에서 BGM 오디오를 얻지 못해` 줄이 **없는지**(있으면 R25 대체 경로로 돈 것) ③ 게임을 켠 채 hwa에 곡 폴더를 추가하고
   곡 선택에 다시 들어가 `[AlbumManager] 폴더 n개 중 바뀐 1개만 다시 읽었습니다`와 새 곡 표시(P42) ④ 롱노트 모드(LNTYPE 1)·`#LNOBJ`·`#SWITCH` 차트를 넣었다면
@@ -27,6 +27,7 @@
 
 ### 7.2 회차별 기록 (최신이 위)
 
+- **2026-12-09 v0.9.35(56차 감사): DLC 폴더 등록 결정성·보고서 기록(R32).** `SteamApiHijacker.InitializePostfix`를 디컴파일 `cDlcDirector`(DLC 번호 1~7, `msAppIdList`, `DataAddon/{번호}`)와 대조했다. 폴더 고르기를 `SteamApiHijacker.SelectDlcFolders`로 떼어 번호 순·게임 이름 우선·서수 동률 처리로 실행마다 같게 했고, `DataAddon` 없음·등록 0개를 `RecordRuntimeIssue`로 남긴다. `{ex}` 로그도 예외 객체를 넘기게 했다(`AuditRound56Tests`의 소스 규칙). `AuditRound56Tests.RealDataAddon_FoldersMatchGameDlcAppIdList`가 사본의 DLC 폴더와 게임 DLC 목록을 대조한다. **인게임 확인 필요: 시작 로그 `DLC 7개 등록: 1, 2, 3, 4, 5, 6, 7`.** 빌드(경고 0)·테스트(650개)·게시·배포, **인게임 실행은 안 했다.**
 - **2026-12-09 v0.9.34(55차 감사): 무작위 차트 퍼즈 테스트(F6)와 역순 페어리 짝 수정(R31).** `AuditRound55Tests`가 시드 고정 무작위 BMS 3000개를 파싱·변환해 예외·위반(`ChartConversionProbe` 기준)이 없는지 본다. 처음 돌리자 시드 55의 2645번 차트에서 페어리 끝이 시작보다 이른 짝이 나왔다: 2차 보정이 시간 오차만큼 이른 끝을 받아들였기 때문. `FairyNoteProcessor.EndsBeforeStart`(샘플 기준)를 짝짓기 세 곳에, `BmsNoteConverter.CheckReversedConnectedNotes`를 마지막 방어선으로 넣었다. 골든 5곡 지문은 그대로. **퍼즈 실패는 시드·번호로 재현되니, 실패 메시지의 차트를 그대로 회귀 테스트로 옮길 것.** 벤치마크상 파싱·변환은 선형(4,500노트 약 14ms). 빌드(경고 0)·테스트(643개)·게시·배포, **인게임 실행은 안 했다.**
 - **2026-12-09 v0.9.33(54차 감사): catch가 예외 객체를 넘기게(R30b).** `ModLog.WarningThrottled(key, message, ex)`·`ModLog.Warning(message, ex)`·`ModLog.Error(message, ex)`를 넣고 `Harmony`·`Injectors`·`Core`에서 `ex.Message`만 남기던 로그 약 70곳을 바꿨다(로그 문구 그대로, 사라진 멤버 예외면 보고서 `[실행 중]`에 위치별 한 번). 곡 선택 필터 창 버튼 구조 불일치도 `RecordRuntimeIssue`. **catch에서 로그를 남길 때는 예외 객체를 넘길 것** — `AuditRound54Tests.CatchLogs_PassExceptionObject`가 `, ex);` 없이 `ex.Message`를 쓰는 줄을 잡는다(Verbose·AlbumManager·시작 점검·결과 화면 진단은 제외). 변환은 한 줄 문장 위주라 두 줄 호출 9곳은 손으로 확인했다. 빌드(경고 0)·테스트(637개)·게시·배포, **인게임 실행은 안 했다.**
 - **2026-12-09 v0.9.32(53차 감사): 게임 업데이트 신호를 보고서에(R30).** `GameCompatibility.FindUpdateSignal`(예외 사슬에서 `MissingMemberException`·`TypeLoadException`)과 `RecordExceptionIfUpdateSignal`을 넣고 `ErrorLogger`의 두 함수가 모든 예외 로그에서 부른다(위치·종류·메시지별 한 번). 이름으로만 찾는 플레이 씬 `ArtWork` 이미지·`VideoPlayer`·`cBGMBeatManager`를 못 찾은 세 경로도 `RecordRuntimeIssue`를 부른다(BGM은 매니저가 있으면 파일 문제로 보고 넣지 않음). **새 대체 경로·이름 탐색을 만들면 `RecordRuntimeIssue`를 부르고 `AuditRound53Tests.NameLookupFailures_RecordRuntimeIssues`에 한 줄 넣을 것.** 남은 것: 예외 객체 없이 `WarningThrottled`로만 남기는 catch. 빌드(경고 0)·테스트(627개)·게시·배포, **인게임 실행은 안 했다.**
