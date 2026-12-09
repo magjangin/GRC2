@@ -45,7 +45,12 @@ namespace GRC2.Injectors
             {
                 _emptySearchCount++;
                 if (IsExhausted)
-                    MelonLogger.Warning("[BgaInjector] 활성 VideoPlayer를 찾지 못해 BGA 주입 시도를 종료합니다.");
+                {
+                    const string message = "[BgaInjector] 활성 VideoPlayer를 찾지 못해 BGA 주입 시도를 종료합니다(게임의 영상 오브젝트 구성 변경 의심).";
+                    MelonLogger.Warning(message);
+                    // BGA 파일이 있는 곡에서만 오는 길이라 게임 구조가 바뀐 신호입니다. 보고서에도 남깁니다(53차 감사, R30).
+                    Core.GameCompatibility.RecordRuntimeIssue("bga-video-player-missing", message);
+                }
                 yield break;
             }
 
