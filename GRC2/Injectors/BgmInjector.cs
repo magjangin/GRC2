@@ -50,7 +50,7 @@ namespace GRC2.Injectors
                 yield return BgmLoader.LoadAndInjectAudioClip(
                     bgmFilePath,
                     _bgmBeatManagerInstance,
-                    (injected) => _bgmInjected = injected);
+                    ApplyOutcome);
             }
 
             if (!_bgmInjected && _bgmAttemptCount >= MaxAttemptCount && !_bgmLogShown)
@@ -67,6 +67,25 @@ namespace GRC2.Injectors
                 {
                     MelonLogger.Warning("[BgmInjector] BGM 주입 시도 횟수 초과 - BGM 파일을 읽지 못했습니다(파일 형식·경로를 tools\\check_songs.ps1로 확인).");
                 }
+            }
+        }
+
+        /// <summary>
+        /// 한 번 읽기의 결과를 상태에 반영합니다. 다시 읽어도 같은 실패(<see cref="BgmLoadOutcome.GiveUp"/>)면 남은 시도를 모두 써 버려
+        /// 같은 파일을 최대 10번 다시 읽고 디코딩하지 않게 합니다(2026-12-09, 58차 감사, R34). 종료 감시(<c>BgmGameEndMonitor</c>)도 <see cref="IsExhausted"/>를 보고
+        /// 15초를 다 기다리지 않고 원본 종료 시각으로 넘어갑니다.
+        /// </summary>
+        internal static void ApplyOutcome(BgmLoadOutcome outcome)
+        {
+            switch (outcome)
+            {
+                case BgmLoadOutcome.Injected:
+                    _bgmInjected = true;
+                    break;
+                case BgmLoadOutcome.GiveUp:
+                    if (_bgmAttemptCount < MaxAttemptCount)
+                        _bgmAttemptCount = MaxAttemptCount;
+                    break;
             }
         }
 
