@@ -9,6 +9,17 @@ using UnityEngine.Networking;
 
 namespace GRC2.Injectors
 {
+    /// <summary>BGM 한 번 읽기의 결과(2026-12-09, 58차 감사, R34). <see cref="BgmInjector"/>가 다시 시도할지 정합니다.</summary>
+    internal enum BgmLoadOutcome
+    {
+        /// <summary>주입했습니다.</summary>
+        Injected,
+        /// <summary>다시 시도할 만합니다(시간 초과, 매니저가 사라짐, 주입 중 예외).</summary>
+        RetryLater,
+        /// <summary>같은 파일을 다시 읽어도 같은 결과입니다(파일 없음·해석 실패·빈 클립·요청 생성 실패).</summary>
+        GiveUp
+    }
+
     /// <summary>
     /// BGM 파일 로딩 및 주입 로직을 담당하는 클래스
     /// </summary>
@@ -53,12 +64,13 @@ namespace GRC2.Injectors
         }
 
         /// <summary>
-        /// AudioClip을 로드하고 cBGMBeatManager에 주입합니다.
+        /// AudioClip을 로드하고 cBGMBeatManager에 주입합니다. 끝날 때 <paramref name="onOutcome"/>을 한 번 부릅니다(코루틴이 도중에 멈추면 부르지 않음).
+        /// 예전에는 해석할 수 없는 파일도 실패로만 끝나, 주입기가 같은 파일을 최대 10번 다시 읽고 디코딩했습니다(58차 감사, R34).
         /// </summary>
         public static IEnumerator LoadAndInjectAudioClip(
             string bgmFilePath,
             cBGMBeatManager bgmBeatManager,
-            Action<bool> setInjectedCallback)
+            Action<BgmLoadOutcome> onOutcome)
         {
             AbortActiveRequest();
 
@@ -81,6 +93,7 @@ namespace GRC2.Injectors
                     _activeRequest = null;
                 try { request?.Dispose(); } catch { }
                 ModLog.Warning($"[BgmLoader] BGM 요청 생성 오류: {ex.Message}", ex);
+                Report(onOutcome, BgmLoadOutcome.GiveUp);
                 yield break;
             }
 
@@ -95,16 +108,19 @@ namespace GRC2.Injectors
                 if (!request.isDone)
                 {
                     MelonLogger.Error($"[BgmLoader] BGM 로딩 타임아웃 (최대 {maxWaitSeconds:F1}초)");
+                    Report(onOutcome, BgmLoadOutcome.RetryLater);
                     yield break;
                 }
 
                 if (request.result == UnityWebRequest.Result.Success)
                 {
-                    InjectLoadedClip(request, bgmFilePath, bgmBeatManager, setInjectedCallback);
+                    Report(onOutcome, InjectLoadedClip(request, bgmFilePath, bgmBeatManager));
                 }
                 else
                 {
-                    MelonLogger.Warning($"[BgmLoader] BGM 로드 실패: {request.error}");
+                    // 로컬 파일 요청의 실패(파일 없음·해석 실패)는 다시 읽어도 같습니다.
+                    MelonLogger.Warning($"[BgmLoader] BGM 로드 실패({request.result}): {request.error} - 다시 시도하지 않습니다.");
+                    Report(onOutcome, BgmLoadOutcome.GiveUp);
                 }
             }
             finally
@@ -115,16 +131,21 @@ namespace GRC2.Injectors
             }
         }
 
-        private static void InjectLoadedClip(
+        private static void Report(Action<BgmLoadOutcome> onOutcome, BgmLoadOutcome outcome)
+        {
+            try { onOutcome?.Invoke(outcome); }
+            catch (Exception ex) { ModLog.Warning($"[BgmLoader] 결과 전달 실패: {ex.Message}", ex); }
+        }
+
+        private static BgmLoadOutcome InjectLoadedClip(
             UnityWebRequest request,
             string bgmFilePath,
-            cBGMBeatManager bgmBeatManager,
-            Action<bool> setInjectedCallback)
+            cBGMBeatManager bgmBeatManager)
         {
             if (bgmBeatManager == null)
             {
                 ModLog.Verbose("[BgmLoader] BGM 로딩 완료 시점에 cBGMBeatManager가 이미 파괴되어 주입을 건너뜁니다.");
-                return;
+                return BgmLoadOutcome.RetryLater;
             }
 
             AudioClip audioClip = null;
@@ -134,7 +155,9 @@ namespace GRC2.Injectors
                 audioClip = DownloadHandlerAudioClip.GetContent(request);
                 if (audioClip == null)
                 {
-                    return;
+                    // 예전에는 아무 로그 없이 돌아가 같은 파일을 다시 읽었습니다(R34).
+                    MelonLogger.Warning($"[BgmLoader] 오디오를 해석하지 못했습니다(.wav/.ogg/.mp3인지, 파일이 깨지지 않았는지 확인): {Path.GetFileName(bgmFilePath)}");
+                    return BgmLoadOutcome.GiveUp;
                 }
 
                 if (audioClip.samples <= 0 || audioClip.length <= 0f)
@@ -142,7 +165,7 @@ namespace GRC2.Injectors
                     UnityEngine.Object.Destroy(audioClip);
                     audioClip = null;
                     MelonLogger.Warning($"[BgmLoader] 빈 오디오 클립(0 샘플/길이)이라 주입을 건너뜁니다: {Path.GetFileName(bgmFilePath)}");
-                    return;
+                    return BgmLoadOutcome.GiveUp;
                 }
 
                 var fileName = Path.GetFileNameWithoutExtension(bgmFilePath);
@@ -182,14 +205,14 @@ namespace GRC2.Injectors
 
                 // 주입된 BGM 길이와 샘플 수로 게임 종료 시간 설정
                 BgmFinishTimeManager.SetFinishTime(audioClip.length, audioClip.samples);
-
-                setInjectedCallback?.Invoke(true);
+                return BgmLoadOutcome.Injected;
             }
             catch (Exception ex)
             {
                 if (!attached && audioClip != null)
                     UnityEngine.Object.Destroy(audioClip);
                 ModLog.Warning($"[BgmLoader] BGM 주입 실패: {ex.Message}", ex);
+                return BgmLoadOutcome.RetryLater; // 예전과 같이 다시 시도합니다(붙인 클립은 다음 시도의 ReleaseLoadedClip이 정리).
             }
         }
 
@@ -269,6 +292,7 @@ namespace GRC2.Injectors
             if (injectedClip == null)
             {
                 MelonLogger.Error("[BgmLoader] ✗ 주입 후 getAudioClip() 결과: null - 주입 실패 가능성");
+                RecordSetClipMismatch("null");
                 return;
             }
 
@@ -281,7 +305,18 @@ namespace GRC2.Injectors
             {
                 var clipNameForLog = string.IsNullOrEmpty(audioClip.name) ? fileName : audioClip.name;
                 MelonLogger.Warning($"[BgmLoader] ⚠ BGM 주입 불일치: 주입한 클립({clipNameForLog})과 다른 클립({injectedClipName})이 설정되어 있습니다.");
+                RecordSetClipMismatch("다른 클립");
             }
+        }
+
+        /// <summary>
+        /// <c>cBGMBeatManager.setClip</c> 직후 <c>cBGMBeatManager.getAudioClip</c>이 넣은 클립을 돌려주지 않으면, 게임 업데이트로 BGM 매니저의 클립 처리가
+        /// 바뀌었을 가능성이 큽니다(커스텀 곡이 원곡 BGM으로 나옴). 로그에만 두면 보고서가 통과로 보여 보고서에도 남깁니다(58차 감사, R34).
+        /// </summary>
+        private static void RecordSetClipMismatch(string observed)
+        {
+            Core.GameCompatibility.RecordRuntimeIssue("bgm-setclip-unverified",
+                $"[호환성] BGM을 넣은 뒤 cBGMBeatManager.getAudioClip이 넣은 클립 대신 {observed}을(를) 돌려줍니다 - 게임 업데이트로 BGM 매니저의 클립 처리가 바뀌었을 수 있습니다(HOOK_MAP.md).");
         }
     }
 }
