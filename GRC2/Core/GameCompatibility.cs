@@ -511,10 +511,134 @@ namespace GRC2.Core
         /// </summary>
         public const int ExpectedPatchedMethodCount = 47;
 
+        /// <summary>
+        /// 검증 빌드에서 Harmony가 패치하는 게임 메서드의 <c>형식.메서드</c> 이름(서수 정렬, 52차 감사, R29). 길이는 <see cref="ExpectedPatchedMethodCount"/>와 같고
+        /// <c>AuditRound52Tests</c>가 모드의 실제 패치 대상과 맞춥니다. 예전 시작 점검은 "47개보다 n개 적다"만 알려, 게임 업데이트 뒤 어느 훅이 빠졌는지
+        /// 로그 수천 줄에서 찾아야 했습니다. 이제 빠진 이름을 보고서 문제 줄에 바로 적습니다. 훅을 넣거나 빼면 이 목록과 개수를 같이 고칩니다.
+        /// </summary>
+        internal static readonly string[] ExpectedPatchedMethods =
+        {
+            "Application.isDLCEnable",
+            "MusicData.getArrangerText",
+            "MusicData.getArtistText",
+            "MusicData.getCDTitleText",
+            "MusicData.getComposerText",
+            "MusicData.getGameTitleText",
+            "MusicData.getLylicistText",
+            "MusicData.getNoteCreaterText",
+            "SteamAPI.Init",
+            "SteamAPI.RestartAppIfNecessary",
+            "SteamAPI.RunCallbacks",
+            "SteamAPI.Shutdown",
+            "SteamApps.BIsDlcInstalled",
+            "SteamApps.GetCurrentGameLanguage",
+            "TMP_Text.set_text",
+            "Text.set_text",
+            "cDlcDirector.Initialize",
+            "cDlcDirector.IsNotYetPurchased",
+            "cFairyModeNotesManager.countAllJudgeNum",
+            "cFairyModeNotesManager.createAllNote",
+            "cFairyModeNotesManager.setIsAutoPlay",
+            "cMusicSelectArtWork.requestSetArtworkSprite",
+            "cMusicSelectArtWorkManager.requestSetMusicData",
+            "cMusicSelectPreMusicStartWindowManager.updateDispParam",
+            "cMusicSelectSceneSelectingMusicUI.setDispMusicData",
+            "cMusicSelectSceneUIUpdater.backToPreScreen",
+            "cMusicSelectSceneUIUpdater.coOpenPreMusicStartWindow",
+            "cMusicSelectSceneUIUpdater.initalizeForFirstScreen",
+            "cMusicSelectSceneUIUpdater.initializePreDataLoad",
+            "cMusicSelectSceneUIUpdater.noticeChangedMusic",
+            "cMusicSelectSceneUIUpdater.setCurrentSelectDataToGameData",
+            "cMusicSelectSceneUIUpdater.startRythmGame",
+            "cMusicSelectScrollView.doFilterMusicList",
+            "cMusicSelectScrollView.initializeMusicDataByDefault",
+            "cMusicSelectSortAndFilterUIWindowManager.requestOpenWindow",
+            "cNotecWorkBase.getNoteSpeed",
+            "cNotecWorkBase.onJudgeMent",
+            "cNotecWorkBase.simulate",
+            "cPlayMovieSceneManager.requestPlay",
+            "cRythmGameManager.coMonitorGameEnd",
+            "cRythmGameResultSceneUpdater.coLoadAssets",
+            "cRythmGameResultSceneUpdater.coUpdateResultAnim",
+            "cRythmGameResultSceneUpdater.initializePreFade",
+            "sAddressableDirector.isNotYetPurchased",
+            "sAddressableDirector.isUsableDlc",
+            "sSaveDataDirector.requestGameDataSaveToFile",
+            "soRythmGameMusicDataMap.getIsUsableMusicID",
+        };
+
         /// <summary>SceneDetector가 Harmony 적용 뒤 기록한 실제 패치 메서드 수. 세지 못했으면 null.</summary>
         public static int? PatchedMethodCount { get; private set; }
 
+        private static readonly List<string> _patchedMethodNames = new List<string>();
+
+        /// <summary>실제로 패치된 게임 메서드의 <c>형식.메서드</c> 이름(서수 정렬). <see cref="RecordPatchedMethods"/> 전에는 비어 있습니다.</summary>
+        public static IReadOnlyList<string> PatchedMethodNames => _patchedMethodNames;
+
         public static void RecordPatchedMethodCount(int count) => PatchedMethodCount = count;
+
+        /// <summary>Harmony가 실제로 패치한 메서드 목록을 이름과 수로 기록합니다(R29). null이면 아무것도 바꾸지 않습니다.</summary>
+        public static void RecordPatchedMethods(IEnumerable<System.Reflection.MethodBase> methods)
+        {
+            if (methods == null)
+                return;
+            _patchedMethodNames.Clear();
+            foreach (var method in methods)
+                _patchedMethodNames.Add(FormatPatchedMethod(method));
+            _patchedMethodNames.Sort(StringComparer.Ordinal);
+            PatchedMethodCount = _patchedMethodNames.Count;
+        }
+
+        /// <summary>HOOK_MAP과 같은 <c>형식.메서드</c> 표기(중첩·네임스페이스 없이 선언 형식의 짧은 이름).</summary>
+        internal static string FormatPatchedMethod(System.Reflection.MethodBase method)
+        {
+            if (method == null)
+                return "?";
+            return (method.DeclaringType?.Name ?? "?") + "." + method.Name;
+        }
+
+        /// <summary>
+        /// <paramref name="expected"/>에 있지만 <paramref name="actual"/>에 없는 이름(서수 정렬). 같은 이름이 여러 번이면 개수까지 비교합니다
+        /// (오버로드 둘을 모두 패치하는 경우 하나만 빠져도 잡음).
+        /// </summary>
+        internal static List<string> FindMissingPatchedMethods(IEnumerable<string> expected, IEnumerable<string> actual)
+        {
+            var remaining = new Dictionary<string, int>(StringComparer.Ordinal);
+            if (actual != null)
+            {
+                foreach (var name in actual)
+                {
+                    if (name == null)
+                        continue;
+                    remaining.TryGetValue(name, out int n);
+                    remaining[name] = n + 1;
+                }
+            }
+
+            var missing = new List<string>();
+            if (expected == null)
+                return missing;
+            foreach (var name in expected)
+            {
+                if (name == null)
+                    continue;
+                if (remaining.TryGetValue(name, out int n) && n > 0)
+                    remaining[name] = n - 1;
+                else
+                    missing.Add(name);
+            }
+            missing.Sort(StringComparer.Ordinal);
+            return missing;
+        }
+
+        /// <summary>빠진 훅 이름으로 만든 문제 문구. 빠진 것이 없으면 null.</summary>
+        internal static string DescribeMissingPatchedMethods(IReadOnlyList<string> missing)
+        {
+            if (missing == null || missing.Count == 0)
+                return null;
+            return $"[호환성] 패치되지 않은 훅 대상 {missing.Count}개: {string.Join(", ", missing)} - " +
+                "대상 메서드가 사라졌거나 이름·시그니처가 바뀌었습니다(HOOK_MAP.md에서 이 이름을 찾으세요).";
+        }
 
         /// <summary>패치 수 판정: 기대보다 적으면 문제 문구, 같거나 많으면 null(많은 것은 참고만).</summary>
         internal static string DescribePatchedMethodShortfall(int? actual, int expected)
@@ -597,8 +721,15 @@ namespace GRC2.Core
             RunStep("패치된 메서드 수", () =>
             {
                 report.PatchedMethods = PatchedMethodCount;
+                report.SetPatchedMethodNames(_patchedMethodNames);
+                // 이름 목록이 있으면 빠진 훅을 이름으로 적습니다(R29). 목록을 못 얻은 경우에만 예전 개수 문구를 씁니다.
+                string missingNames = _patchedMethodNames.Count > 0
+                    ? DescribeMissingPatchedMethods(FindMissingPatchedMethods(ExpectedPatchedMethods, _patchedMethodNames))
+                    : null;
                 string shortfall = DescribePatchedMethodShortfall(PatchedMethodCount, ExpectedPatchedMethodCount);
-                if (shortfall != null)
+                if (missingNames != null)
+                    Problem(true, missingNames);
+                else if (shortfall != null)
                     Problem(true, shortfall);
                 else if (PatchedMethodCount.HasValue && PatchedMethodCount.Value > ExpectedPatchedMethodCount)
                     report.AddNote($"패치된 게임 메서드 {PatchedMethodCount.Value}개(검증 {ExpectedPatchedMethodCount}개보다 많음 - 훅을 새로 넣고 기대값을 고치지 않았을 수 있음)");
