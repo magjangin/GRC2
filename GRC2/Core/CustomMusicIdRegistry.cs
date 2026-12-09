@@ -162,11 +162,21 @@ namespace GRC2.Core
 
             if (result.Skipped.Count > 0)
             {
-                MelonLogger.Warning($"[MusicID] 커스텀 MusicID({Start}~{End})가 모자라 {result.Skipped.Count}곡을 건너뜁니다: " +
-                    string.Join(", ", result.Skipped.Take(10)) + (result.Skipped.Count > 10 ? " …" : ""));
+                string message = DescribeSkipped(Start, End, result.Skipped);
+                MelonLogger.Warning(message);
+                // 범위는 게임의 원본 곡 수·UNIQUE_TOP에서 계산하므로, 게임 업데이트로 범위가 줄어도 이렇게 보입니다(61차 감사, R37).
+                GameCompatibility.RecordRuntimeIssue("custom-musicid-exhausted", "[호환성] " + message);
             }
 
             return result;
+        }
+
+        /// <summary>커스텀 MusicID가 모자라 건너뛴 곡을 알리는 문구(앞 10곡까지)입니다(61차 감사, R37).</summary>
+        internal static string DescribeSkipped(int start, int end, IReadOnlyList<string> skipped)
+        {
+            int count = skipped?.Count ?? 0;
+            string names = count == 0 ? "" : ": " + string.Join(", ", skipped.Take(10)) + (count > 10 ? " …" : "");
+            return $"[MusicID] 커스텀 MusicID({start}~{end})가 모자라 {count}곡을 건너뜁니다{names}";
         }
 
         /// <summary>
