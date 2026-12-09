@@ -25,6 +25,9 @@ namespace GRC2.Core
             new RecentKeys(MaxCachedArtwork, StringComparer.OrdinalIgnoreCase);
         private static readonly Dictionary<string, List<Action<Sprite>>> PendingArtworkCallbacks =
             new Dictionary<string, List<Action<Sprite>>>(StringComparer.OrdinalIgnoreCase);
+        /// <summary>해석하지 못한 이미지와 그때의 수정 시각(60차 감사, R36). 파일이 바뀔 때까지 다시 읽지 않습니다.</summary>
+        private static readonly Dictionary<string, DateTime> FailedArtworkWriteTimeUtc =
+            new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
 
         private static Sprite customArtworkSprite;
         private static bool isCustomChartSelected;
@@ -49,6 +52,9 @@ namespace GRC2.Core
                 return;
             }
 
+            if (IsKnownBadArtwork(normalizedPath))
+                return;
+
             Texture2D texture = null;
             bool ownershipTransferred = false;
             try
@@ -58,6 +64,8 @@ namespace GRC2.Core
                 // CPU 측 비압축 픽셀 버퍼를 즉시 해제해 RAM 점유를 줄입니다(비동기 경로와 동일).
                 if (!texture.LoadImage(imageData, true))
                 {
+                    // 예전에는 로그 없이 돌아가 같은 이미지를 고를 때마다 다시 읽었습니다(R36).
+                    MarkArtworkFailed(normalizedPath, "이미지를 해석하지 못했습니다(PNG/JPG인지, 파일이 깨지지 않았는지 확인)");
                     return;
                 }
 
@@ -100,6 +108,10 @@ namespace GRC2.Core
                 onLoaded?.Invoke(cachedSprite);
                 return;
             }
+
+            // 깨진 이미지가 있는 곡을 오갈 때마다 디스크 읽기·디코딩·경고를 되풀이하지 않습니다(R36).
+            if (IsKnownBadArtwork(normalizedPath))
+                return;
 
             if (PendingArtworkCallbacks.TryGetValue(
                 normalizedPath,
@@ -243,7 +255,16 @@ namespace GRC2.Core
                                         loadedSprite = CreateArtworkSprite(imagePath, texture);
                                         CacheArtwork(imagePath, loadedSprite);
                                     }
+                                    else
+                                    {
+                                        MarkArtworkFailed(imagePath, "이미지를 해석하지 못했습니다(빈 텍스처)");
+                                    }
                                 }
+                            }
+                            else if (request.result == UnityWebRequest.Result.DataProcessingError)
+                            {
+                                // 해석 실패는 다시 읽어도 같습니다. 파일 없음·잠김(ConnectionError)은 일시적일 수 있어 기억하지 않습니다.
+                                MarkArtworkFailed(imagePath, $"이미지를 해석하지 못했습니다({request.error})");
                             }
                             else
                             {
@@ -255,6 +276,7 @@ namespace GRC2.Core
                         {
                             ModLog.Warning(
                                 $"[CustomAssetManager] 비동기 아트워크 디코딩 실패 ({Path.GetFileName(imagePath)}): {ex.Message}", ex);
+                            MarkArtworkFailed(imagePath, null);
                         }
                     }
                 }
@@ -306,6 +328,7 @@ namespace GRC2.Core
 
             ArtworkCache[path] = sprite;
             ArtworkCacheWriteTimeUtc[path] = GetWriteTimeUtcOrMin(path);
+            FailedArtworkWriteTimeUtc.Remove(path);
             string evicted = ArtworkCacheOrder.Touch(path);
             if (evicted != null)
             {
@@ -317,6 +340,37 @@ namespace GRC2.Core
         private static void SelectArtwork(Sprite sprite)
         {
             customArtworkSprite = sprite;
+        }
+
+        /// <summary>
+        /// 해석하지 못한 이미지인지 봅니다. 그때와 수정 시각이 같으면 true, 파일을 고쳤으면(시각이 바뀜) 기록을 지우고 false입니다
+        /// (2026-12-09, 60차 감사, R36). 수정 시각을 읽지 못하면 기억하지 않은 것으로 봅니다.
+        /// </summary>
+        internal static bool IsKnownBadArtwork(string normalizedPath)
+        {
+            if (string.IsNullOrEmpty(normalizedPath) ||
+                !FailedArtworkWriteTimeUtc.TryGetValue(normalizedPath, out DateTime failedAt))
+                return false;
+
+            DateTime now = GetWriteTimeUtcOrMin(normalizedPath);
+            if (failedAt != DateTime.MinValue && failedAt == now)
+                return true;
+
+            FailedArtworkWriteTimeUtc.Remove(normalizedPath);
+            return false;
+        }
+
+        /// <summary>해석하지 못한 이미지를 기억하고, 처음 한 번만 경고합니다(<paramref name="reason"/>가 null이면 경고는 부르는 쪽이 이미 남김).</summary>
+        internal static void MarkArtworkFailed(string normalizedPath, string reason)
+        {
+            if (string.IsNullOrEmpty(normalizedPath))
+                return;
+
+            DateTime writeTime = GetWriteTimeUtcOrMin(normalizedPath);
+            bool isNew = !FailedArtworkWriteTimeUtc.TryGetValue(normalizedPath, out DateTime previous) || previous != writeTime;
+            FailedArtworkWriteTimeUtc[normalizedPath] = writeTime;
+            if (isNew && reason != null)
+                MelonLogger.Warning($"[CustomAssetManager] {reason}: {Path.GetFileName(normalizedPath)} - 파일을 고칠 때까지 다시 읽지 않습니다.");
         }
 
         private static void CompleteArtworkRequest(string path, Sprite sprite)
