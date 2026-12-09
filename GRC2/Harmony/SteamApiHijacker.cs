@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using HarmonyLib;
 using IntiCreates;
@@ -176,35 +178,89 @@ namespace GRC2.Harmony
                 if (!Directory.Exists(dataAddonPath))
                 {
                     MelonLogger.Warning($"[SteamApiHijacker] DataAddon folder not found at: {dataAddonPath}");
+                    // 게임 업데이트로 DLC 폴더 이름·위치가 바뀌어도 이렇게 보입니다. 로그에만 두면 보고서가 통과로 보입니다(56차 감사, R32).
+                    Core.GameCompatibility.RecordRuntimeIssue("dlc-dataaddon-missing",
+                        $"[호환성] DLC 폴더(DataAddon)가 없어 DLC를 하나도 등록하지 못했습니다: {dataAddonPath} - DLC 곡이 보이지 않거나 불러오다 실패할 수 있습니다.");
                     return;
                 }
 
-                foreach (string dir in Directory.GetDirectories(dataAddonPath))
+                var folders = SelectDlcFolders(Directory.GetDirectories(dataAddonPath));
+                var registered = new List<int>(folders.Count);
+                foreach (var folder in folders)
                 {
                     // 폴더 하나가 실패해도 나머지 DLC 등록은 계속합니다(H6).
                     try
                     {
-                        string dirName = Path.GetFileName(dir);
-                        if (!int.TryParse(dirName, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int index))
-                        {
-                            ModLog.Verbose($"[SteamApiHijacker]   -> 숫자가 아닌 폴더는 건너뜁니다: {dirName}");
-                            continue;
-                        }
-
-                        string fullPath = Path.GetFullPath(dir);
-                        dlcList[index] = new cDlcDirector.cDlcInfo { mMountPath = fullPath };
-                        ModLog.Verbose($"[SteamApiHijacker]   -> Detected & Populated DLC {index}: {fullPath}");
+                        string fullPath = Path.GetFullPath(folder.Value);
+                        dlcList[folder.Key] = new cDlcDirector.cDlcInfo { mMountPath = fullPath };
+                        registered.Add(folder.Key);
+                        ModLog.Verbose($"[SteamApiHijacker]   -> Detected & Populated DLC {folder.Key}: {fullPath}");
                     }
                     catch (Exception ex)
                     {
-                        ModLog.Error($"[SteamApiHijacker] DLC 폴더 등록 실패 ({dir}): {ex.Message}", ex);
+                        ModLog.Error($"[SteamApiHijacker] DLC 폴더 등록 실패 ({folder.Value}): {ex.Message}", ex);
                     }
                 }
+
+                if (registered.Count == 0)
+                {
+                    MelonLogger.Warning($"[SteamApiHijacker] DataAddon에 번호 폴더(1, 2, …)가 없어 DLC를 하나도 등록하지 못했습니다: {dataAddonPath}");
+                    Core.GameCompatibility.RecordRuntimeIssue("dlc-none-registered",
+                        $"[호환성] DLC 폴더(DataAddon)에 번호 폴더가 없어 DLC를 하나도 등록하지 못했습니다: {dataAddonPath}");
+                    return;
+                }
+
+                MelonLogger.Msg($"[SteamApiHijacker] DLC {registered.Count}개 등록: {string.Join(", ", registered)}");
             }
             catch (Exception ex)
             {
-                MelonLogger.Error($"[SteamApiHijacker] cDlcDirector.Initialize Postfix error: {ex}");
+                ModLog.Error($"[SteamApiHijacker] cDlcDirector.Initialize Postfix error: {ex}", ex);
             }
+        }
+
+        /// <summary>
+        /// DataAddon 아래 폴더에서 DLC 번호 폴더를 골라 번호 순으로 돌려줍니다(2026-12-09, 56차 감사, R32).
+        /// 숫자가 아닌 이름(부호·공백·소수점 포함)은 건너뜁니다. 번호가 같은 폴더가 여럿이면(<c>7</c>과 <c>007</c>) 게임이 쓰는 이름(<c>DataAddon/{번호}</c>)을,
+        /// 그래도 여럿이면 서수 순으로 앞선 이름을 고릅니다. 예전에는 <c>Directory.GetDirectories</c> 순서대로 덮어써, 어느 폴더가 남을지 정해져 있지 않았습니다.
+        /// </summary>
+        internal static List<KeyValuePair<int, string>> SelectDlcFolders(IEnumerable<string> directories)
+        {
+            var chosen = new SortedDictionary<int, string>();
+            if (directories == null)
+                return new List<KeyValuePair<int, string>>();
+
+            foreach (string dir in directories)
+            {
+                string name = DlcFolderName(dir);
+                if (name.Length == 0 || !int.TryParse(name, NumberStyles.None, CultureInfo.InvariantCulture, out int index))
+                {
+                    if (name.Length > 0)
+                        ModLog.Verbose($"[SteamApiHijacker]   -> 숫자가 아닌 폴더는 건너뜁니다: {name}");
+                    continue;
+                }
+
+                if (!chosen.TryGetValue(index, out string existing) || IsPreferredDlcFolder(name, DlcFolderName(existing), index))
+                    chosen[index] = dir;
+            }
+
+            return new List<KeyValuePair<int, string>>(chosen);
+        }
+
+        private static string DlcFolderName(string dir)
+        {
+            if (string.IsNullOrEmpty(dir))
+                return string.Empty;
+            return Path.GetFileName(dir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) ?? string.Empty;
+        }
+
+        private static bool IsPreferredDlcFolder(string candidate, string existing, int index)
+        {
+            string canonical = index.ToString(CultureInfo.InvariantCulture);
+            bool candidateCanonical = string.Equals(candidate, canonical, StringComparison.Ordinal);
+            bool existingCanonical = string.Equals(existing, canonical, StringComparison.Ordinal);
+            if (candidateCanonical != existingCanonical)
+                return candidateCanonical;
+            return string.CompareOrdinal(candidate, existing) < 0;
         }
 
         [HarmonyPatch(typeof(SteamAPI), "RestartAppIfNecessary")]
