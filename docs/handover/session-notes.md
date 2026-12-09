@@ -10,15 +10,19 @@
 
 ### 7.1 상시 메모 (작업 전에 읽을 것)
 
-- 작업 전 `tools\check_game_version.ps1`로(또는 [environment-and-hooks.md](environment-and-hooks.md) 1절의 Build ID와 현재 설치본 `.acf`의 `buildid`를 직접) 비교한다. 2026-11-24 기준 Build ID·MVID·MelonLoader 0.7.3·Unity 2021.3.31f1 모두 같음(이후 `release.ps1`이 릴리스마다 다시 확인 — 2026-12-09 v0.9.44까지 "기준 빌드와 같습니다", 다르면 `-Publish`가 멈춤). 다르면 **[업데이트_대응_가이드.md](../../GRC%20리드미/maintenance/업데이트_대응_가이드.md)** 순서를 따른다(테스트 → 훅 시그니처 확인 → 기준 빌드 갱신).
-- `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-09 65차 감사 후 게임 PC 기준 702개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
+- 작업 전 `tools\check_game_version.ps1`로(또는 [environment-and-hooks.md](environment-and-hooks.md) 1절의 Build ID와 현재 설치본 `.acf`의 `buildid`를 직접) 비교한다. 2026-11-24 기준 Build ID·MVID·MelonLoader 0.7.3·Unity 2021.3.31f1 모두 같음(이후 `release.ps1`이 릴리스마다 다시 확인 — 2026-12-09 v0.9.45까지 "기준 빌드와 같습니다", 다르면 `-Publish`가 멈춤). 다르면 **[업데이트_대응_가이드.md](../../GRC%20리드미/maintenance/업데이트_대응_가이드.md)** 순서를 따른다(테스트 → 훅 시그니처 확인 → 기준 빌드 갱신).
+- `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-09 66차 감사 후 게임 PC 기준 706개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
 - 릴리즈: `GRC2/Properties/AssemblyInfo.cs`(AssemblyVersion·AssemblyFileVersion·MelonInfo)와 `CHANGELOG.md` 최상단 `## [버전]`을 같이 올리고 main에 머지한 뒤 `.\tools\release.ps1 -Publish -Deploy`(게시 + `hwa` 사본 `Mods\` 배포·해시 확인, 게임이 꺼져 있어야 함, [build-and-release.md](build-and-release.md)). 첨부는 `GRC2.dll` 하나. 버전 표기(AGENTS.md·README.md·environment-and-hooks.md 타임라인·CHANGELOG·아래 7.2 맨 위 항목)는 `AuditRound40Tests`가 AssemblyInfo와 같은지 검사한다.
-- **다음 인게임 확인 목록(2026-12-06~09 연속 감사 32~65차, v0.9.11~v0.9.44 — 모두 빌드·테스트·게시·`hwa` 사본 배포까지만 했고 게임은 켜지 않았다):**
+- **다음 인게임 확인 목록(2026-12-06~09 연속 감사 32~66차, v0.9.11~v0.9.45 — 모두 빌드·테스트·게시·`hwa` 사본 배포까지만 했고 게임은 켜지 않았다):**
   ① 시작 로그 `[호환성] 점검 통과 (필드 51개, 상수 37개, 씬 7개, …)`와 `패치된 게임 메서드 47개`(숫자는 위 테스트 줄이 최신) ② 커스텀 곡을 결과 화면까지 —
   BGA가 BGM에 맞는지, `cBGMBeatManager에서 BGM 오디오를 얻지 못해` 줄이 **없는지**(있으면 R25 대체 경로로 돈 것) ③ 게임을 켠 채 hwa에 곡 폴더를 추가하고
   곡 선택에 다시 들어가 `[AlbumManager] 폴더 n개 중 바뀐 1개만 다시 읽었습니다`와 새 곡 표시(P42) ④ 롱노트 모드(LNTYPE 1)·`#LNOBJ`·`#SWITCH` 차트를 넣었다면
   `롱노트 … 홀드로 바꿨습니다` 로그와 홀드 판정·길이(E8·E9·E4b) ⑤ `savecustomkey/config.txt`에 줄 끝 주석을 달아도 `[CustomKeySettings] 로드 완료` 값이 맞는지(H3b). ⑥ `UserData\GRC2\compat_report.txt`가 생기고 `verdict=pass`·`patched_methods=47`인지, 그 뒤 `check_game_version.ps1`이 `[참고] 마지막 게임 실행 … 통과`를 보여 주는지(R27). ⑦ 커스텀 곡을 한 판 친 뒤 보고서의 `runtime_issues=0`인지(R28). ⑧ 44.1kHz BGM 곡을 고르면 플레이 시작 때 화면 위쪽에 빨간 샘플레이트 경고가 8초 뜨는지(B1b).
+  ⑨ 시작 로그 `DLC 7개 등록: 1, 2, 3, 4, 5, 6, 7`(R32) ⑩ 깨진 이미지(예: 이름만 .png인 텍스트 파일)를 아트워크로 둔 곡을 두 번 골라도 `이미지를 해석하지 못했습니다` 경고가 한 번뿐인지(R36) ⑪ `savecustomkey/config.txt`에 오타 키(예: `NoteSpeedChaoss=1`)를 넣으면 `(NoteSpeedChaos을(를) 쓰려던 것이면 이름을 고치세요)` 경고가 나오는지(R33) ⑫ 플레이 뒤 `check_game_version.ps1`의 `[실행 중]` 아래에 가이드 표 안내 줄(R41).
   확인한 항목은 7.2의 해당 회차에 "인게임 확인함"을 적고 이 목록에서 지운다.
+- **새 테스트 클래스에는 정적 생성자가 필요 없다**(64차, R40): 게임 어셈블리 해석기·MelonLogger 대리자는 `TestModuleInitializer`가 등록한다. 비공개 메서드 시그니처를 바꾸면 리플렉션으로 부르는 옛 테스트를 `GetMethod("이름"`으로 찾는다(57차).
+- **새 `GameCompatibility.RecordRuntimeIssue` 키를 만들면** 업데이트 가이드의 "보고서 `[실행 중]` 항목 표"에 한 줄 넣는다(`AuditRound63Tests`가 양쪽 대조, 63차 R39). 훅을 더하거나 지우면 `GameCompatibility.ExpectedPatchedMethods`와 HOOK_MAP을 같이 고친다.
+- **CRLF 파일은 `sed -i`로 고치지 않는다**(62·63차): CR이 지워진다. [dead-ends.md](dead-ends.md) 맨 아래 참고.
 - **사용자가 알고 있는 버그는 바로 [알려진_문제.md](../../GRC%20리드미/maintenance/알려진_문제.md)에 적는다.** 2026-11-24에 "결과 화면 한자 □"와 "플레이 시작 렉"이 오래전부터 있던 버그인데 어느 문서에도 없어 다음 세션이 몰랐다(L절).
 - **다음 할 일(L2, 결과 화면 □):** TMP는 `麦`·`盖`를 fallback(msyh)으로 그렸다고 답하는데 화면은 속이 빈 □. 패딩 비율 불일치는 번들 대조로 배제했다(알려진_문제 L2). `savecustomkey/config.txt`에 `VerboseLog=1`을 켜고 커스텀 곡을 결과 화면까지 플레이하면 `[결과 화면 진단]` 줄과 `UserData/GRC2/result_screen_last.png`가 남는다(v0.8.4부터 `VerboseLog=1` 게이트) → 원인을 고치고 `ResultScreenDiagnostics`와 `ResultSceneUpdaterPatch`의 호출 한 줄을 지운다. 게임 자동 조작은 사용자가 PC를 쓰지 않을 때만(`um win drive … idle`로 확인) 한다 — 2026-11-25 세션은 사용자가 PC 사용 중이라 하지 않았다.
 - 인게임 UI 조사는 `H:\source\repos\UnityInfoMCP`의 `UnityInfoBridge.MelonLoader.Mono.dll`(Release_MelonLoader_Mono, 포트 16001)을 게임 `Mods\`에 잠깐 넣어 했다(빌드는 저장소 복사본 + 루트 `version.txt` 필요). 확인이 끝나면 반드시 빼 둔다(2026-12-02 제거함 — 이 DLL은 게임이 켜진 채 지워졌지만, `GRC2.dll` 교체는 게임이 잠가서 종료 후에만 됐다).
@@ -27,6 +31,7 @@
 
 ### 7.2 회차별 기록 (최신이 위)
 
+- **2026-12-09 v0.9.45(66차 감사): 52~66차 연속 감사(15회) 마무리와 인수인계 문서 최신화(R42).** `GRC 리드미/archive` 옛 문서의 깨진 링크 14개를 고치고 `AuditRound16Tests`의 링크 검사에서 archive 제외를 없앴다. AGENTS.md 상시 규칙 7, 7.1의 인게임 확인 ⑨~⑫와 작업 메모, dead-ends(`sed -i` CR 삭제, 클래스별 해석기 등록), rationale(R36·R39), build-and-release(R38·R41)를 고쳤다. 이번 연속 감사(v0.9.31~v0.9.45)의 요점: 보고서 `[실행 중]` 키 12개+접두사 2개와 가이드 표(R39), 퍼즈 테스트(F6)와 역순 페어리(R31), 테스트 독립·병렬화(R40). 빌드(경고 0)·테스트(706개)·게시·배포, **인게임 실행은 안 했다 — 7.1 목록 ①~⑫가 다음 인게임 확인 대상.**
 - **2026-12-09 v0.9.44(65차 감사): 버전 점검의 보고서 요약(R41).** `tools/check_game_version.ps1`의 `Show-ReportSection`이 `[문제]`·`[실행 중]` 앞 5줄 뒤에 "외 n건"을 붙이고 `[실행 중]`에 업데이트 가이드 표를 안내한다. `SceneDetector.OnUpdate`·`SceneDetector.OnGUI`·HUD·일시정지 입력의 매 프레임 비용과 `ModLog` 억제 키(씬 이름만 붙음)는 확인만 했다. 주의: 역슬래시가 많은 `.ps1`은 heredoc 파이썬 치환이 원문을 못 찾았다 — Edit 도구로 고친다. 빌드(경고 0)·테스트(702개)·게시·배포, **인게임 실행은 안 했다.**
 - **2026-12-09 v0.9.43(64차 감사): 테스트 인프라(R40).** `TestModuleInitializer`(net472용 `ModuleInitializerAttribute`를 테스트 프로젝트에 정의)가 해석기·MelonLogger 대리자를 DLL이 처음 쓰일 때 등록한다 — **새 테스트 클래스에 정적 생성자가 필요 없다.** 정적 생성자가 없던 25개 클래스가 다른 클래스 덕에만 통과하던 순서 의존(`AuditRound16Tests` 단독 실행 3개 실패)을 없앴고, 테스트 파일을 하나씩 따로 돌려 확인했다. 퍼즈는 `AuditRound55Tests.MakeCharts`(시드 고정)·`AuditRound55Tests.RunParallel`로 병렬화해 전체 테스트가 14초 → 7초. 빌드(경고 0)·테스트(699개)·게시·배포, **인게임 실행은 안 했다.**
 - **2026-12-09 v0.9.42(63차 감사): 업데이트 문서 대조(R39).** [업데이트_대응_가이드.md](../../GRC%20리드미/maintenance/업데이트_대응_가이드.md)에 "보고서 `[실행 중]` 항목 표"를 넣고, `AuditRound63Tests`가 코드의 `RecordRuntimeIssue` 키와 표를 양쪽으로 대조한다(이어 붙이는 키는 `접두사:` 꼴). HOOK_MAP이 `GameCompatibility.ExpectedPatchedMethodCount`개 패치 대상을 모두 `형식.메서드`로 다루는지도 고정했다. 주의: Git Bash `sed -i`는 CRLF 파일의 CR을 지우므로 문서·스크립트는 python으로 고친다. 빌드(경고 0)·테스트(694개)·게시·배포, **인게임 실행은 안 했다.**
