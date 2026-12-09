@@ -86,7 +86,7 @@ namespace GRC2.Harmony
                 catch (Exception ex)
                 {
                     _panelAlbum = null;
-                    Helpers.ModLog.WarningThrottled("credit-panel-prefix", $"[CreditTextPatch] 패널 앨범 조회 오류: {ex.Message}");
+                    Helpers.ModLog.WarningThrottled("credit-panel-prefix", $"[CreditTextPatch] 패널 앨범 조회 오류: {ex.Message}", ex);
                 }
             }
 
@@ -104,7 +104,7 @@ namespace GRC2.Harmony
                 }
                 catch (Exception ex)
                 {
-                    Helpers.ModLog.WarningThrottled("credit-panel-finalizer", $"[CreditTextPatch] 패널 상태 정리 오류: {ex.Message}");
+                    Helpers.ModLog.WarningThrottled("credit-panel-finalizer", $"[CreditTextPatch] 패널 상태 정리 오류: {ex.Message}", ex);
                 }
             }
         }
@@ -149,7 +149,7 @@ namespace GRC2.Harmony
                 }
                 catch (Exception ex)
                 {
-                    Helpers.ModLog.WarningThrottled("credit-getter", $"[CreditTextPatch] 크레딧 교체 오류 ({__originalMethod?.Name}): {ex.Message}");
+                    Helpers.ModLog.WarningThrottled("credit-getter", $"[CreditTextPatch] 크레딧 교체 오류 ({__originalMethod?.Name}): {ex.Message}", ex);
                     return true;
                 }
             }

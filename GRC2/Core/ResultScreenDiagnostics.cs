@@ -66,7 +66,7 @@ namespace GRC2.Core
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"{Prefix} 실패: {ex.Message}");
+                Helpers.ModLog.Warning($"{Prefix} 실패: {ex.Message}", ex);
             }
         }
 

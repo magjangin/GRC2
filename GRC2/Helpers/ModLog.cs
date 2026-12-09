@@ -61,7 +61,52 @@ namespace GRC2.Helpers
                 MelonLogger.Warning(count == 1 ? message : $"{message} (같은 경고 {count}회째, 사이 생략)");
         }
 
-        /// <summary><see cref="WarningThrottled"/>의 판정. 횟수를 올리고, 1 또는 10의 거듭제곱 번째면 true.</summary>
+        /// <summary>
+        /// <see cref="WarningThrottled(string, string)"/>와 같고, <paramref name="ex"/>가 게임 업데이트의 신호(사라진 멤버·형식)면 호환성 보고서
+        /// <c>[실행 중]</c> 절에도 남깁니다(54차 감사, R30b). 기록은 경고를 생략하는 회차에도 하며(같은 키·메시지는 한 번), 무엇을 던져도 로깅은 계속합니다.
+        /// </summary>
+        public static void WarningThrottled(string key, string message, Exception ex)
+        {
+            RecordUpdateSignal(key, ex);
+            WarningThrottled(key, message);
+        }
+
+        /// <summary>경고 한 줄과 함께, <paramref name="ex"/>가 게임 업데이트의 신호면 보고서에도 남깁니다(54차 감사, R30b). 위치는 문구 앞의 <c>[태그]</c>입니다.</summary>
+        public static void Warning(string message, Exception ex)
+        {
+            RecordUpdateSignal(TagOf(message), ex);
+            MelonLogger.Warning(message);
+        }
+
+        /// <summary>오류 한 줄과 함께, <paramref name="ex"/>가 게임 업데이트의 신호면 보고서에도 남깁니다(54차 감사, R30b).</summary>
+        public static void Error(string message, Exception ex)
+        {
+            RecordUpdateSignal(TagOf(message), ex);
+            MelonLogger.Error(message);
+        }
+
+        /// <summary>문구 맨 앞의 <c>[태그]</c>(없으면 null). 보고서 기록의 위치로 씁니다.</summary>
+        internal static string TagOf(string message)
+        {
+            if (string.IsNullOrEmpty(message) || message[0] != '[')
+                return null;
+            int end = message.IndexOf(']');
+            return end > 0 ? message.Substring(0, end + 1) : null;
+        }
+
+        private static void RecordUpdateSignal(string context, Exception ex)
+        {
+            if (ex == null)
+                return;
+            try { InvokeRecordUpdateSignal(context, ex); }
+            catch { }
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void InvokeRecordUpdateSignal(string context, Exception ex) =>
+            GameCompatibility.RecordExceptionIfUpdateSignal(context, ex);
+
+        /// <summary><see cref="WarningThrottled(string, string)"/>의 판정. 횟수를 올리고, 1 또는 10의 거듭제곱 번째면 true.</summary>
         internal static bool ShouldLogThrottled(string key, out int count)
         {
             if (key == null)

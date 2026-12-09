@@ -69,7 +69,7 @@ namespace GRC2.Harmony
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[PreviewAudioManager] 프리뷰 음소거 실패: {ex.Message}");
+                ModLog.Warning($"[PreviewAudioManager] 프리뷰 음소거 실패: {ex.Message}", ex);
             }
         }
 
@@ -106,7 +106,7 @@ namespace GRC2.Harmony
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[PreviewAudioManager] 프리뷰 복원 실패: {ex.Message}");
+                ModLog.Warning($"[PreviewAudioManager] 프리뷰 복원 실패: {ex.Message}", ex);
             }
             finally
             {
@@ -179,7 +179,7 @@ namespace GRC2.Harmony
                 }
                 catch (Exception ex)
                 {
-                    ModLog.WarningThrottled("preview-keep-muted", $"[PreviewAudioManager] 프리뷰 음소거 유지 오류: {ex.Message}");
+                    ModLog.WarningThrottled("preview-keep-muted", $"[PreviewAudioManager] 프리뷰 음소거 유지 오류: {ex.Message}", ex);
                     yield break;
                 }
 

@@ -188,7 +188,7 @@ namespace GRC2.Harmony
             catch (Exception ex)
             {
                 // set_text마다 불리므로 같은 예외가 반복되면 로그가 폭주합니다(P16).
-                Helpers.ModLog.WarningThrottled("text-patch", $"[TextPatch] 제목 치환 오류: {ex.Message}");
+                Helpers.ModLog.WarningThrottled("text-patch", $"[TextPatch] 제목 치환 오류: {ex.Message}", ex);
             }
         }
 

@@ -292,7 +292,7 @@ namespace GRC2.Harmony
                 }
                 catch (Exception ex)
                 {
-                    ModLog.WarningThrottled("result-fade-check", $"[ResultSceneUpdaterPatch] 페이드 준비 확인 오류: {ex.Message}");
+                    ModLog.WarningThrottled("result-fade-check", $"[ResultSceneUpdaterPatch] 페이드 준비 확인 오류: {ex.Message}", ex);
                     yield break;
                 }
 
@@ -319,7 +319,7 @@ namespace GRC2.Harmony
             }
             catch (Exception ex)
             {
-                ModLog.WarningThrottled("result-artwork-apply", $"[ResultSceneUpdaterPatch] 아트워크 적용 오류: {ex.Message}");
+                ModLog.WarningThrottled("result-artwork-apply", $"[ResultSceneUpdaterPatch] 아트워크 적용 오류: {ex.Message}", ex);
             }
         }
     }

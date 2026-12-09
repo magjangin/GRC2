@@ -60,7 +60,7 @@ namespace GRC2.Harmony
             }
             catch (System.Exception ex)
             {
-                ModLog.WarningThrottled("note-sway", $"[NoteSwayPatch] 노트 흔들림 적용 오류: {ex.Message}");
+                ModLog.WarningThrottled("note-sway", $"[NoteSwayPatch] 노트 흔들림 적용 오류: {ex.Message}", ex);
             }
         }
     }

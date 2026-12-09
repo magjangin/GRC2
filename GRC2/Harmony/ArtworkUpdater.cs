@@ -69,13 +69,13 @@ namespace GRC2.Harmony
                         }
                         catch (Exception ex)
                         {
-                            MelonLogger.Warning($"[ArtworkUpdater] 비동기 아트워크 적용 오류: {ex.Message}");
+                            ModLog.Warning($"[ArtworkUpdater] 비동기 아트워크 적용 오류: {ex.Message}", ex);
                         }
                     });
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[ArtworkUpdater] 아트워크 갱신 오류: {ex.Message}");
+                ModLog.Warning($"[ArtworkUpdater] 아트워크 갱신 오류: {ex.Message}", ex);
             }
         }
 
@@ -100,8 +100,8 @@ namespace GRC2.Harmony
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning(
-                    $"[ArtworkUpdater] 아트워크 UI 반영 실패: {ex.Message}");
+                ModLog.Warning(
+                    $"[ArtworkUpdater] 아트워크 UI 반영 실패: {ex.Message}", ex);
             }
         }
 
