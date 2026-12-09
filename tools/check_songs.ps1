@@ -98,6 +98,15 @@ function First-ByName([System.IO.FileInfo[]]$files, [string[]]$extensions) {
     return Get-FirstByName @($files | Where-Object { $extensions -contains $_.Extension.ToLowerInvariant() })
 }
 
+# 모드는 Texture2D.LoadImage로 읽어 확장자가 아니라 내용으로 PNG/JPG를 가립니다. 둘 다 아니면 커스텀 아트워크가 나오지 않습니다
+# (모드는 처음 한 번 경고하고 파일을 고칠 때까지 다시 읽지 않음, R36). 머리 8바이트만 봅니다(2026-12-09, 62차 감사, R38).
+function Test-ImageSignature([string]$path) {
+    try { $head = Read-Head $path 8 } catch { return $false }
+    if ($head.Length -ge 8 -and $head[0] -eq 0x89 -and $head[1] -eq 0x50 -and $head[2] -eq 0x4E -and $head[3] -eq 0x47) { return $true }
+    if ($head.Length -ge 3 -and $head[0] -eq 0xFF -and $head[1] -eq 0xD8 -and $head[2] -eq 0xFF) { return $true }
+    return $false
+}
+
 $strictUtf8 = New-Object System.Text.UTF8Encoding($false, $true)
 function Test-Utf8Text([string]$path) {
     $bytes = [System.IO.File]::ReadAllBytes($path)
@@ -141,6 +150,9 @@ foreach ($album in $albums) {
         }
     } else {
         $notes.Add('BGM 없음(ogg·mp3, 또는 music/bgm/song으로 시작하는 wav) - 템플릿 곡의 원본 BGM이 나옵니다')
+    }
+    if ($image -and -not (Test-ImageSignature $image.FullName)) {
+        $notes.Add("이미지 $($image.Name)이(가) PNG/JPG가 아닙니다(깨졌거나 다른 형식) - 커스텀 아트워크 대신 템플릿 곡의 그림이 나옵니다(R36)")
     }
     if ($txt -and -not (Test-Utf8Text $txt.FullName)) {
         $problems.Add("$($txt.Name)이(가) UTF-8이 아닙니다(ANSI/CP949·Shift-JIS로 저장된 듯) - 제목·작곡가가 깨집니다. 메모장에서 인코딩 UTF-8로 다시 저장하세요(G2).")
