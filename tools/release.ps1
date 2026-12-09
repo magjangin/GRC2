@@ -180,14 +180,32 @@ function Invoke-Native([string]$What, [scriptblock]$Command) {
     if ($LASTEXITCODE -ne 0) { throw "$What 실패 (종료 코드 $LASTEXITCODE)" }
 }
 
+# 네이티브 명령이 성공(종료 코드 0)했는지만 봅니다. 출력은 버립니다.
+function Test-NativeSucceeds([scriptblock]$Command) {
+    $saved = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try { & $Command 2>&1 | Out-Null }
+    finally { $ErrorActionPreference = $saved }
+    return ($LASTEXITCODE -eq 0)
+}
+
 Invoke-Native 'git fetch' { git fetch origin main }
 $branch = (git rev-parse --abbrev-ref HEAD).Trim()
 if ($branch -ne 'main') { throw "main 브랜치에서 실행하세요 (현재 $branch)" }
 if ((git rev-parse HEAD).Trim() -ne (git rev-parse origin/main).Trim()) { throw 'main이 origin/main과 다릅니다. pull/push 후 다시 실행하세요.' }
 if (git status --porcelain --untracked-files=no) { throw '작업 트리가 깨끗하지 않습니다.' }
-if (git tag --list $tag) { throw "태그 $tag 가 이미 있습니다. 버전을 먼저 올리세요." }
+# 지난 실행이 태그를 푸시한 뒤 gh release create에서 멈췄으면(네트워크·인증) 다시 실행해도 "태그가 이미 있음"에서 막혔습니다.
+# 태그가 지금 HEAD를 가리키고 GitHub 릴리스가 아직 없으면 태그 만들기만 건너뛰고 이어서 게시합니다(2026-12-09, 62차 감사, R38).
+$resumeTag = $false
+if (git tag --list $tag) {
+    $tagCommit = (git rev-list -n 1 $tag).Trim()
+    if ($tagCommit -ne (git rev-parse HEAD).Trim()) { throw "태그 $tag 가 다른 커밋($tagCommit)에 이미 있습니다. 버전을 먼저 올리세요." }
+    if (Test-NativeSucceeds { gh release view $tag }) { throw "릴리스 $tag 가 이미 게시되어 있습니다. 버전을 먼저 올리세요." }
+    $resumeTag = $true
+    Write-Host "태그 $tag 가 HEAD에 이미 있고 릴리스는 없어, 태그 만들기를 건너뛰고 이어서 게시합니다."
+}
 
-Invoke-Native 'git tag' { git tag -a $tag -m "GRC2 $tag" }
+if (-not $resumeTag) { Invoke-Native 'git tag' { git tag -a $tag -m "GRC2 $tag" } }
 Invoke-Native 'git push (태그)' { git push origin $tag }
 $remotes = @((git remote) -split "\r?\n" | Where-Object { $_ })
 if ($remotes -contains 'local') {
