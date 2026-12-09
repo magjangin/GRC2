@@ -10,10 +10,10 @@
 
 ### 7.1 상시 메모 (작업 전에 읽을 것)
 
-- 작업 전 `tools\check_game_version.ps1`로(또는 [environment-and-hooks.md](environment-and-hooks.md) 1절의 Build ID와 현재 설치본 `.acf`의 `buildid`를 직접) 비교한다. 2026-11-24 기준 Build ID·MVID·MelonLoader 0.7.3·Unity 2021.3.31f1 모두 같음(이후 `release.ps1`이 릴리스마다 다시 확인 — 2026-12-09 v0.9.39까지 "기준 빌드와 같습니다", 다르면 `-Publish`가 멈춤). 다르면 **[업데이트_대응_가이드.md](../../GRC%20리드미/maintenance/업데이트_대응_가이드.md)** 순서를 따른다(테스트 → 훅 시그니처 확인 → 기준 빌드 갱신).
-- `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-09 60차 감사 후 게임 PC 기준 683개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
+- 작업 전 `tools\check_game_version.ps1`로(또는 [environment-and-hooks.md](environment-and-hooks.md) 1절의 Build ID와 현재 설치본 `.acf`의 `buildid`를 직접) 비교한다. 2026-11-24 기준 Build ID·MVID·MelonLoader 0.7.3·Unity 2021.3.31f1 모두 같음(이후 `release.ps1`이 릴리스마다 다시 확인 — 2026-12-09 v0.9.40까지 "기준 빌드와 같습니다", 다르면 `-Publish`가 멈춤). 다르면 **[업데이트_대응_가이드.md](../../GRC%20리드미/maintenance/업데이트_대응_가이드.md)** 순서를 따른다(테스트 → 훅 시그니처 확인 → 기준 빌드 갱신).
+- `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-09 61차 감사 후 게임 PC 기준 686개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
 - 릴리즈: `GRC2/Properties/AssemblyInfo.cs`(AssemblyVersion·AssemblyFileVersion·MelonInfo)와 `CHANGELOG.md` 최상단 `## [버전]`을 같이 올리고 main에 머지한 뒤 `.\tools\release.ps1 -Publish -Deploy`(게시 + `hwa` 사본 `Mods\` 배포·해시 확인, 게임이 꺼져 있어야 함, [build-and-release.md](build-and-release.md)). 첨부는 `GRC2.dll` 하나. 버전 표기(AGENTS.md·README.md·environment-and-hooks.md 타임라인·CHANGELOG·아래 7.2 맨 위 항목)는 `AuditRound40Tests`가 AssemblyInfo와 같은지 검사한다.
-- **다음 인게임 확인 목록(2026-12-06~09 연속 감사 32~60차, v0.9.11~v0.9.39 — 모두 빌드·테스트·게시·`hwa` 사본 배포까지만 했고 게임은 켜지 않았다):**
+- **다음 인게임 확인 목록(2026-12-06~09 연속 감사 32~61차, v0.9.11~v0.9.40 — 모두 빌드·테스트·게시·`hwa` 사본 배포까지만 했고 게임은 켜지 않았다):**
   ① 시작 로그 `[호환성] 점검 통과 (필드 51개, 상수 37개, 씬 7개, …)`와 `패치된 게임 메서드 47개`(숫자는 위 테스트 줄이 최신) ② 커스텀 곡을 결과 화면까지 —
   BGA가 BGM에 맞는지, `cBGMBeatManager에서 BGM 오디오를 얻지 못해` 줄이 **없는지**(있으면 R25 대체 경로로 돈 것) ③ 게임을 켠 채 hwa에 곡 폴더를 추가하고
   곡 선택에 다시 들어가 `[AlbumManager] 폴더 n개 중 바뀐 1개만 다시 읽었습니다`와 새 곡 표시(P42) ④ 롱노트 모드(LNTYPE 1)·`#LNOBJ`·`#SWITCH` 차트를 넣었다면
@@ -27,6 +27,7 @@
 
 ### 7.2 회차별 기록 (최신이 위)
 
+- **2026-12-09 v0.9.40(61차 감사): MusicID 부족·팝업 템플릿 없음 보고(R37).** `CustomMusicIdRegistry.DescribeSkipped` 문구로 경고하고 `custom-musicid-exhausted`로 보고서에 남긴다. `GameFlowHooks.CoOpenPreMusicStartWindowPrefix`가 템플릿 곡을 못 찾으면 `popup-template-missing`을 남긴다. 곡 목록 주입(`MusicScrollViewHooks`, 씬마다 4번쯤)은 앨범 정렬·ID 배정이 이미 버전별 캐시라 손대지 않았다. 빌드(경고 0)·테스트(686개)·게시·배포, **인게임 실행은 안 했다.**
 - **2026-12-09 v0.9.39(60차 감사): 깨진 아트워크 기억(R36).** `CustomAssetManager.MarkArtworkFailed`·`CustomAssetManager.IsKnownBadArtwork`(경로별 수정 시각)로 해석 실패 이미지를 파일이 바뀔 때까지 건너뛴다. 비동기 요청은 `DataProcessingError`·빈 텍스처·디코딩 예외만 기억하고 `ConnectionError`(없음·잠김)는 다시 시도한다. 아트워크 경로 호출 빈도도 확인했다(`ArtworkUpdater.UpdateArtwork`는 곡 변경 때만, 매 프레임 경로 없음). 빌드(경고 0)·테스트(683개)·게시·배포, **인게임 실행은 안 했다.**
 - **2026-12-09 v0.9.38(59차 감사): fallback 글꼴 실패 보고(R35).** `FontFallback.DescribeFallbackOutcome`(후보 없음/후보 전부 실패 구별)과 `RecordRuntimeIssue("font-fallback-none")`, TMP 설정 없음 경고는 `WarningThrottled`. `TextMarquee`·`MarqueeTimeline`은 매 프레임 비용과 큰 프레임 시간을 확인만 했다(고칠 것 없음). TMP 디컴파일본이 없어 Dynamic 아틀라스의 초기 메모리(후보 7개 × 2048²)는 확인하지 못했다 — **메모리를 줄이려면 먼저 Unity.TextMeshPro의 `TMP_FontAsset.CreateFontAsset`이 아틀라스를 언제 할당하는지 디컴파일로 볼 것.** 빌드(경고 0)·테스트(679개)·게시·배포, **인게임 실행은 안 했다.**
 - **2026-12-09 v0.9.37(58차 감사): BGM 읽기 결과 분류·재시도 중단·클립 확인 기록(R34).** `BgmLoader.LoadAndInjectAudioClip`이 `BgmLoadOutcome`(Injected·RetryLater·GiveUp)을 돌려주고 `BgmInjector.ApplyOutcome`이 반영한다. 파일 없음·해석 실패·빈 클립·요청 생성 실패는 GiveUp이라 같은 파일을 10번 디코딩하지 않고, 종료 감시도 `IsExhausted`로 바로 넘어간다. 시간 초과·매니저 사라짐·주입 중 예외는 예전처럼 다시 시도. `setClip` 뒤 `getAudioClip` 불일치는 `RecordRuntimeIssue("bgm-setclip-unverified")`. 디컴파일 `countAllJudgeNum`이 시작 샘플만으로 노트를 빼는 것도 확인했다(30차 B2 보정과 일치). 빌드(경고 0)·테스트(675개)·게시·배포, **인게임 실행은 안 했다.**
