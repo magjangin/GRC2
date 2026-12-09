@@ -4,6 +4,16 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.33] - 2026-12-09
+
+### 업데이트 내성 (54차 감사, R30b)
+- **훅·주입 코드의 모든 catch가 예외 객체를 넘깁니다:** 약 70곳의 로그 호출이 문구(`ex.Message`)만 남기던 것을 `ModLog.Warning(message, ex)`·`ModLog.Error(message, ex)`·`ModLog.WarningThrottled(key, message, ex)`로 바꿨습니다. 로그 내용은 같고, 예외가 사라진 게임 멤버(`MissingMethodException` 등)면 `compat_report.txt`의 `[실행 중]` 절에도 한 번 남습니다(53차는 `ErrorLogger`를 거치는 곳만 기록했음).
+- **필터 창 구조 변경 기록:** 곡 선택 필터 창의 시리즈 줄 버튼 구조가 달라 "커스텀 곡" 버튼을 붙이지 못하면 보고서에도 남깁니다.
+- 같은 빈틈이 다시 생기지 않게 소스 규칙 테스트를 넣었습니다.
+
+### 검증
+- 게임 PC에서 빌드(경고 0)·단위 테스트 637개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.32] - 2026-12-09
 
 ### 업데이트 내성 (53차 감사, R30)

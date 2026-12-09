@@ -246,7 +246,7 @@ namespace GRC2.Core
             catch (Exception ex)
             {
                 // PatchAll은 첫 실패에서 멈춰 뒤의 패치 클래스가 빠집니다(H4). 적용된 것을 되돌리고 클래스마다 다시 적용합니다.
-                MelonLogger.Error($"[SceneDetector] Harmony PatchAll 실패 ({ex.Message}). 패치 클래스를 하나씩 다시 적용합니다.");
+                ModLog.Error($"[SceneDetector] Harmony PatchAll 실패 ({ex.Message}). 패치 클래스를 하나씩 다시 적용합니다.", ex);
                 MelonLogger.Msg($"[SceneDetector] 스택 트레이스: {ex.StackTrace}");
                 PatchTypesOneByOne(blocked);
             }
@@ -281,7 +281,7 @@ namespace GRC2.Core
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[SceneDetector] 모드 참조 점검 오류(무시하고 모든 패치 적용): {ex.Message}");
+                ModLog.Warning($"[SceneDetector] 모드 참조 점검 오류(무시하고 모든 패치 적용): {ex.Message}", ex);
                 return NoBlockedPatchTypes;
             }
         }
@@ -324,7 +324,7 @@ namespace GRC2.Core
                 {
                     failed++;
                     GameCompatibility.RecordHookFailure($"패치 클래스 {type.FullName} ({ex.Message})");
-                    MelonLogger.Error($"[SceneDetector] 패치 클래스 적용 실패: {type.FullName} - {ex.Message}");
+                    ModLog.Error($"[SceneDetector] 패치 클래스 적용 실패: {type.FullName} - {ex.Message}", ex);
                 }
             }
 
@@ -344,7 +344,7 @@ namespace GRC2.Core
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[SceneDetector] 패치된 메서드 수 확인 실패: {ex.Message}");
+                ModLog.Warning($"[SceneDetector] 패치된 메서드 수 확인 실패: {ex.Message}", ex);
             }
         }
 

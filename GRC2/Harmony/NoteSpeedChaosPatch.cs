@@ -50,7 +50,7 @@ namespace GRC2.Harmony
                 }
                 catch (Exception ex)
                 {
-                    Helpers.ModLog.WarningThrottled("note-speed-chaos", $"[NoteSpeedChaosPatch] 속도 배율 적용 오류: {ex.Message}");
+                    Helpers.ModLog.WarningThrottled("note-speed-chaos", $"[NoteSpeedChaosPatch] 속도 배율 적용 오류: {ex.Message}", ex);
                 }
             }
         }
@@ -68,7 +68,7 @@ namespace GRC2.Harmony
                 }
                 catch (Exception ex)
                 {
-                    Helpers.ModLog.WarningThrottled("note-speed-chaos-reset", $"[NoteSpeedChaosPatch] 캐시 초기화 오류: {ex.Message}");
+                    Helpers.ModLog.WarningThrottled("note-speed-chaos-reset", $"[NoteSpeedChaosPatch] 캐시 초기화 오류: {ex.Message}", ex);
                 }
             }
         }

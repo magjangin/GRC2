@@ -119,7 +119,7 @@ namespace GRC2.Harmony
                 }
                 catch (Exception ex)
                 {
-                    ModLog.WarningThrottled("custom-series-filter-ui", $"[CustomSeriesFilter] 커스텀 필터 버튼 추가 실패: {ex.Message}");
+                    ModLog.WarningThrottled("custom-series-filter-ui", $"[CustomSeriesFilter] 커스텀 필터 버튼 추가 실패: {ex.Message}", ex);
                 }
             }
         }
@@ -148,7 +148,7 @@ namespace GRC2.Harmony
                 }
                 catch (Exception ex)
                 {
-                    ModLog.WarningThrottled("custom-series-filter-list", $"[CustomSeriesFilter] 커스텀 필터 적용 실패: {ex.Message}");
+                    ModLog.WarningThrottled("custom-series-filter-list", $"[CustomSeriesFilter] 커스텀 필터 적용 실패: {ex.Message}", ex);
                 }
             }
         }
@@ -185,7 +185,10 @@ namespace GRC2.Harmony
             var row = templateButton != null ? templateButton.transform.parent as RectTransform : null;
             if (templateButton == null || secondButton == null || lastButton == null || row == null)
             {
-                ModLog.WarningThrottled("custom-series-filter-layout", "[CustomSeriesFilter] 시리즈 줄 버튼 구조가 예상과 달라 커스텀 버튼을 붙이지 않습니다.");
+                const string message = "[CustomSeriesFilter] 시리즈 줄 버튼 구조가 예상과 달라 커스텀 버튼을 붙이지 않습니다(게임 필터 창 구성 변경 의심).";
+                ModLog.WarningThrottled("custom-series-filter-layout", message);
+                // 게임 UI 오브젝트 구성에 기대는 기능이라 시작 점검이 모릅니다. 보고서에도 남깁니다(54차 감사, R30b).
+                GRC2.Core.GameCompatibility.RecordRuntimeIssue("custom-series-filter-layout", message);
                 return;
             }
 
@@ -296,7 +299,7 @@ namespace GRC2.Harmony
                 }
                 catch (Exception ex)
                 {
-                    ModLog.WarningThrottled("custom-series-filter-push", $"[CustomSeriesFilter] 커스텀 필터 선택 실패: {ex.Message}");
+                    ModLog.WarningThrottled("custom-series-filter-push", $"[CustomSeriesFilter] 커스텀 필터 선택 실패: {ex.Message}", ex);
                 }
             });
         }

@@ -79,7 +79,7 @@ namespace GRC2.Harmony
             catch (Exception ex)
             {
                 request?.Dispose();
-                MelonLogger.Warning($"[CustomBgmPlayer] 프리뷰 요청 생성 실패 ({Path.GetFileName(normalizedPath)}): {ex.Message}");
+                ModLog.Warning($"[CustomBgmPlayer] 프리뷰 요청 생성 실패 ({Path.GetFileName(normalizedPath)}): {ex.Message}", ex);
                 yield break;
             }
 
@@ -126,7 +126,7 @@ namespace GRC2.Harmony
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[CustomBgmPlayer] 프리뷰 클립 생성 실패: {ex.Message}");
+                ModLog.Warning($"[CustomBgmPlayer] 프리뷰 클립 생성 실패: {ex.Message}", ex);
                 return null;
             }
         }

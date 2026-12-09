@@ -123,7 +123,7 @@ namespace GRC2.Core
                 }
                 catch (Exception ex)
                 {
-                    MelonLogger.Warning($"[MusicID] 레거시 맵 파일 삭제 실패({legacyPath}): {ex.Message}");
+                    ModLog.Warning($"[MusicID] 레거시 맵 파일 삭제 실패({legacyPath}): {ex.Message}", ex);
                 }
             }
         }
@@ -146,7 +146,7 @@ namespace GRC2.Core
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[MusicID] MelonPreferences.cfg 정리 실패: {ex.Message}");
+                ModLog.Warning($"[MusicID] MelonPreferences.cfg 정리 실패: {ex.Message}", ex);
             }
         }
 
@@ -196,7 +196,7 @@ namespace GRC2.Core
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[MusicID] 세이브 곡 칸 확장 실패: {ex.Message}");
+                ModLog.Warning($"[MusicID] 세이브 곡 칸 확장 실패: {ex.Message}", ex);
             }
         }
     }

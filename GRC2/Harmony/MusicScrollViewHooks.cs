@@ -56,7 +56,7 @@ namespace GRC2.Harmony
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[MusicScrollViewHooks] 커스텀 곡 목록 주입 오류: {ex.Message}");
+                ModLog.Warning($"[MusicScrollViewHooks] 커스텀 곡 목록 주입 오류: {ex.Message}", ex);
             }
         }
 

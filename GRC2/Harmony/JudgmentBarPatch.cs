@@ -61,7 +61,7 @@ namespace GRC2.Harmony
                 catch (System.Exception ex)
                 {
                     __state = JudgeType.INVALID;
-                    GRC2.Helpers.ModLog.WarningThrottled("judgment-bar-prefix", "[JudgmentBarPatch] 판정 등급 캡처 오류: " + ex.Message);
+                    GRC2.Helpers.ModLog.WarningThrottled("judgment-bar-prefix", "[JudgmentBarPatch] 판정 등급 캡처 오류: " + ex.Message, ex);
                 }
             }
 
@@ -120,7 +120,7 @@ namespace GRC2.Harmony
             }
             catch (System.Exception ex)
             {
-                GRC2.Helpers.ModLog.WarningThrottled("judgment-bar", "[JudgmentBarPatch] 판정바 갱신 오류: " + ex.Message);
+                GRC2.Helpers.ModLog.WarningThrottled("judgment-bar", "[JudgmentBarPatch] 판정바 갱신 오류: " + ex.Message, ex);
             }
         }
 

@@ -60,7 +60,7 @@ namespace GRC2.Harmony
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning("[BgaCrossfadePatch] 크로스페이드 코루틴 정지 오류: " + ex.Message);
+                ModLog.Warning("[BgaCrossfadePatch] 크로스페이드 코루틴 정지 오류: " + ex.Message, ex);
             }
         }
     }
