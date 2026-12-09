@@ -55,8 +55,18 @@ namespace GRC2.Injectors
 
             if (!_bgmInjected && _bgmAttemptCount >= MaxAttemptCount && !_bgmLogShown)
             {
-                MelonLogger.Warning("[BgmInjector] BGM 주입 시도 횟수 초과. cBGMBeatManager를 찾을 수 없거나 로딩에 실패했습니다.");
                 _bgmLogShown = true;
+                if (_bgmBeatManagerInstance == null)
+                {
+                    // 매니저 자체가 없으면 파일 문제가 아니라 게임 구조가 바뀐 신호라 보고서에도 남깁니다(53차 감사, R30).
+                    const string message = "[BgmInjector] BGM 주입 시도 횟수 초과 - cBGMBeatManager를 찾지 못했습니다(게임 업데이트로 BGM 매니저가 바뀌었는지 확인).";
+                    MelonLogger.Warning(message);
+                    Core.GameCompatibility.RecordRuntimeIssue("bgm-beat-manager-missing", message);
+                }
+                else
+                {
+                    MelonLogger.Warning("[BgmInjector] BGM 주입 시도 횟수 초과 - BGM 파일을 읽지 못했습니다(파일 형식·경로를 tools\\check_songs.ps1로 확인).");
+                }
             }
         }
 
