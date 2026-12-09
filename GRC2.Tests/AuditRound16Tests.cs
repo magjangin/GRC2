@@ -18,7 +18,7 @@ namespace GRC2.Tests
     {
         private static readonly string[] IgnoredDocSegments =
         {
-            "archive",
+            // "archive"는 66차 감사(2026-12-09, R42)에서 뺐습니다. 옛 문서의 깨진 링크 14개를 고쳐 이제 같이 검사합니다.
             "Decompiled",
             "Decompiled-outline",
             "GRC2-outline",
