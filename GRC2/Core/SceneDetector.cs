@@ -337,9 +337,10 @@ namespace GRC2.Core
         {
             try
             {
-                int count = _harmonyInstance.GetPatchedMethods().Count();
-                GameCompatibility.RecordPatchedMethodCount(count);
-                MelonLogger.Msg($"[SceneDetector] 패치된 게임 메서드 {count}개");
+                // 개수만이 아니라 이름도 남겨, 시작 점검이 빠진 훅을 이름으로 알려 주게 합니다(52차 감사, R29).
+                var methods = _harmonyInstance.GetPatchedMethods().ToList();
+                GameCompatibility.RecordPatchedMethods(methods);
+                MelonLogger.Msg($"[SceneDetector] 패치된 게임 메서드 {methods.Count}개");
             }
             catch (Exception ex)
             {

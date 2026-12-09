@@ -79,6 +79,46 @@ namespace GRC2.Core
                 _runtimeIssues.Add(line);
         }
 
+        private readonly List<string> _patchedMethodNames = new List<string>();
+
+        /// <summary>실제로 패치된 게임 메서드 이름(52차 감사, R29). 다음 업데이트 때 직전 보고서와 비교해 어느 훅이 빠졌는지 볼 수 있게 남깁니다.</summary>
+        public IReadOnlyList<string> PatchedMethodNames => _patchedMethodNames;
+
+        public void SetPatchedMethodNames(IEnumerable<string> names)
+        {
+            _patchedMethodNames.Clear();
+            if (names == null)
+                return;
+            foreach (var name in names)
+            {
+                if (!string.IsNullOrEmpty(name))
+                    _patchedMethodNames.Add(name);
+            }
+        }
+
+        /// <summary>보고서 본문에서 <c>[패치된 메서드]</c> 절의 이름을 읽습니다. 절이 없으면(v0.9.30 이하 보고서) 빈 목록.</summary>
+        public static List<string> ParsePatchedMethodNames(string text)
+        {
+            var names = new List<string>();
+            if (string.IsNullOrEmpty(text))
+                return names;
+            bool inSection = false;
+            foreach (var raw in text.Split('\n'))
+            {
+                string line = raw.Trim();
+                if (line.StartsWith("[", StringComparison.Ordinal) && line.EndsWith("]", StringComparison.Ordinal))
+                {
+                    inSection = string.Equals(line, PatchedMethodsHeading, StringComparison.Ordinal);
+                    continue;
+                }
+                if (inSection && line.StartsWith("- ", StringComparison.Ordinal) && line != "- 없음")
+                    names.Add(line.Substring(2).Trim());
+            }
+            return names;
+        }
+
+        public const string PatchedMethodsHeading = "[패치된 메서드]";
+
         public string Verdict => ProblemCount == 0 ? "pass" : "problems";
 
         private static string Clean(string value)
@@ -136,13 +176,17 @@ namespace GRC2.Core
                 Line("- " + Clean(issue));
             if (RuntimeIssueCount > _runtimeIssues.Count)
                 Line("- … " + (RuntimeIssueCount - _runtimeIssues.Count).ToString(CultureInfo.InvariantCulture) + "건 더(생략)");
+            // 실제로 패치된 훅 이름(R29). 업데이트 뒤에 직전 실행의 보고서(.prev)와 비교하면 사라진 훅을 바로 찾습니다. 절은 맨 끝에 둡니다
+            // (check_game_version.ps1이 [문제]·[실행 중] 절을 빈 줄까지 읽음).
+            Line("");
+            Line(PatchedMethodsHeading);
+            if (_patchedMethodNames.Count == 0)
+                Line("- 없음");
+            foreach (var name in _patchedMethodNames)
+                Line("- " + Clean(name));
             return sb.ToString();
         }
 
-        /// <summary>
-        /// <paramref name="folder"/>에 보고서를 씁니다. 같은 이름의 이전 파일은 <see cref="PreviousFileName"/>으로 옮깁니다.
-        /// 실패해도 예외를 내보내지 않고 이유를 돌려줍니다(시작 점검은 진단 전용이라 모드 동작을 막지 않음).
-        /// </summary>
         /// <summary>이미 쓴 보고서 파일을 같은 자리에 다시 씁니다(실행 중 경고 추가용, 직전 실행 보관본은 건드리지 않음).</summary>
         public static bool TryRewrite(string path, string text, out string error)
         {
@@ -164,6 +208,10 @@ namespace GRC2.Core
             }
         }
 
+        /// <summary>
+        /// <paramref name="folder"/>에 보고서를 씁니다. 같은 이름의 이전 파일은 <see cref="PreviousFileName"/>으로 옮깁니다.
+        /// 실패해도 예외를 내보내지 않고 이유를 돌려줍니다(시작 점검은 진단 전용이라 모드 동작을 막지 않음).
+        /// </summary>
         public static bool TryWrite(string folder, string text, out string path, out string error)
         {
             path = null;
