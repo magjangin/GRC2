@@ -147,6 +147,12 @@ function Show-LastStartupReport([string]$installPath) {
     }
     $text = Get-Content -Raw -Encoding UTF8 $report
     function Get-ReportValue([string]$key) { return [regex]::Match($text, '(?m)^' + [regex]::Escape($key) + '=([^\r\n]*)').Groups[1].Value }
+    # 보고서 절([문제]·[실행 중])의 앞 5줄을 보여 주고, 더 있으면 "외 n건"을 붙입니다(예전에는 6번째부터 말없이 잘림, 2026-12-09, 65차 감사, R41).
+    function Show-ReportSection([string]$name) {
+        $all = @(([regex]::Match($text, '(?ms)^\[' + [regex]::Escape($name) + '\]\r?\n(.*?)(?:\r?\n\r?\n|\z)').Groups[1].Value -split "\r?\n") | Where-Object { $_ })
+        foreach ($line in ($all | Select-Object -First 5)) { Write-Host "       $line" }
+        if ($all.Count -gt 5) { Write-Host "       … 외 $($all.Count - 5)건(전체: $report)" }
+    }
     $time = Get-ReportValue 'time'
     $mod = Get-ReportValue 'mod'
     $problems = Get-ReportValue 'problems'
@@ -156,15 +162,15 @@ function Show-LastStartupReport([string]$installPath) {
         Write-Host "[참고] 마지막 게임 실행($time, 모드 $mod): 시작 점검 통과, 패치된 게임 메서드 ${patched}개(기대 ${expected}개)"
     } else {
         Write-Host "[주의] 마지막 게임 실행($time, 모드 $mod): 시작 점검 문제 ${problems}건, 패치된 게임 메서드 ${patched}개(기대 ${expected}개). 목록: $report"
-        $lines = @(([regex]::Match($text, '(?ms)^\[문제\]\r?\n(.*?)(?:\r?\n\r?\n|\z)').Groups[1].Value -split "\r?\n") | Where-Object { $_ } | Select-Object -First 5)
-        foreach ($line in $lines) { Write-Host "       $line" }
+        Show-ReportSection '문제'
     }
     # 플레이 중에야 드러나는 호환성 저하(필드를 처음 쓸 때 실패, BGM 매니저 대체 경로 등, 44차 감사 R28). v0.9.21 보고서에는 이 줄이 없습니다.
     $runtime = Get-ReportValue 'runtime_issues'
     if ($runtime -and $runtime -ne '0') {
         Write-Host "[주의] 같은 실행의 플레이 중 호환성 경고 ${runtime}건:"
-        $lines = @(([regex]::Match($text, '(?ms)^\[실행 중\]\r?\n(.*?)(?:\r?\n\r?\n|\z)').Groups[1].Value -split "\r?\n") | Where-Object { $_ } | Select-Object -First 5)
-        foreach ($line in $lines) { Write-Host "       $line" }
+        Show-ReportSection '실행 중'
+        # 항목마다 뜻과 고칠 곳은 가이드의 표에 있습니다(63차 감사, R39). 문구 앞부분으로 찾습니다.
+        Write-Host "       뜻·고칠 곳: GRC 리드미\maintenance\업데이트_대응_가이드.md '보고서 [실행 중] 항목 표'"
     }
 }
 Show-LastStartupReport $GamePath
