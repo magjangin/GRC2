@@ -56,6 +56,10 @@ namespace GRC2.Converters
                 if (CheckIncompleteConnectedNotes(noteList))
                     return null; // 주입 금지
 
+                // 끝이 시작보다 이른 홀드·페어리도 넘기지 않습니다(55차 감사, R31). 짝짓기가 막지만 마지막으로 한 번 더 봅니다.
+                if (CheckReversedConnectedNotes(noteList))
+                    return null; // 주입 금지
+
                 // 원본 로더의 후처리(정렬, 동시 노트 연결, 근접 플래그, isLast)를 옮깁니다(H15).
                 try
                 {
@@ -287,6 +291,40 @@ namespace GRC2.Converters
             }
             MelonLogger.Error("═══════════════════════════════════════════════════════════════");
             MelonLogger.Error("");
+            return true;
+        }
+
+        /// <summary>
+        /// 끝 노트(connectNodeDataArray[0])의 시각이 시작보다 이른 노트가 있는지 봅니다(2026-12-09, 55차 감사, R31).
+        /// 게임은 끝 샘플이 시작 이후라고 가정하고 홀드·페어리 길이를 계산합니다. 퍼즈 테스트(F6)가 페어리 짝짓기의 시간 오차 때문에
+        /// 이런 노트가 넘어가는 경우를 찾았습니다. 짝짓기(<c>FairyNoteProcessor.EndsBeforeStart</c>)에서 막았고, 여기는 마지막 방어선입니다.
+        /// </summary>
+        /// <returns>넘길 수 없는 노트가 있으면 true (주입 금지)</returns>
+        internal static bool CheckReversedConnectedNotes(List<NoteCreateData> noteList)
+        {
+            if (noteList == null || noteList.Count == 0)
+                return false;
+
+            int reversed = 0;
+            NoteCreateData first = null;
+            for (int i = 0; i < noteList.Count; i++)
+            {
+                var note = noteList[i];
+                var end = note != null ? FirstConnectNode(note) : null;
+                if (end != null && end.perfectSample < note.perfectSample)
+                {
+                    reversed++;
+                    if (first == null) first = note;
+                }
+            }
+
+            if (reversed == 0)
+                return false;
+
+            MelonLogger.Error(
+                $"[BmsNoteConverter] 끝 노트가 시작보다 이른 홀드/페어리 {reversed}개가 있어 주입을 취소합니다. " +
+                $"첫 노트: {first.noteTypeID}, Time={Helpers.NoteSampleTime.ToSeconds(first.perfectSample):F3}초, " +
+                $"Lane={first.laneLeftRightID}/{first.subLaneID}. BMS에서 끝 노트(19, 1A/1B 채널)가 시작 뒤에 있는지 확인하세요.");
             return true;
         }
 
