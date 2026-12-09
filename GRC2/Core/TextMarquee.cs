@@ -91,7 +91,7 @@ namespace GRC2.Core
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[제목 스크롤] 중단: {ex.Message}");
+                ModLog.Warning($"[제목 스크롤] 중단: {ex.Message}", ex);
                 Restore();
                 enabled = false;
             }

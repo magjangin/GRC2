@@ -29,7 +29,7 @@ namespace GRC2.Harmony
             }
             catch (Exception ex)
             {
-                ModLog.WarningThrottled("steam-restart-check", $"[SteamApiHijacker] RestartAppIfNecessary 우회 오류: {ex.Message}");
+                ModLog.WarningThrottled("steam-restart-check", $"[SteamApiHijacker] RestartAppIfNecessary 우회 오류: {ex.Message}", ex);
                 __result = false;
                 return false;
             }
@@ -49,7 +49,7 @@ namespace GRC2.Harmony
             }
             catch (Exception ex)
             {
-                ModLog.WarningThrottled("steam-init-postfix", $"[SteamApiHijacker] Init 후처리 오류: {ex.Message}");
+                ModLog.WarningThrottled("steam-init-postfix", $"[SteamApiHijacker] Init 후처리 오류: {ex.Message}", ex);
             }
         }
 
@@ -62,7 +62,7 @@ namespace GRC2.Harmony
             }
             catch (Exception ex)
             {
-                ModLog.WarningThrottled("steam-run-callbacks", $"[SteamApiHijacker] RunCallbacks 우회 오류: {ex.Message}");
+                ModLog.WarningThrottled("steam-run-callbacks", $"[SteamApiHijacker] RunCallbacks 우회 오류: {ex.Message}", ex);
                 return false;
             }
         }
@@ -76,7 +76,7 @@ namespace GRC2.Harmony
             }
             catch (Exception ex)
             {
-                ModLog.WarningThrottled("steam-shutdown", $"[SteamApiHijacker] Shutdown 우회 오류: {ex.Message}");
+                ModLog.WarningThrottled("steam-shutdown", $"[SteamApiHijacker] Shutdown 우회 오류: {ex.Message}", ex);
                 return false;
             }
         }
@@ -100,7 +100,7 @@ namespace GRC2.Harmony
             }
             catch (Exception ex)
             {
-                ModLog.WarningThrottled("steam-dlc-installed", $"[SteamApiHijacker] BIsDlcInstalled 우회 오류: {ex.Message}");
+                ModLog.WarningThrottled("steam-dlc-installed", $"[SteamApiHijacker] BIsDlcInstalled 우회 오류: {ex.Message}", ex);
                 __result = true;
                 return false;
             }
@@ -115,7 +115,7 @@ namespace GRC2.Harmony
             }
             catch (Exception ex)
             {
-                ModLog.WarningThrottled("steam-dlc-enable", $"[SteamApiHijacker] isDLCEnable 우회 오류: {ex.Message}");
+                ModLog.WarningThrottled("steam-dlc-enable", $"[SteamApiHijacker] isDLCEnable 우회 오류: {ex.Message}", ex);
                 __result = true;
                 return false;
             }
@@ -130,7 +130,7 @@ namespace GRC2.Harmony
             }
             catch (Exception ex)
             {
-                ModLog.WarningThrottled("steam-usable-dlc", $"[SteamApiHijacker] isUsableDlc 우회 오류: {ex.Message}");
+                ModLog.WarningThrottled("steam-usable-dlc", $"[SteamApiHijacker] isUsableDlc 우회 오류: {ex.Message}", ex);
                 __result = true;
                 return false;
             }
@@ -145,7 +145,7 @@ namespace GRC2.Harmony
             }
             catch (Exception ex)
             {
-                ModLog.WarningThrottled("steam-not-purchased", $"[SteamApiHijacker] IsNotYetPurchased 우회 오류: {ex.Message}");
+                ModLog.WarningThrottled("steam-not-purchased", $"[SteamApiHijacker] IsNotYetPurchased 우회 오류: {ex.Message}", ex);
                 __result = false;
                 return false;
             }
@@ -197,7 +197,7 @@ namespace GRC2.Harmony
                     }
                     catch (Exception ex)
                     {
-                        MelonLogger.Error($"[SteamApiHijacker] DLC 폴더 등록 실패 ({dir}): {ex.Message}");
+                        ModLog.Error($"[SteamApiHijacker] DLC 폴더 등록 실패 ({dir}): {ex.Message}", ex);
                     }
                 }
             }
@@ -326,7 +326,7 @@ namespace GRC2.Harmony
                 }
                 catch (Exception ex)
                 {
-                    ModLog.WarningThrottled("steam-language-fallback", $"[SteamApiHijacker] 언어 폴백 오류: {ex.Message}");
+                    ModLog.WarningThrottled("steam-language-fallback", $"[SteamApiHijacker] 언어 폴백 오류: {ex.Message}", ex);
                     __result = "english";
                     return false;
                 }

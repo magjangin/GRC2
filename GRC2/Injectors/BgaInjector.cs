@@ -108,7 +108,7 @@ namespace GRC2.Injectors
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[BgaInjector] VideoPlayer 찾기 실패: {ex.Message}");
+                ModLog.Warning($"[BgaInjector] VideoPlayer 찾기 실패: {ex.Message}", ex);
                 MelonLogger.Warning($"[BgaInjector] 스택 트레이스: {ex.StackTrace}");
             }
 
@@ -123,7 +123,7 @@ namespace GRC2.Injectors
             if (bgaFilePath.IndexOfAny(BgaSpecialChars) >= 0)
             {
                 try { fileUrl = new Uri(Path.GetFullPath(bgaFilePath)).AbsoluteUri; }
-                catch (Exception ex) { MelonLogger.Warning($"[BgaInjector] 경로 URI 변환 실패, 기본 방식 사용: {ex.Message}"); }
+                catch (Exception ex) { ModLog.Warning($"[BgaInjector] 경로 URI 변환 실패, 기본 방식 사용: {ex.Message}", ex); }
             }
             return fileUrl;
         }
@@ -144,7 +144,7 @@ namespace GRC2.Injectors
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[BgaInjector] 파일 크기 확인 실패: {ex.Message}");
+                ModLog.Warning($"[BgaInjector] 파일 크기 확인 실패: {ex.Message}", ex);
                 return 0;
             }
         }
@@ -167,7 +167,7 @@ namespace GRC2.Injectors
                 catch (Exception ex)
                 {
                     string name = vp != null ? vp.gameObject.name : "(destroyed)";
-                    MelonLogger.Warning($"[BgaInjector] {name} BGA 설정 실패: {ex.Message}");
+                    ModLog.Warning($"[BgaInjector] {name} BGA 설정 실패: {ex.Message}", ex);
                 }
             }
         }
@@ -257,7 +257,7 @@ namespace GRC2.Injectors
                 catch (Exception ex)
                 {
                     string name = vp != null ? vp.gameObject.name : "(destroyed)";
-                    MelonLogger.Warning($"[BgaInjector] {name} 재생 시작 실패: {ex.Message}");
+                    ModLog.Warning($"[BgaInjector] {name} 재생 시작 실패: {ex.Message}", ex);
                 }
             }
         }
@@ -288,7 +288,7 @@ namespace GRC2.Injectors
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[BgaInjector] 크로스페이드 코루틴 정지 시도 오류: {ex.Message}");
+                ModLog.Warning($"[BgaInjector] 크로스페이드 코루틴 정지 시도 오류: {ex.Message}", ex);
             }
         }
 

@@ -35,7 +35,7 @@ namespace GRC2.Harmony
                 }
                 catch (Exception ex)
                 {
-                    ModLog.WarningThrottled("judge-perfect", $"[JudgePerfectPatch] PERFECT 강제 적용 오류: {ex.Message}");
+                    ModLog.WarningThrottled("judge-perfect", $"[JudgePerfectPatch] PERFECT 강제 적용 오류: {ex.Message}", ex);
                 }
             }
         }

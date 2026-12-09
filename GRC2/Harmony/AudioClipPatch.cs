@@ -63,7 +63,7 @@ namespace GRC2.Harmony
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[AudioClipPatch] 프리뷰 복원 전처리 오류: {ex.Message}");
+                Helpers.ModLog.Warning($"[AudioClipPatch] 프리뷰 복원 전처리 오류: {ex.Message}", ex);
             }
         }
 
@@ -121,8 +121,8 @@ namespace GRC2.Harmony
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning(
-                    $"[AudioClipPatch] 곡 선택 동기화 실패: {ex.Message}");
+                Helpers.ModLog.Warning(
+                    $"[AudioClipPatch] 곡 선택 동기화 실패: {ex.Message}", ex);
             }
         }
 
@@ -162,7 +162,7 @@ namespace GRC2.Harmony
                 }
                 catch (Exception ex)
                 {
-                    MelonLogger.Warning($"[AudioClipPatch] 초기 화면 곡 동기화 실패: {ex.Message}");
+                    Helpers.ModLog.Warning($"[AudioClipPatch] 초기 화면 곡 동기화 실패: {ex.Message}", ex);
                 }
             }
         }

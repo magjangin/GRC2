@@ -61,7 +61,7 @@ namespace GRC2.Injectors
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[BgmFinishTimeManager] 게임 종료 시간 설정 오류: {ex.Message}");
+                ModLog.Warning($"[BgmFinishTimeManager] 게임 종료 시간 설정 오류: {ex.Message}", ex);
             }
         }
 
@@ -137,7 +137,7 @@ namespace GRC2.Injectors
             }
             catch (Exception ex)
             {
-                ModLog.WarningThrottled("bgm-end-reset", $"[BgmGameEndMonitor] 종료 시간 초기화 오류: {ex.Message}");
+                ModLog.WarningThrottled("bgm-end-reset", $"[BgmGameEndMonitor] 종료 시간 초기화 오류: {ex.Message}", ex);
             }
         }
 
@@ -191,7 +191,7 @@ namespace GRC2.Injectors
                 }
                 catch (Exception ex)
                 {
-                    ModLog.WarningThrottled("judge-count-fade", $"[BgmGameEndMonitor] 전체 노트 수 보정 실패(원본 계산 그대로): {ex.Message}");
+                    ModLog.WarningThrottled("judge-count-fade", $"[BgmGameEndMonitor] 전체 노트 수 보정 실패(원본 계산 그대로): {ex.Message}", ex);
                 }
             }
 
@@ -209,7 +209,7 @@ namespace GRC2.Injectors
                 }
                 catch (Exception ex)
                 {
-                    ModLog.WarningThrottled("judge-count-fade-restore", $"[BgmGameEndMonitor] 페이드 끝 샘플 원복 실패: {ex.Message}");
+                    ModLog.WarningThrottled("judge-count-fade-restore", $"[BgmGameEndMonitor] 페이드 끝 샘플 원복 실패: {ex.Message}", ex);
                 }
             }
         }
@@ -264,7 +264,7 @@ namespace GRC2.Injectors
             }
             catch (Exception ex)
             {
-                ModLog.WarningThrottled("bgm-end-read", $"[BgmGameEndMonitor] 종료 시간 조회 오류: {ex.Message}");
+                ModLog.WarningThrottled("bgm-end-read", $"[BgmGameEndMonitor] 종료 시간 조회 오류: {ex.Message}", ex);
                 return 0f;
             }
         }
@@ -353,7 +353,7 @@ namespace GRC2.Injectors
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[BgmGameEndMonitor] 종료 샘플 적용 실패: {ex.Message}");
+                ModLog.Warning($"[BgmGameEndMonitor] 종료 샘플 적용 실패: {ex.Message}", ex);
             }
         }
     }

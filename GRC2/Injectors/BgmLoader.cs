@@ -80,7 +80,7 @@ namespace GRC2.Injectors
                 if (ReferenceEquals(_activeRequest, request))
                     _activeRequest = null;
                 try { request?.Dispose(); } catch { }
-                MelonLogger.Warning($"[BgmLoader] BGM 요청 생성 오류: {ex.Message}");
+                ModLog.Warning($"[BgmLoader] BGM 요청 생성 오류: {ex.Message}", ex);
                 yield break;
             }
 
@@ -189,7 +189,7 @@ namespace GRC2.Injectors
             {
                 if (!attached && audioClip != null)
                     UnityEngine.Object.Destroy(audioClip);
-                MelonLogger.Warning($"[BgmLoader] BGM 주입 실패: {ex.Message}");
+                ModLog.Warning($"[BgmLoader] BGM 주입 실패: {ex.Message}", ex);
             }
         }
 
@@ -214,7 +214,7 @@ namespace GRC2.Injectors
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[BgmLoader] 파일 크기 확인 실패: {ex.Message}");
+                ModLog.Warning($"[BgmLoader] 파일 크기 확인 실패: {ex.Message}", ex);
                 return 0;
             }
         }
