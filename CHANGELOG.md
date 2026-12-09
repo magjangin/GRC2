@@ -4,6 +4,16 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.31] - 2026-12-09
+
+### 업데이트 내성 (52차 감사, R29)
+- **빠진 훅을 이름으로 알려 줍니다:** 시작 점검이 실제로 패치된 게임 메서드를 검증 빌드의 훅 47개 목록(`GameCompatibility.ExpectedPatchedMethods`)과 비교해, 빠진 것을 `[호환성] 패치되지 않은 훅 대상 n개: cFoo.bar, …`처럼 이름으로 적습니다. 예전에는 "47개보다 n개 적다"만 나와 어느 기능이 꺼졌는지 로그와 HOOK_MAP을 손으로 대조해야 했고, 개수가 같은 채 이름만 바뀐 경우는 통과였습니다.
+- **보고서에 실제 훅 이름:** `UserData/GRC2/compat_report.txt` 맨 끝에 `[패치된 메서드]` 절이 생겨, 업데이트 뒤 직전 실행 보고서(`compat_report.prev.txt`)와 나란히 비교할 수 있습니다.
+- `CompatReport`의 겹쳐 붙은 문서 주석을 바로잡고, 같은 실수를 막는 소스 규칙 테스트를 넣었습니다.
+
+### 검증
+- 게임 PC에서 빌드(경고 0)·단위 테스트 618개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.30] - 2026-12-07
 
 ### 총괄 및 인수인계 최신화 (51차 감사, 42~51차 10회 연속 감사 완주)
