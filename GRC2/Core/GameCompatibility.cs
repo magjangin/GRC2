@@ -859,6 +859,9 @@ namespace GRC2.Core
         /// </summary>
         internal static void AdoptReport(CompatReport report, Func<CompatReport, string> writeFile)
         {
+            if (report == null)
+                return;
+
             lock (RuntimeLock)
             {
                 foreach (var pending in _pendingRuntimeIssues)
