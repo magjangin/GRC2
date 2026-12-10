@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using GRC2.Core;
 using GRC2.Helpers;
 using HarmonyLib;
@@ -168,7 +167,16 @@ namespace GRC2.Harmony
                 return;
 
             int customValue = CustomValue;
-            var existing = seriesToggles.FirstOrDefault(t => t != null && t.mIndex == customValue);
+            cUICommonToggle existing = null;
+            for (int i = 0; i < seriesToggles.Count; i++)
+            {
+                var toggle = seriesToggles[i];
+                if (toggle != null && toggle.mIndex == customValue)
+                {
+                    existing = toggle;
+                    break;
+                }
+            }
             if (existing != null)
             {
                 // 언어를 바꾼 뒤 다시 열 수 있으므로 라벨만 갱신합니다.
