@@ -167,20 +167,20 @@ namespace GRC2.Harmony
                 return;
 
             int customValue = CustomValue;
-            cUICommonToggle existing = null;
+            int existingIndex = -1;
             for (int i = 0; i < seriesToggles.Count; i++)
             {
                 var toggle = seriesToggles[i];
                 if (toggle != null && toggle.mIndex == customValue)
                 {
-                    existing = toggle;
+                    existingIndex = i;
                     break;
                 }
             }
-            if (existing != null)
+            if (existingIndex >= 0)
             {
                 // 언어를 바꾼 뒤 다시 열 수 있으므로 라벨만 갱신합니다.
-                var existingButton = existing.GetComponentInParent<cUICommonButton>();
+                var existingButton = seriesToggles[existingIndex].GetComponentInParent<cUICommonButton>();
                 if (existingButton != null && existingButton.mLabelText != null)
                     existingButton.mLabelText.text = CurrentLabel();
                 return;
