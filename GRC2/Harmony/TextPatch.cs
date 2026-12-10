@@ -108,7 +108,9 @@ namespace GRC2.Harmony
             if (string.IsNullOrEmpty(value) ||
                 string.IsNullOrEmpty(originalTitle) ||
                 string.IsNullOrEmpty(songTitle) ||
-                string.Equals(originalTitle, songTitle, StringComparison.Ordinal))
+                value.Length < originalTitle.Length ||
+                string.Equals(originalTitle, songTitle, StringComparison.Ordinal) ||
+                value.IndexOf(originalTitle, StringComparison.Ordinal) < 0)
             {
                 return value;
             }
