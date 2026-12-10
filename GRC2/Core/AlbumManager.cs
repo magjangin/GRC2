@@ -4,7 +4,6 @@ using GRC2.Helpers;
 using GRC2.Parsers;
 using IntiCreates;
 using MelonLoader;
-using System.Linq;
 using System.IO;
 
 namespace GRC2.Core
@@ -571,10 +570,17 @@ namespace GRC2.Core
                     perFolderFileNames[RootAlbumKey] = rootNames;
                 MixInt64(ref hash, (long)rootSignature);
 
-                foreach (var dir in root.EnumerateDirectories()
-                    .Where(d => !string.Equals(d.Name, FallbackFontCandidates.UserFontFolderName, StringComparison.OrdinalIgnoreCase))
-                    .OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase))
+                var dirs = new List<DirectoryInfo>();
+                foreach (var d in root.EnumerateDirectories())
                 {
+                    if (!string.Equals(d.Name, FallbackFontCandidates.UserFontFolderName, StringComparison.OrdinalIgnoreCase))
+                        dirs.Add(d);
+                }
+                StableSort.SortInPlace(dirs, CompareDirectoryByName);
+
+                for (int i = 0; i < dirs.Count; i++)
+                {
+                    var dir = dirs[i];
                     try
                     {
                         ulong folderSignature = ComputeSingleFolderSignature(dir, out string[] names, perFolderFileNames != null);
@@ -603,15 +609,22 @@ namespace GRC2.Core
         private const ulong FnvOffset = 14695981039346656037UL;
         private const ulong FnvPrime = 1099511628211UL;
 
+        private static readonly Comparison<DirectoryInfo> CompareDirectoryByName =
+            (a, b) => StringComparer.OrdinalIgnoreCase.Compare(a?.Name, b?.Name);
+
+        private static readonly Comparison<FileInfo> CompareFileByName =
+            (a, b) => StringComparer.OrdinalIgnoreCase.Compare(a?.Name, b?.Name);
+
         /// <summary>폴더 하나의 지문: 폴더 이름과 파일마다 이름·크기·수정 시각(이름순). 하위 폴더는 보지 않습니다(곡 폴더는 한 단계).</summary>
         private static ulong ComputeSingleFolderSignature(DirectoryInfo dir, out string[] fileNames, bool collectNames)
         {
             ulong hash = FnvOffset;
             MixText(ref hash, dir.Name);
-            // OrderBy(안정 정렬)를 그대로 씁니다. 대소문자만 다른 이름이 있는 폴더에서도 지문 순서가 예전과 같아야 합니다(골든 지문).
-            var files = dir.EnumerateFiles().OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase).ToArray();
-            fileNames = collectNames ? new string[files.Length] : null;
-            for (int i = 0; i < files.Length; i++)
+            // StableSort.SortInPlace(안정 정렬)를 써서 대소문자만 다른 이름이 있는 폴더에서도 지문 순서가 예전과 같습니다(골든 지문).
+            var files = new List<FileInfo>(dir.EnumerateFiles());
+            StableSort.SortInPlace(files, CompareFileByName);
+            fileNames = collectNames ? new string[files.Count] : null;
+            for (int i = 0; i < files.Count; i++)
             {
                 var file = files[i];
                 MixText(ref hash, file.Name);
@@ -625,10 +638,13 @@ namespace GRC2.Core
 
         private static void MixText(ref ulong hash, string text)
         {
-            foreach (char ch in text)
+            if (text != null)
             {
-                hash ^= ch;
-                hash *= FnvPrime;
+                foreach (char ch in text)
+                {
+                    hash ^= ch;
+                    hash *= FnvPrime;
+                }
             }
             hash ^= '|';
             hash *= FnvPrime;
@@ -648,9 +664,14 @@ namespace GRC2.Core
         private static List<string> EnumerateAlbumFolders(string hwaFolderPath)
         {
             // hwa/fonts는 FontFallback이 읽는 사용자 폰트 폴더입니다. 라이선스 txt 등이 있으면 가짜 곡으로 잡히므로 뺍니다.
-            var albumFolders = Directory.GetDirectories(hwaFolderPath, "*", SearchOption.TopDirectoryOnly)
-                .Where(dir => !string.Equals(Path.GetFileName(dir), FallbackFontCandidates.UserFontFolderName, StringComparison.OrdinalIgnoreCase))
-                .ToList();
+            var rawDirs = Directory.GetDirectories(hwaFolderPath, "*", SearchOption.TopDirectoryOnly);
+            var albumFolders = new List<string>(rawDirs.Length + 1);
+            for (int i = 0; i < rawDirs.Length; i++)
+            {
+                var dir = rawDirs[i];
+                if (!string.Equals(Path.GetFileName(dir), FallbackFontCandidates.UserFontFolderName, StringComparison.OrdinalIgnoreCase))
+                    albumFolders.Add(dir);
+            }
             albumFolders.Add(hwaFolderPath);
             SafeLogMsg($"[AlbumManager] {albumFolders.Count}개 앨범 폴더 발견");
             return albumFolders;
