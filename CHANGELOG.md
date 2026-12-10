@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.51] - 2026-12-10
+
+### 성능 & 안전성 최적화 (72차 감사)
+- **`FontFallback` LINQ 제거 및 Unity 생존 가드 추가:** `GetLoadedGameFonts`·`LogCoverageDiagnostics`·초기화 로그에서 `Select`/`Where`/`SelectMany`/`ToList` LINQ 할당을 제거하고 `StringBuilder` 헬퍼(`FormatFontNames`·`FormatLoadedGameFonts`)와 직접 루프로 대체했습니다.
+- **파괴된 폰트 객체 방어:** `AttachToLoadedFontAssets` 및 로그 포맷팅 시 `font == null`(Unity 파괴 객체 포함) 가드를 추가했습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 706개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.50] - 2026-12-10
 
 ### 성능 & 할당 최적화 (71차 감사)
