@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.46] - 2026-12-10
+
+### 안전성 & 방어 보강 (67차 감사)
+- **`NoteArrayHooks.InjectBmsNotes` 인스턴스 null 방어:** `cFairyModeNotesManager` 인스턴스가 null이면 변환·대입 전에 조기 반환합니다.
+- **`BgmFinishTimeManager.SetFinishTime` 비유한 길이 방어:** `newBgmLength`가 `NaN`·`Infinity`·음수일 때 `0f`로 보정해 `Math.Max` 결과가 오염되지 않도록 했습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 706개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.45] - 2026-12-09
 
 ### 문서 (66차 감사, R42) — 52~66차 연속 감사 정리

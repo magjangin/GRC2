@@ -48,6 +48,11 @@ namespace GRC2.Injectors
         {
             try
             {
+                if (float.IsNaN(newBgmLength) || float.IsInfinity(newBgmLength) || newBgmLength < 0f)
+                {
+                    newBgmLength = 0f;
+                }
+
                 float lastNoteTime = GetLastNoteTime();
 
                 // 종료 시간은 BGM 길이와 마지막 노트 시간 중 더 큰 값 사용
