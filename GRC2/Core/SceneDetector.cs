@@ -337,8 +337,11 @@ namespace GRC2.Core
         {
             try
             {
+                if (_harmonyInstance == null)
+                    return;
+
                 // 개수만이 아니라 이름도 남겨, 시작 점검이 빠진 훅을 이름으로 알려 주게 합니다(52차 감사, R29).
-                var methods = _harmonyInstance.GetPatchedMethods().ToList();
+                var methods = new List<System.Reflection.MethodBase>(_harmonyInstance.GetPatchedMethods());
                 GameCompatibility.RecordPatchedMethods(methods);
                 MelonLogger.Msg($"[SceneDetector] 패치된 게임 메서드 {methods.Count}개");
             }
@@ -371,8 +374,17 @@ namespace GRC2.Core
                     return;
                 }
 
-                int albumsWithBms = albums.Values.Count(a => a?.BmsFiles != null && a.BmsFiles.Count > 0);
-                int totalBmsFiles = albums.Values.Sum(a => a?.BmsFiles?.Count ?? 0);
+                int albumsWithBms = 0;
+                int totalBmsFiles = 0;
+                foreach (var album in albums.Values)
+                {
+                    int bmsCount = album?.BmsFiles?.Count ?? 0;
+                    if (bmsCount > 0)
+                    {
+                        albumsWithBms++;
+                        totalBmsFiles += bmsCount;
+                    }
+                }
                 MelonLogger.Msg($"[SceneDetector] BMS 파일 {totalBmsFiles}개(앨범 {albumsWithBms}개) 발견 - 현재 곡만 지금 파싱하고 나머지는 플레이할 때 파싱합니다.");
 
                 ClearBmsCache();
