@@ -59,6 +59,16 @@ namespace GRC2.Tests
         }
 
         [Fact]
+        public void Resolve_IgnoresThrowingSystemFontCheck()
+        {
+            var result = FallbackFontCandidates.Resolve(null, SysDir,
+                null,
+                p => p.EndsWith("msyh.ttc") ? throw new System.UnauthorizedAccessException() : p.EndsWith("malgun.ttf"));
+
+            Assert.Equal(new[] { SysDir + @"\malgun.ttf" }, result);
+        }
+
+        [Fact]
         public void CollectNonAsciiCodePoints_DedupesAndSkipsAsciiAndWhitespace()
         {
             var result = FallbackFontCandidates.CollectNonAsciiCodePoints(new[]
