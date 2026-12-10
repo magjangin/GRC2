@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.66] - 2026-12-10
+
+### 핫패스 델리게이트 캐싱 & LINQ 완전 제거 (87차 감사)
+- **`HoldNoteProcessor.MatchHoldNotes` 비교자 캐싱:** 레인별 끝 노트·시작 노트 정렬 시 매번 람다 델리게이트를 할당하던 것을 정적 `CompareByTick` 필드로 캐시해 재사용했습니다.
+- **`GRC2` 본체 `System.Linq` 의존성 완전 제거:** `GameCompatibility`와 `SceneDetector`의 미사용 `using System.Linq;`를 제거하여 메인 모드 소스 전체에서 LINQ 의존성을 완전히 없앴습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 708개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.65] - 2026-12-10
 
 ### 헬퍼 LINQ 제거 & 경로 예외 방어 (86차 감사)
