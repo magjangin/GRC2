@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.48] - 2026-12-10
+
+### 성능 & 할당 최적화 (69차 감사)
+- **`AlbumManager.GetAlbumsSortedByKey` LINQ 정렬 제거:** `_albums.OrderBy(...).ToList()`를 `List.Sort`로 대체해 앨범 목록 정렬 시 불필요한 LINQ 할당을 줄였습니다.
+- **`FontFallback` 진단 로그 정렬 최적화:** `byFont.OrderBy(...)` 대신 `List.Sort`를 사용하도록 개선했습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 706개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.47] - 2026-12-10
 
 ### 성능 & 할당 최적화 (68차 감사)

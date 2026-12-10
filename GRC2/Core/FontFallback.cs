@@ -296,8 +296,10 @@ namespace GRC2.Core
 
                 if (verbose)
                 {
-                    foreach (var pair in byFont.OrderBy(p => p.Key, StringComparer.Ordinal))
-                        MelonLogger.Msg($"{LogPrefix} {pair.Key}: {string.Join("", pair.Value)}");
+                    var sortedPairs = new List<KeyValuePair<string, List<string>>>(byFont);
+                    sortedPairs.Sort((a, b) => StringComparer.Ordinal.Compare(a.Key, b.Key));
+                    for (int i = 0; i < sortedPairs.Count; i++)
+                        MelonLogger.Msg($"{LogPrefix} {sortedPairs[i].Key}: {string.Join("", sortedPairs[i].Value)}");
                 }
             }
             catch (Exception ex)

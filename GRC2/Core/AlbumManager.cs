@@ -75,7 +75,9 @@ namespace GRC2.Core
         {
             if (_sortedAlbumsVersion != AlbumsVersion)
             {
-                _sortedAlbums = _albums.OrderBy(kvp => kvp.Key, StringComparer.OrdinalIgnoreCase).ToList();
+                var sorted = new List<KeyValuePair<string, AlbumInfo>>(_albums);
+                sorted.Sort((a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Key, b.Key));
+                _sortedAlbums = sorted;
                 _sortedAlbumsVersion = AlbumsVersion;
             }
             return _sortedAlbums;
