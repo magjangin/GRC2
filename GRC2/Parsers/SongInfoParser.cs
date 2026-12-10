@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
 using MelonLoader;
 using GRC2.Helpers;
@@ -160,10 +160,15 @@ namespace GRC2.Parsers
             if (difficultyMatch.Success)
             {
                 var difficultyStr = difficultyMatch.Groups[2].Value.Trim();
-                songInfo.Difficulties = difficultyStr.Split(DifficultySeparators, StringSplitOptions.RemoveEmptyEntries)
-                    .Select(d => d.Trim())
-                    .Where(d => !string.IsNullOrEmpty(d))
-                    .ToList();
+                var parts = difficultyStr.Split(DifficultySeparators, StringSplitOptions.RemoveEmptyEntries);
+                var difficulties = new List<string>(parts.Length);
+                for (int i = 0; i < parts.Length; i++)
+                {
+                    var trimmed = parts[i].Trim();
+                    if (!string.IsNullOrEmpty(trimmed))
+                        difficulties.Add(trimmed);
+                }
+                songInfo.Difficulties = difficulties;
                 ModLog.Verbose($"[SongInfoParser] 난이도 목록: {string.Join(", ", songInfo.Difficulties)}");
                 return;
             }
@@ -200,7 +205,19 @@ namespace GRC2.Parsers
 
         private static string FormatDifficultyNumbers(Dictionary<string, int> difficultyNumbers)
         {
-            return string.Join(", ", difficultyNumbers.Select(kvp => $"{kvp.Key}={kvp.Value}"));
+            if (difficultyNumbers == null || difficultyNumbers.Count == 0)
+                return string.Empty;
+
+            var sb = new StringBuilder();
+            bool first = true;
+            foreach (var kvp in difficultyNumbers)
+            {
+                if (!first)
+                    sb.Append(", ");
+                sb.Append(kvp.Key).Append('=').Append(kvp.Value);
+                first = false;
+            }
+            return sb.ToString();
         }
 
         /// <summary>
