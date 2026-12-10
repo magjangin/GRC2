@@ -89,9 +89,9 @@ namespace GRC2.Injectors
             }
         }
 
-        private static System.Collections.Generic.List<VideoPlayer> FindActiveVideoPlayers()
+        private static List<VideoPlayer> FindActiveVideoPlayers()
         {
-            var activeVideoPlayers = new System.Collections.Generic.List<VideoPlayer>();
+            var activeVideoPlayers = new List<VideoPlayer>();
             try
             {
                 var videoPlayers = UnityEngine.Object.FindObjectsOfType<VideoPlayer>();
@@ -102,7 +102,7 @@ namespace GRC2.Injectors
                 // 여기서 걸러지는 vp는 전부 이미 activeInHierarchy == true입니다.
                 foreach (var vp in videoPlayers)
                 {
-                    if (vp != null && vp.gameObject.activeInHierarchy)
+                    if (vp != null && vp.gameObject != null && vp.gameObject.activeInHierarchy)
                         activeVideoPlayers.Add(vp);
                 }
             }
@@ -235,7 +235,7 @@ namespace GRC2.Injectors
             return count;
         }
 
-        private static void StartPreparedVideoPlayers(System.Collections.Generic.List<VideoPlayer> activeVideoPlayers)
+        private static void StartPreparedVideoPlayers(List<VideoPlayer> activeVideoPlayers)
         {
             foreach (var vp in activeVideoPlayers)
             {
@@ -244,14 +244,15 @@ namespace GRC2.Injectors
 
                 try
                 {
+                    string vpName = vp.gameObject != null ? vp.gameObject.name : "(destroyed)";
                     if (vp.isPrepared)
                     {
-                        ModLog.Verbose($"[BgaInjector] {vp.gameObject.name} 재생 시작");
+                        ModLog.Verbose($"[BgaInjector] {vpName} 재생 시작");
                         vp.Play();
                     }
                     else
                     {
-                        MelonLogger.Warning($"[BgaInjector] {vp.gameObject.name} 준비되지 않아 재생 건너뜀");
+                        MelonLogger.Warning($"[BgaInjector] {vpName} 준비되지 않아 재생 건너뜀");
                     }
                 }
                 catch (Exception ex)
@@ -271,7 +272,8 @@ namespace GRC2.Injectors
                 if (vp != null && vp.isPlaying)
                 {
                     playingList.Add(vp);
-                    ModLog.Verbose($"[BgaInjector] {vp.gameObject.name} 재생 중 ✓");
+                    string vpName = vp.gameObject != null ? vp.gameObject.name : "(destroyed)";
+                    ModLog.Verbose($"[BgaInjector] {vpName} 재생 중 ✓");
                 }
             }
             return playingList.ToArray();
