@@ -16,6 +16,7 @@ namespace GRC2.Processors
     public static class HoldNoteProcessor
     {
         private static readonly int[] HoldStartSampleSearchOffsets = { 0, -1, 1, -2, 2 };
+        private static readonly Comparison<BmsNote> CompareByTick = (a, b) => a.Tick.CompareTo(b.Tick);
 
         private static int ToSampleIndex(float timeSeconds)
         {
@@ -77,9 +78,9 @@ namespace GRC2.Processors
                 return;
 
             foreach (var laneEnds in holdEndsByLane.Values)
-                StableSort.SortInPlace(laneEnds, (a, b) => a.Tick.CompareTo(b.Tick));
+                StableSort.SortInPlace(laneEnds, CompareByTick);
 
-            StableSort.SortInPlace(holdStarts, (a, b) => a.Tick.CompareTo(b.Tick));
+            StableSort.SortInPlace(holdStarts, CompareByTick);
 
             // 끝 노트 하나는 시작 노트 하나에만 짝지어야 합니다. 같은 끝을 두 홀드가 나눠 쓰면 두 홀드가 겹칩니다(E3).
             // 시작·끝 모두 Tick 오름차순이므로 레인별 커서를 전진시키면 O(H log H)에 짝을 찾습니다.

@@ -8,7 +8,6 @@ using GRC2.Parsers;
 using HarmonyLib;
 using MelonLoader;
 using UnityEngine;
-using System.Linq;
 
 namespace GRC2.Core
 {

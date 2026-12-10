@@ -27,6 +27,21 @@ namespace GRC2.Tests
         }
 
         [Fact]
+        public void MatchHoldNotes_ResetsStaleLinksAndSkipsNullEntries()
+        {
+            var staleEnd = NewNote(NoteType.HoldEnd, channel: 16, tick: 5f);
+            var start = NewNote(NoteType.Hold, channel: 16, tick: 2f);
+            start.EndNote = staleEnd;
+            start.Duration = 99f;
+
+            var notes = new List<BmsNote> { null, start, null };
+            HoldNoteProcessor.MatchHoldNotes(notes);
+
+            Assert.Null(start.EndNote);
+            Assert.Equal(0f, start.Duration);
+        }
+
+        [Fact]
         public void ApplyLoaderPostProcessing_SortsAndLinksSimultaneousNotes_AndSetsIsLast()
         {
             TestAssemblyResolver.Ensure();
