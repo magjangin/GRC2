@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.68] - 2026-12-10
+
+### 파서 요약 할당 최적화 & 경로 방어 (89차 감사)
+- **`BmsSummaryPrinter.AllStartNotesHaveEnd` 지연 할당:** 끝 노트가 비어 있을 때 `HashSet`·`EndNoteTimeLookup`을 생성하지 않고 즉시 판별하며, 정상 연결된 차트에서는 시간 버킷 조회기를 지연 생성(필요 시에만 초기화)하도록 최적화했습니다.
+- **경로 예외 방어:** `SafeFileName`·`SafeFileNameWithoutExtension` 헬퍼로 잘못된 경로 문자나 빈 경로가 들어와도 요약 출력이 중단되지 않도록 보강했습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 711개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.67] - 2026-12-10
 
 ### BMS 파서 할당 최적화 & null 가드 (88차 감사)

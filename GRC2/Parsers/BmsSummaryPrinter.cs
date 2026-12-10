@@ -51,7 +51,7 @@ namespace GRC2.Parsers
                 MelonLogger.Msg("=== BMS 파일 파싱 결과 ===");
                 MelonLogger.Msg("");
 
-                MelonLogger.Msg($"[{songTitle}] {Path.GetFileName(filePath)}:");
+                MelonLogger.Msg($"[{songTitle}] {SafeFileName(filePath)}:");
                 MelonLogger.Msg($"  - 총 노트: {totalNotes}개");
                 MelonLogger.Msg($"  - 일반 노트(01): {touchNotes}개");
                 MelonLogger.Msg($"  - 홀드 노트(02): {holdNotes}개");
@@ -78,10 +78,26 @@ namespace GRC2.Parsers
             }
             catch
             {
-                return Path.GetFileNameWithoutExtension(filePath);
+                return !string.IsNullOrEmpty(filePath)
+                    ? SafeFileNameWithoutExtension(filePath)
+                    : "custom chart";
             }
 
             return "custom chart";
+        }
+
+        private static string SafeFileName(string filePath)
+        {
+            if (string.IsNullOrEmpty(filePath))
+                return string.Empty;
+            try { return Path.GetFileName(filePath); }
+            catch { return filePath; }
+        }
+
+        private static string SafeFileNameWithoutExtension(string filePath)
+        {
+            try { return Path.GetFileNameWithoutExtension(filePath); }
+            catch { return filePath; }
         }
 
         internal static bool AllStartNotesHaveEnd(IReadOnlyList<BmsNote> starts, IReadOnlyList<BmsNote> ends)
@@ -89,8 +105,18 @@ namespace GRC2.Parsers
             if (starts == null || starts.Count == 0)
                 return true;
 
+            if (ends == null || ends.Count == 0)
+            {
+                for (int i = 0; i < starts.Count; i++)
+                {
+                    if (starts[i] != null)
+                        return false;
+                }
+                return true;
+            }
+
             var linkedEndSet = BuildEndNoteSet(ends);
-            var lookup = new EndNoteTimeLookup(ends);
+            EndNoteTimeLookup lookup = null;
             for (int i = 0; i < starts.Count; i++)
             {
                 var start = starts[i];
@@ -99,6 +125,8 @@ namespace GRC2.Parsers
                     continue;
                 if (start.Duration <= 0f)
                     return false;
+                if (lookup == null)
+                    lookup = new EndNoteTimeLookup(ends);
                 float expectedEnd = start.Time + start.Duration;
                 if (!lookup.HasMatch(expectedEnd, start.Lane, start.IsLeft))
                     return false;
