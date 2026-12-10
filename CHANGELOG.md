@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.52] - 2026-12-10
+
+### 성능 & 할당 최적화 (73차 감사)
+- **`SongInfoParser` LINQ 제거:** 난이도 목록 파싱의 `Select`/`Where`/`ToList` 체인과 `FormatDifficultyNumbers`의 `Select`를 직접 루프 및 `StringBuilder`로 대체해 불필요한 이터레이터·문자열 할당을 줄였습니다.
+- **`CustomSeriesFilterPatch.EnsureCustomButton` LINQ 제거:** `FirstOrDefault` 대리자 호출을 인덱스 루프로 대체했습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 706개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.51] - 2026-12-10
 
 ### 성능 & 안전성 최적화 (72차 감사)
