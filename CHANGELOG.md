@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.55] - 2026-12-10
+
+### 안전성 & Unity 생존 검사 보강 (76차 감사)
+- **`BgaBgmSyncManager` Unity 객체·인덱스 방어:** `Apply`와 `SetSpeed`에 `videoPlayer == null` 가드를 추가하고, `_lastSeekRealtime` 갱신 시 null·배열 범위 체크를 보강했습니다.
+- **`BgaInjector` `gameObject` 생존 가드:** `FindActiveVideoPlayers`, `StartPreparedVideoPlayers`, `CollectPlayingVideoPlayers`에서 `vp.gameObject != null`을 확인한 뒤 이름·활성 상태에 접근하도록 보강했습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 706개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.54] - 2026-12-10
 
 ### 성능 & 안전성 최적화 (75차 감사)
