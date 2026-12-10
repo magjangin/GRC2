@@ -4,6 +4,17 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.64] - 2026-12-10
+
+### 문서 & 연속 감사 총괄 (85차 감사) — 71~85차 연속 감사 마무리
+- **71~85차 연속 감사(`v0.9.50`~`v0.9.64`, 15회) 총괄 및 인수인계 최신화:**
+  - **LINQ/할당 최적화:** `CustomMusicIdRegistry`, `GameSceneNames`, `FontFallback`, `SongInfoParser`, `CustomSeriesFilterPatch`, `BmsNoteConverter`, `AlbumManager`, `SceneDetector`, `CompatReport`, `MusicScrollViewHooks`, `BmsControlFlow`, `BmsLongNoteChannels`의 불필요한 LINQ·배열·문자열 할당을 제거했습니다.
+  - **Unity 생존·리소스·경로 안전성 보강:** `FontFallback`, `BgaInjector`/`BgaBgmSyncManager`, `CustomBgmPlayer`/`BgmLoader`, `CustomAssetManager`/`PlaySceneArtworkInjector`, `SteamApiHijacker`/`SteamBuildInfo`, `GameCompatibility`, `SongTitleMarqueePatch`/`TextPatch`의 null/파괴 객체/빈 리소스/경로 가드를 보강했습니다.
+  - **인수인계 문서 최신화:** `AGENTS.md`, `README.md`, `docs/handover/environment-and-hooks.md`, `docs/handover/session-notes.md`, `CHANGELOG.md`의 버전 및 감사 이력을 최신화했습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 706개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.63] - 2026-12-10
 
 ### 안전성 & 문자열 조기 반환 보강 (84차 감사)
