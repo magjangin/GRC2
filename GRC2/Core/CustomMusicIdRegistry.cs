@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
+using System.Text;
 using GRC2.Helpers;
 using IntiCreates;
 using IntiCreates.RythmGame;
@@ -58,14 +58,33 @@ namespace GRC2.Core
                 if (_start < 0)
                 {
                     int saveableEnd = SaveableIdEnd;
-                    _start = DefinedValues.Where(v => v >= 0 && v < saveableEnd).DefaultIfEmpty(-1).Max() + 1;
+                    int maxDefined = -1;
+                    foreach (int v in DefinedValues)
+                    {
+                        if (v >= 0 && v < saveableEnd && v > maxDefined)
+                            maxDefined = v;
+                    }
+                    _start = maxDefined + 1;
                 }
                 return _start;
             }
         }
 
-        private static HashSet<int> DefinedValues =>
-            _definedValues ?? (_definedValues = new HashSet<int>(Enum.GetValues(typeof(MusicID)).Cast<MusicID>().Select(v => (int)v)));
+        private static HashSet<int> DefinedValues
+        {
+            get
+            {
+                if (_definedValues == null)
+                {
+                    var values = (MusicID[])Enum.GetValues(typeof(MusicID));
+                    var set = new HashSet<int>();
+                    for (int i = 0; i < values.Length; i++)
+                        set.Add((int)values[i]);
+                    _definedValues = set;
+                }
+                return _definedValues;
+            }
+        }
 
         /// <summary>게임이 이름을 붙여 쓰는 값(원본 곡·SAVEABLE_ID_END 등)인지.</summary>
         public static bool IsReserved(int value) => DefinedValues.Contains(value);
@@ -116,9 +135,13 @@ namespace GRC2.Core
                     var dir = string.IsNullOrEmpty(legacyPath) ? null : Path.GetDirectoryName(legacyPath);
                     if (!string.IsNullOrEmpty(dir) &&
                         string.Equals(Path.GetFileName(dir), LegacyDataFolderName, StringComparison.OrdinalIgnoreCase) &&
-                        Directory.Exists(dir) && !Directory.GetFileSystemEntries(dir).Any())
+                        Directory.Exists(dir))
                     {
-                        Directory.Delete(dir);
+                        using (var enumerator = Directory.EnumerateFileSystemEntries(dir).GetEnumerator())
+                        {
+                            if (!enumerator.MoveNext())
+                                Directory.Delete(dir);
+                        }
                     }
                 }
                 catch (Exception ex)
@@ -175,8 +198,20 @@ namespace GRC2.Core
         internal static string DescribeSkipped(int start, int end, IReadOnlyList<string> skipped)
         {
             int count = skipped?.Count ?? 0;
-            string names = count == 0 ? "" : ": " + string.Join(", ", skipped.Take(10)) + (count > 10 ? " …" : "");
-            return $"[MusicID] 커스텀 MusicID({start}~{end})가 모자라 {count}곡을 건너뜁니다{names}";
+            if (count == 0)
+                return $"[MusicID] 커스텀 MusicID({start}~{end})가 모자라 {count}곡을 건너뜁니다";
+
+            int limit = Math.Min(count, 10);
+            var sb = new StringBuilder(": ");
+            for (int i = 0; i < limit; i++)
+            {
+                if (i > 0)
+                    sb.Append(", ");
+                sb.Append(skipped[i]);
+            }
+            if (count > 10)
+                sb.Append(" …");
+            return $"[MusicID] 커스텀 MusicID({start}~{end})가 모자라 {count}곡을 건너뜁니다{sb}";
         }
 
         /// <summary>
