@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.69] - 2026-12-10
+
+### 리소스 해제 & Unity 객체 가드 (90차 감사)
+- **`TextFileDecoder.Decode` 스트림 해제:** UTF-16/UTF-32 BOM 판별 분기에서 생성한 `MemoryStream`을 `using` 블록으로 감싸 결정적으로 해제되도록 개선했습니다.
+- **`ArtworkImageFinder` Unity 생존/null 가드:** `IsCachedImageValid`에 `image.gameObject != null` 검증을 추가하고, `FindImageUnderSceneRoots`의 `rootObjects == null` 가드 및 `FindImageByScanningImages`의 `string.Equals` null 안전 비교를 적용했습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 712개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.68] - 2026-12-10
 
 ### 파서 요약 할당 최적화 & 경로 방어 (89차 감사)

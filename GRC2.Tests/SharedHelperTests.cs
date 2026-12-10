@@ -118,5 +118,23 @@ namespace GRC2.Tests
 
             Assert.True(GRC2.Parsers.BmsSummaryPrinter.AllStartNotesHaveEnd(new[] { start }, new[] { end }));
         }
+
+        [Fact]
+        public void TextFileDecoder_Decode_HandlesUtf16BomAndInvalidUtf8()
+        {
+            byte[] utf16Bytes = System.Text.Encoding.Unicode.GetPreamble();
+            byte[] textBytes = System.Text.Encoding.Unicode.GetBytes("곡 제목");
+            byte[] combined = new byte[utf16Bytes.Length + textBytes.Length];
+            System.Buffer.BlockCopy(utf16Bytes, 0, combined, 0, utf16Bytes.Length);
+            System.Buffer.BlockCopy(textBytes, 0, combined, utf16Bytes.Length, textBytes.Length);
+
+            string decoded = GRC2.Helpers.TextFileDecoder.Decode(combined, out bool isValidUtf8);
+            Assert.True(isValidUtf8);
+            Assert.Equal("곡 제목", decoded);
+
+            byte[] invalidUtf8 = new byte[] { 0x80, 0xFF };
+            GRC2.Helpers.TextFileDecoder.Decode(invalidUtf8, out bool invalidFlag);
+            Assert.False(invalidFlag);
+        }
     }
 }

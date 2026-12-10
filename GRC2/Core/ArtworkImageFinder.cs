@@ -13,6 +13,7 @@ namespace GRC2.Core
         public static bool IsCachedImageValid(UnityEngine.UI.Image image, int sceneHash)
         {
             return image != null &&
+                image.gameObject != null &&
                 UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetHashCode() == sceneHash;
         }
 
@@ -45,6 +46,8 @@ namespace GRC2.Core
                 return null;
 
             var rootObjects = activeScene.GetRootGameObjects();
+            if (rootObjects == null)
+                return null;
             foreach (var root in rootObjects)
             {
                 if (root == null)
@@ -71,7 +74,7 @@ namespace GRC2.Core
             {
                 if (image != null &&
                     image.gameObject != null &&
-                    image.gameObject.name.Equals(objectName, StringComparison.OrdinalIgnoreCase))
+                    string.Equals(image.gameObject.name, objectName, StringComparison.OrdinalIgnoreCase))
                 {
                     return image;
                 }
