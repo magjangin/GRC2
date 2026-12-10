@@ -30,17 +30,23 @@ namespace GRC2.Injectors
             BgmLoader.Reset();
         }
 
+        internal static bool ShouldSkipAttempt(string bgmFilePath)
+        {
+            return _bgmInjected || string.IsNullOrEmpty(bgmFilePath) || _bgmAttemptCount >= MaxAttemptCount;
+        }
+
         public static IEnumerator TryInjectBgmCoroutine(string bgmFilePath)
         {
-            if (_bgmAttemptCount >= MaxAttemptCount)
+            if (ShouldSkipAttempt(bgmFilePath))
                 yield break;
 
             _bgmAttemptCount++;
             MelonLogger.Msg($"[BgmInjector] BGM 주입 시도 횟수: {_bgmAttemptCount}/{MaxAttemptCount}");
 
             // ⚡ 성능 최적화: 캐시된 인스턴스 확인 (이미 발견되었으면 재검색 생략)
-            if (_bgmBeatManagerInstance == null)
+            if (_bgmBeatManagerInstance == null || _bgmBeatManagerInstance.gameObject == null)
             {
+                _bgmBeatManagerInstance = null;
                 FindBeatManager();
             }
 
