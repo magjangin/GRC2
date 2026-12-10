@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.56] - 2026-12-10
+
+### 리소스 안전성 & 오디오 검증 보강 (77차 감사)
+- **`CustomBgmPlayer.TryExtractAudioClip` 빈 클립 방어:** `samples <= 0` 또는 `length <= 0f`인 빈 프리뷰 클립을 즉시 `Destroy`하고 캐시에 넣지 않도록 수정했으며, `DownloadAndPlayBgmCoroutine`의 중복 `hideFlags` 설정을 정리했습니다.
+- **`BgmLoader.GetFileSizeBytes` 존재 여부 조기 확인:** 파일이 없을 때 `FileInfo.Length` 접근으로 불필요한 `FileNotFoundException`이 발생하지 않도록 `!fileInfo.Exists` 조기 반환을 추가했습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 706개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.55] - 2026-12-10
 
 ### 안전성 & Unity 생존 검사 보강 (76차 감사)
