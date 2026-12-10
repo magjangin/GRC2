@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.59] - 2026-12-10
+
+### 오프라인 보존 & 경로 안전성 보강 (80차 감사)
+- **`SteamApiHijacker.InitializePostfix` 경로 가드:** `Application.dataPath`나 상위 게임 폴더를 얻지 못했을 때 `Path.Combine` `ArgumentNullException` 없이 경고를 남기고 안전하게 반환하도록 보강했으며, 예외 로그 문구를 `{ex.Message}`로 일관화했습니다.
+- **`SteamBuildInfo.ReadInstalledBuildId` 루트 경로 방어:** 구분자 제거 후 빈 문자열이 된 경우 `Directory.GetParent` 예외 없이 즉시 `null`을 반환하도록 보강했습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 706개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.58] - 2026-12-10
 
 ### 성능 & 안전성 최적화 (79차 감사)

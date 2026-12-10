@@ -171,7 +171,13 @@ namespace GRC2.Harmony
 
                 // 작업 폴더 기준(Path.GetFullPath)으로 찾으면 런처나 바로가기로 실행할 때 DataAddon을 못 찾습니다.
                 // 게임 폴더(dataPath의 상위)를 기준으로 찾습니다(A6).
-                string gameFolder = Path.GetDirectoryName(UnityEngine.Application.dataPath);
+                string dataPath = UnityEngine.Application.dataPath;
+                string gameFolder = string.IsNullOrEmpty(dataPath) ? null : Path.GetDirectoryName(dataPath);
+                if (string.IsNullOrEmpty(gameFolder))
+                {
+                    MelonLogger.Warning("[SteamApiHijacker] 게임 폴더를 확인할 수 없어 DLC를 등록하지 못했습니다.");
+                    return;
+                }
                 string dataAddonPath = Path.Combine(gameFolder, "DataAddon");
                 MelonLogger.Msg($"[SteamApiHijacker] cDlcDirector.Initialize Postfix - Scanning {dataAddonPath}...");
 
@@ -214,7 +220,7 @@ namespace GRC2.Harmony
             }
             catch (Exception ex)
             {
-                ModLog.Error($"[SteamApiHijacker] cDlcDirector.Initialize Postfix error: {ex}", ex);
+                ModLog.Error($"[SteamApiHijacker] cDlcDirector.Initialize Postfix error: {ex.Message}", ex);
             }
         }
 
