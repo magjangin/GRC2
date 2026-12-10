@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.62] - 2026-12-10
+
+### 파서 할당 최적화 (83차 감사)
+- **`BmsControlFlow` 명령 매칭 할당 제거:** `TryCommand`·`IsBareCommand`에서 `"#" + name` 문자열을 매번 생성하던 것을 `string.Compare` 인덱스 비교로 대체하고, `TryParsePositive`의 구분자 배열을 정적 `SpaceOrTab`으로 캐시했습니다.
+- **`BmsLongNoteChannels.BuildNotes` 할당 절감:** 결과 리스트 초기 용량을 `CellCount`로 지정하고 틱 정렬 비교자를 정적 `CompareCellByTick` 필드로 재사용했습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 706개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.61] - 2026-12-10
 
 ### 성능 & 안전성 최적화 (82차 감사)
