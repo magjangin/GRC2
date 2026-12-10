@@ -250,13 +250,23 @@ namespace GRC2.Core
                                 if (!TryGetCustomArtwork(imagePath, out loadedSprite))
                                 {
                                     Texture2D texture = DownloadHandlerTexture.GetContent(request);
-                                    if (texture != null)
+                                    if (texture != null && texture.width > 0 && texture.height > 0)
                                     {
                                         loadedSprite = CreateArtworkSprite(imagePath, texture);
-                                        CacheArtwork(imagePath, loadedSprite);
+                                        if (loadedSprite != null)
+                                        {
+                                            CacheArtwork(imagePath, loadedSprite);
+                                        }
+                                        else
+                                        {
+                                            UnityEngine.Object.Destroy(texture);
+                                            MarkArtworkFailed(imagePath, "스프라이트를 생성하지 못했습니다");
+                                        }
                                     }
                                     else
                                     {
+                                        if (texture != null)
+                                            UnityEngine.Object.Destroy(texture);
                                         MarkArtworkFailed(imagePath, "이미지를 해석하지 못했습니다(빈 텍스처)");
                                     }
                                 }
@@ -294,6 +304,9 @@ namespace GRC2.Core
 
         private static Sprite CreateArtworkSprite(string imagePath, Texture2D texture)
         {
+            if (texture == null || texture.width <= 0 || texture.height <= 0)
+                return null;
+
             string assetName = Path.GetFileNameWithoutExtension(imagePath);
             texture.name = assetName;
             // 씬 전환의 Resources.UnloadUnusedAssets에 LRU 캐시 텍스처·스프라이트가 내려가지 않게 유지합니다.
@@ -304,6 +317,9 @@ namespace GRC2.Core
                 new Rect(0, 0, texture.width, texture.height),
                 new Vector2(0.5f, 0.5f),
                 51.2f);
+            if (sprite == null)
+                return null;
+
             sprite.name = assetName;
             sprite.hideFlags = HideFlags.DontUnloadUnusedAsset;
             return sprite;
