@@ -10,7 +10,7 @@
 
 ### 7.1 상시 메모 (작업 전에 읽을 것)
 
-- 작업 전 `tools\check_game_version.ps1`로(또는 [environment-and-hooks.md](environment-and-hooks.md) 1절의 Build ID와 현재 설치본 `.acf`의 `buildid`를 직접) 비교한다. 2026-11-24 기준 Build ID·MVID·MelonLoader 0.7.3·Unity 2021.3.31f1 모두 같음(이후 `release.ps1`이 릴리스마다 다시 확인 — 2026-12-10 v0.9.56까지 "기준 빌드와 같습니다", 다르면 `-Publish`가 멈춤). 다르면 **[업데이트_대응_가이드.md](../../GRC%20리드미/maintenance/업데이트_대응_가이드.md)** 순서를 따른다(테스트 → 훅 시그니처 확인 → 기준 빌드 갱신).
+- 작업 전 `tools\check_game_version.ps1`로(또는 [environment-and-hooks.md](environment-and-hooks.md) 1절의 Build ID와 현재 설치본 `.acf`의 `buildid`를 직접) 비교한다. 2026-11-24 기준 Build ID·MVID·MelonLoader 0.7.3·Unity 2021.3.31f1 모두 같음(이후 `release.ps1`이 릴리스마다 다시 확인 — 2026-12-10 v0.9.57까지 "기준 빌드와 같습니다", 다르면 `-Publish`가 멈춤). 다르면 **[업데이트_대응_가이드.md](../../GRC%20리드미/maintenance/업데이트_대응_가이드.md)** 순서를 따른다(테스트 → 훅 시그니처 확인 → 기준 빌드 갱신).
 - `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-10 70차 감사 후 게임 PC 기준 706개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
 - 릴리즈: `GRC2/Properties/AssemblyInfo.cs`(AssemblyVersion·AssemblyFileVersion·MelonInfo)와 `CHANGELOG.md` 최상단 `## [버전]`을 같이 올리고 main에 머지한 뒤 `.\tools\release.ps1 -Publish -Deploy`(게시 + `hwa` 사본 `Mods\` 배포·해시 확인, 게임이 꺼져 있어야 함, [build-and-release.md](build-and-release.md)). 첨부는 `GRC2.dll` 하나. 버전 표기(AGENTS.md·README.md·environment-and-hooks.md 타임라인·CHANGELOG·아래 7.2 맨 위 항목)는 `AuditRound40Tests`가 AssemblyInfo와 같은지 검사한다.
 - **다음 인게임 확인 목록(2026-12-06~10 연속 감사 32~70차, v0.9.11~v0.9.49 — 모두 빌드·테스트·게시·`hwa` 사본 배포까지만 했고 게임은 켜지 않았다):**
@@ -31,6 +31,7 @@
 
 ### 7.2 회차별 기록 (최신이 위)
 
+- **2026-12-10 v0.9.57(78차 감사): `CustomAssetManager`·`PlaySceneArtworkInjector` 아트워크 리소스·생존 가드 보강.** 0 크기 텍스처·`Sprite.Create` 실패 시 `Texture2D` 즉시 해제와 `gameObject != null` 가드를 추가했다. 빌드(경고 0)·테스트(706개)·게시·배포, **인게임 실행은 안 했다.**
 - **2026-12-10 v0.9.56(77차 감사): `CustomBgmPlayer`·`BgmLoader` 오디오 리소스 방어 보강.** `TryExtractAudioClip`에서 빈 `AudioClip`을 즉시 해제해 캐시 오염을 막고 `BgmLoader.GetFileSizeBytes`에 `!fileInfo.Exists` 조기 반환을 추가했다. 빌드(경고 0)·테스트(706개)·게시·배포, **인게임 실행은 안 했다.**
 - **2026-12-10 v0.9.55(76차 감사): `BgaInjector`·`BgaBgmSyncManager` Unity 객체·인덱스 방어.** `Apply`/`SetSpeed`의 `videoPlayer == null` 가드, `_lastSeekRealtime` 범위 검사, `vp.gameObject != null` 체크를 보강했다. 빌드(경고 0)·테스트(706개)·게시·배포, **인게임 실행은 안 했다.**
 - **2026-12-10 v0.9.54(75차 감사): `AlbumManager` 지문·폴더 열거 LINQ 제거 및 `MixText` null 가드.** `ComputeFolderSignature`·`ComputeSingleFolderSignature`·`EnumerateAlbumFolders`의 LINQ 체인을 `StableSort.SortInPlace`와 직접 루프로 대체했다. 빌드(경고 0)·테스트(706개)·게시·배포, **인게임 실행은 안 했다.**
