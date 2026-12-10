@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 using MelonLoader;
 
@@ -201,7 +200,7 @@ namespace GRC2.Core
             {
                 if (enumType == null || !enumType.IsEnum || string.IsNullOrEmpty(memberName))
                     return null;
-                if (!Enum.GetNames(enumType).Contains(memberName))
+                if (!Enum.IsDefined(enumType, memberName))
                     return null;
                 return Convert.ToInt32(Enum.Parse(enumType, memberName));
             }
