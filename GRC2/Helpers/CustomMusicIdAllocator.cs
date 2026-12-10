@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace GRC2.Helpers
 {
@@ -127,7 +126,7 @@ namespace GRC2.Helpers
             if (lines == null)
                 return new List<string>();
             if (string.IsNullOrWhiteSpace(sectionName))
-                return lines.ToList();
+                return new List<string>(lines);
 
             var output = new List<string>();
             string header = "[" + sectionName.Trim() + "]";
