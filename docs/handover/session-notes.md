@@ -11,7 +11,7 @@
 ### 7.1 상시 메모 (작업 전에 읽을 것)
 
 - 작업 전 `tools\check_game_version.ps1`로(또는 [environment-and-hooks.md](environment-and-hooks.md) 1절의 Build ID와 현재 설치본 `.acf`의 `buildid`를 직접) 비교한다. 2026-11-24 기준 Build ID·MVID·MelonLoader 0.7.3·Unity 2021.3.31f1 모두 같음(이후 `release.ps1`이 릴리스마다 다시 확인 — 2026-12-10 v0.9.64까지 "기준 빌드와 같습니다", 다르면 `-Publish`가 멈춤). 다르면 **[업데이트_대응_가이드.md](../../GRC%20리드미/maintenance/업데이트_대응_가이드.md)** 순서를 따른다(테스트 → 훅 시그니처 확인 → 기준 빌드 갱신).
-- `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-10 87차 감사 후 게임 PC 기준 708개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
+- `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-10 88차 감사 후 게임 PC 기준 709개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
 - 릴리즈: `GRC2/Properties/AssemblyInfo.cs`(AssemblyVersion·AssemblyFileVersion·MelonInfo)와 `CHANGELOG.md` 최상단 `## [버전]`을 같이 올리고 main에 머지한 뒤 `.\tools\release.ps1 -Publish -Deploy`(게시 + `hwa` 사본 `Mods\` 배포·해시 확인, 게임이 꺼져 있어야 함, [build-and-release.md](build-and-release.md)). 첨부는 `GRC2.dll` 하나. 버전 표기(AGENTS.md·README.md·environment-and-hooks.md 타임라인·CHANGELOG·아래 7.2 맨 위 항목)는 `AuditRound40Tests`가 AssemblyInfo와 같은지 검사한다.
 - **다음 인게임 확인 목록(2026-12-06~10 연속 감사 32~85차, v0.9.11~v0.9.64 — 모두 빌드·테스트·게시·`hwa` 사본 배포까지만 했고 게임은 켜지 않았다):**
   ① 시작 로그 `[호환성] 점검 통과 (필드 51개, 상수 37개, 씬 7개, …)`와 `패치된 게임 메서드 47개`(숫자는 위 테스트 줄이 최신) ② 커스텀 곡을 결과 화면까지 —
@@ -31,6 +31,7 @@
 
 ### 7.2 회차별 기록 (최신이 위)
 
+- **2026-12-10 v0.9.67(88차 감사): `BmsLnObj`·`BmsStops` 파서 할당 최적화 및 null 가드 보강.** `BmsLnObj.DetectValues`의 공백 배열 캐싱(`SpaceOrTab`)과 `Marker.Apply`의 제자리 압축(in-place compaction)으로 델리게이트 할당을 제거하고, `BmsStops.Build`에 `tickOf`/`freqAt` null 가드와 정적 `CompareStopByTick` 비교자를 적용했다. 빌드(경고 0)·테스트(709개)·게시·배포, **인게임 실행은 안 했다.**
 - **2026-12-10 v0.9.66(87차 감사): `HoldNoteProcessor` 비교자 캐싱 및 `GRC2` 프로젝트 `System.Linq` 완전 제거.** `MatchHoldNotes`의 레인별 정렬 람다 할당을 정적 `CompareByTick` 필드로 재사용하고, `GameCompatibility`·`SceneDetector`의 미사용 `using System.Linq`를 정리해 `GRC2` 본체에서 `System.Linq` 의존성을 완전히 제거했으며, 홀드 노트 낡은 링크 초기화·null 건너뛰기 테스트를 추가했다. 빌드(경고 0)·테스트(708개)·게시·배포, **인게임 실행은 안 했다.**
 - **2026-12-10 v0.9.65(86차 감사): `CustomMusicIdAllocator`·`FallbackFontCandidates` LINQ 제거 및 시스템 폰트 예외 방어.** `StripIniSection`의 `ToList()`와 `FallbackFontCandidates.Resolve`의 `Enumerable.Empty`/`Contains` LINQ 호출을 직접 컬렉션/루프로 대체해 `System.Linq` 의존성을 제거하고, 시스템 폰트 `fileExists` 예외 방어와 단위 테스트(`Resolve_IgnoresThrowingSystemFontCheck`)를 추가했다. 빌드(경고 0)·테스트(707개)·게시·배포, **인게임 실행은 안 했다.**
 - **2026-12-10 v0.9.64(85차 감사): 71~85차 연속 감사(15회) 마무리 및 인수인계 문서 최신화.** `v0.9.50`~`v0.9.64`의 LINQ/할당 제거·Unity 생존/리소스 가드·오프라인 경로 방어 내역을 총괄하고 `AGENTS.md`·`README.md`·`environment-and-hooks.md`·`session-notes.md`·`CHANGELOG.md`를 최신화했다. 빌드(경고 0)·테스트(706개)·게시·배포, **인게임 실행은 안 했다.**
