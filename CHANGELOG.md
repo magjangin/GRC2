@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.67] - 2026-12-10
+
+### BMS 파서 할당 최적화 & null 가드 (88차 감사)
+- **`BmsLnObj` 할당 제거:** `DetectValues`의 `IndexOfAny` 구분자 배열을 정적 `SpaceOrTab` 필드로 캐시하고, `Marker.Apply`의 `RemoveAll(toRemove.Contains)`를 제자리 압축 루프로 대체해 델리게이트 할당을 없앴습니다.
+- **`BmsStops` 가드 및 비교자 캐싱:** `Build`에 `tickOf`/`freqAt` null 조기 반환 가드를 추가하고, 정지 이벤트 정렬 비교자를 정적 `CompareStopByTick` 필드로 재사용했습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 709개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.66] - 2026-12-10
 
 ### 핫패스 델리게이트 캐싱 & LINQ 완전 제거 (87차 감사)
