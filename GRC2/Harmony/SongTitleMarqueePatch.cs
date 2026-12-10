@@ -26,7 +26,7 @@ namespace GRC2.Harmony
                 try
                 {
                     // 곡 선택 커서가 움직일 때마다 불리므로 필드가 없으면 경고를 반복하지 않고 조용히 넘어갑니다(경고는 LazyFieldRef가 한 번).
-                    if (!MusicNameText.IsAvailable)
+                    if (__instance == null || !MusicNameText.IsAvailable)
                         return;
 
                     TextMarquee.Attach(MusicNameText[__instance]);
