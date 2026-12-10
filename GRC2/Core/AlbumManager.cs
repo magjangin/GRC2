@@ -495,9 +495,14 @@ namespace GRC2.Core
                 // 사라진 폴더의 결과는 버립니다(같은 이름으로 다시 생기면 새로 읽음).
                 if (_scanCache.Count > seenKeys.Count)
                 {
-                    var stale = _scanCache.Keys.Where(k => !seenKeys.Contains(k)).ToList();
-                    foreach (var key in stale)
-                        _scanCache.Remove(key);
+                    var stale = new List<string>();
+                    foreach (var key in _scanCache.Keys)
+                    {
+                        if (!seenKeys.Contains(key))
+                            stale.Add(key);
+                    }
+                    for (int i = 0; i < stale.Count; i++)
+                        _scanCache.Remove(stale[i]);
                 }
 
                 LastScanCounts = (rescanned, reused);
