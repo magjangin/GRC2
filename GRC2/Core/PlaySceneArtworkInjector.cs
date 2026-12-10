@@ -86,6 +86,7 @@ namespace GRC2.Core
                     _lastSceneHash = _cachedArtWorkImage != null ? currentSceneHash : 0;
 
                     if (_cachedArtWorkImage == null ||
+                        _cachedArtWorkImage.gameObject == null ||
                         !_cachedArtWorkImage.gameObject.activeInHierarchy ||
                         !_cachedArtWorkImage.enabled)
                     {
@@ -94,7 +95,7 @@ namespace GRC2.Core
                 }
 
                 // 캐시된 Image에 스프라이트 설정
-                if (_cachedArtWorkImage != null && _cachedArtWorkImage)
+                if (_cachedArtWorkImage != null)
                 {
                     _cachedArtWorkImage.sprite = customSprite;
                 }
@@ -138,7 +139,7 @@ namespace GRC2.Core
                     }
 
                     // 캐시된 Image에 스프라이트 설정
-                    if (_cachedArtWorkImage != null && _cachedArtWorkImage)
+                    if (_cachedArtWorkImage != null)
                     {
                         _cachedArtWorkImage.sprite = customSprite;
                         var tex = customSprite.texture;

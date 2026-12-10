@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.57] - 2026-12-10
+
+### 리소스 안전성 & Unity 생존 가드 보강 (78차 감사)
+- **`CustomAssetManager` 0 크기 텍스처 및 스프라이트 생성 실패 방어:** 비동기 아트워크 로드 시 `texture.width <= 0 || texture.height <= 0`이거나 `Sprite.Create`가 `null`을 돌려주면 미이양 `Texture2D`를 즉시 `Destroy`하고 실패 경로로 기록하도록 보강했습니다.
+- **`PlaySceneArtworkInjector` Unity 생존 검사 정리:** `_cachedArtWorkImage.gameObject != null` 가드를 추가하고 중복 Unity truthiness 검사(`!= null && obj`)를 정리했습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 706개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.56] - 2026-12-10
 
 ### 리소스 안전성 & 오디오 검증 보강 (77차 감사)
