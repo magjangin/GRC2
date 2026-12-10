@@ -264,7 +264,12 @@ namespace GRC2.Harmony
 
         private static void ReplaceWith(List<cUICommonSelectableUI> target, IEnumerable<cUICommonSelectableUI> items)
         {
-            var copy = items.ToList();
+            if (target == null || items == null)
+                return;
+            if (ReferenceEquals(target, items))
+                return;
+
+            var copy = new List<cUICommonSelectableUI>(items);
             target.Clear();
             target.AddRange(copy);
         }
