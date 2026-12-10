@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.54] - 2026-12-10
+
+### 성능 & 안전성 최적화 (75차 감사)
+- **`AlbumManager` 지문·폴더 열거 LINQ 제거:** `ComputeFolderSignature`·`ComputeSingleFolderSignature`·`EnumerateAlbumFolders`의 `Where`/`OrderBy`/`ToArray`/`ToList` LINQ 체인을 `StableSort.SortInPlace`와 직접 루프로 대체해 대량 곡 스캔 시 할당을 줄였습니다.
+- **`AlbumManager.MixText` null 가드:** null 문자열이 전달되어도 예외 없이 해시 구분자를 섞도록 방어했습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 706개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.53] - 2026-12-10
 
 ### 안전성 & 할당 최적화 (74차 감사)
