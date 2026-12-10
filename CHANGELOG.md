@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.53] - 2026-12-10
+
+### 안전성 & 할당 최적화 (74차 감사)
+- **`BmsNoteConverter.CompareBySample` null 방어:** `NoteCreateData` 비교 시 null 요소가 들어와도 `NullReferenceException`이 나지 않도록 `ReferenceEquals`/null 가드를 추가했습니다.
+- **`BmsNoteConverter` LINQ 제거:** `ChartConversionProbe`의 `Select(...).ToArray()`를 직접 배열 채우기로 대체하고 `System.Linq` 의존성을 제거했습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 706개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.52] - 2026-12-10
 
 ### 성능 & 할당 최적화 (73차 감사)
