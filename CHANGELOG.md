@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.63] - 2026-12-10
+
+### 안전성 & 문자열 조기 반환 보강 (84차 감사)
+- **`SongTitleMarqueePatch` 인스턴스 null 가드:** `setDispMusicData` 후처리에서 `MusicNameText[__instance]` 접근 전에 `__instance == null` 조기 반환을 추가했습니다.
+- **`TextPatch.ReplaceOriginalTitleSafely` 조기 반환 보강:** `value.Length < originalTitle.Length` 또는 `IndexOf(originalTitle) < 0`일 때 `Replace`·`StringBuilder`를 타지 않고 원본 문자열을 그대로 반환하도록 보강했습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 706개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.62] - 2026-12-10
 
 ### 파서 할당 최적화 (83차 감사)
