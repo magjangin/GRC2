@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using GRC2.Core;
 using GRC2.Helpers;
 using GRC2.Parsers;
@@ -114,7 +113,7 @@ namespace GRC2.Harmony
             // 메모리에서 앨범 키마다 ID를 배정합니다(외부 맵 파일 없음). 한 실행 안에서는 이미 받은 ID가 유지됩니다.
             // 이 postfix는 씬 진입 한 번에 4번쯤 불리므로, 앨범 목록이 그대로면 직전 배정 결과를 씁니다(P18).
             var ids = GetOrAllocateIds(albums);
-            if (ids.Assigned.Count > 0)
+            if (ids.Assigned.Count > 0 && _lastMaxAssignedId >= 0)
                 CustomMusicIdRegistry.EnsureSaveSlots(_lastMaxAssignedId);
 
             var saveDirector = SingletonMonoBehaviour<sSaveDataDirector>.Instance;
@@ -153,7 +152,13 @@ namespace GRC2.Harmony
             {
                 _lastAllocation = CustomMusicIdRegistry.Allocate(albums.Keys);
                 _lastAllocatedAlbumsVersion = version;
-                _lastMaxAssignedId = _lastAllocation.Assigned.Count > 0 ? _lastAllocation.Assigned.Values.Max() : -1;
+                int maxId = -1;
+                foreach (int id in _lastAllocation.Assigned.Values)
+                {
+                    if (id > maxId)
+                        maxId = id;
+                }
+                _lastMaxAssignedId = maxId;
             }
             return _lastAllocation;
         }

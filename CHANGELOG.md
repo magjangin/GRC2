@@ -4,6 +4,14 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.61] - 2026-12-10
+
+### 성능 & 안전성 최적화 (82차 감사)
+- **`MusicScrollViewHooks` LINQ 제거 및 세이브 슬롯 가드:** `GetOrAllocateIds`의 `.Values.Max()` LINQ 호출을 직접 `foreach` 루프로 대체하고 `System.Linq` 의존성을 제거했으며, `EnsureSaveSlots` 호출 전 `_lastMaxAssignedId >= 0` 가드를 추가했습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 706개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.60] - 2026-12-10
 
 ### 안전성 & 할당 최적화 (81차 감사)
