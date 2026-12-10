@@ -100,5 +100,23 @@ namespace GRC2.Tests
             Assert.Equal("Roro", CharacterNames.Normalize("roro"));
             Assert.Equal("CustomChar", CharacterNames.Normalize(" CustomChar "));
         }
+
+        [Fact]
+        public void BmsSummaryPrinter_AllStartNotesHaveEnd_HandlesEmptyEndsAndNullStarts()
+        {
+            var start = new GRC2.Parsers.BmsNote { Type = GRC2.Parsers.NoteType.Hold, Time = 1f, Duration = 1f };
+
+            Assert.True(GRC2.Parsers.BmsSummaryPrinter.AllStartNotesHaveEnd(new GRC2.Parsers.BmsNote[] { null }, null));
+            Assert.False(GRC2.Parsers.BmsSummaryPrinter.AllStartNotesHaveEnd(new[] { start }, new GRC2.Parsers.BmsNote[0]));
+        }
+
+        [Fact]
+        public void BmsSummaryPrinter_AllStartNotesHaveEnd_MatchesLinkedEnds()
+        {
+            var end = new GRC2.Parsers.BmsNote { Type = GRC2.Parsers.NoteType.HoldEnd, Time = 2f };
+            var start = new GRC2.Parsers.BmsNote { Type = GRC2.Parsers.NoteType.Hold, Time = 1f, Duration = 1f, EndNote = end };
+
+            Assert.True(GRC2.Parsers.BmsSummaryPrinter.AllStartNotesHaveEnd(new[] { start }, new[] { end }));
+        }
     }
 }
