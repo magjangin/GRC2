@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.58] - 2026-12-10
+
+### 성능 & 안전성 최적화 (79차 감사)
+- **`SceneDetector.ScanAndParseBmsFiles` 단일 패스화:** `albums.Values`를 LINQ `Count`·`Sum`으로 두 번 순회하던 것을 단일 `foreach` 루프로 합쳐 불필요한 열거·대리자 할당을 제거했습니다.
+- **`SceneDetector.LogPatchedMethodCount` null 가드 & LINQ 제거:** `_harmonyInstance == null` 조기 반환을 추가하고 `.ToList()` 대신 `new List<MethodBase>(...)`를 사용했습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 706개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.57] - 2026-12-10
 
 ### 리소스 안전성 & Unity 생존 가드 보강 (78차 감사)
