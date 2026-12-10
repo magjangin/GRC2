@@ -20,6 +20,7 @@ namespace GRC2.Core
     {
         public const string FileName = "compat_report.txt";
         public const string PreviousFileName = "compat_report.prev.txt";
+        private static readonly UTF8Encoding Utf8NoBom = new UTF8Encoding(false);
 
         public DateTimeOffset Time { get; set; } = DateTimeOffset.Now;
         public string ModVersion { get; set; }
@@ -103,16 +104,20 @@ namespace GRC2.Core
             if (string.IsNullOrEmpty(text))
                 return names;
             bool inSection = false;
-            foreach (var raw in text.Split('\n'))
+            using (var reader = new StringReader(text))
             {
-                string line = raw.Trim();
-                if (line.StartsWith("[", StringComparison.Ordinal) && line.EndsWith("]", StringComparison.Ordinal))
+                string raw;
+                while ((raw = reader.ReadLine()) != null)
                 {
-                    inSection = string.Equals(line, PatchedMethodsHeading, StringComparison.Ordinal);
-                    continue;
+                    string line = raw.Trim();
+                    if (line.StartsWith("[", StringComparison.Ordinal) && line.EndsWith("]", StringComparison.Ordinal))
+                    {
+                        inSection = string.Equals(line, PatchedMethodsHeading, StringComparison.Ordinal);
+                        continue;
+                    }
+                    if (inSection && line.StartsWith("- ", StringComparison.Ordinal) && line != "- 없음")
+                        names.Add(line.Substring(2).Trim());
                 }
-                if (inSection && line.StartsWith("- ", StringComparison.Ordinal) && line != "- 없음")
-                    names.Add(line.Substring(2).Trim());
             }
             return names;
         }
@@ -198,7 +203,7 @@ namespace GRC2.Core
             }
             try
             {
-                File.WriteAllText(path, text ?? string.Empty, new UTF8Encoding(false));
+                File.WriteAllText(path, text ?? string.Empty, Utf8NoBom);
                 return true;
             }
             catch (Exception ex)
@@ -234,7 +239,7 @@ namespace GRC2.Core
                     File.Move(path, previous);
                 }
                 // BOM 없는 UTF-8: 스크립트(Get-Content -Encoding UTF8)와 메모장 모두 그대로 읽습니다.
-                File.WriteAllText(path, text ?? string.Empty, new UTF8Encoding(false));
+                File.WriteAllText(path, text ?? string.Empty, Utf8NoBom);
                 return true;
             }
             catch (Exception ex)

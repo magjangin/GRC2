@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.60] - 2026-12-10
+
+### 안전성 & 할당 최적화 (81차 감사)
+- **`GameCompatibility.AdoptReport` null 가드:** `report == null`일 때 `NullReferenceException` 없이 조기 반환하도록 보강했습니다.
+- **`CompatReport` 인코딩 캐싱 & 줄 파싱 할당 제거:** `TryWrite`/`TryRewrite`가 매번 `new UTF8Encoding(false)`를 생성하지 않고 정적 `Utf8NoBom`을 재사용하도록 바꾸고, `ParsePatchedMethodNames`의 `Split('\n')` 배열 할당을 `StringReader.ReadLine()` 스트리밍으로 대체했습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 706개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.59] - 2026-12-10
 
 ### 오프라인 보존 & 경로 안전성 보강 (80차 감사)
