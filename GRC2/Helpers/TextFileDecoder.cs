@@ -23,7 +23,8 @@ namespace GRC2.Helpers
             // UTF-16 BOM이면 StreamReader의 BOM 판별을 그대로 씁니다(UTF-8 검사 대상 아님).
             if (bytes.Length >= 2 && ((bytes[0] == 0xFF && bytes[1] == 0xFE) || (bytes[0] == 0xFE && bytes[1] == 0xFF)))
             {
-                using (var reader = new StreamReader(new MemoryStream(bytes), Encoding.UTF8, true))
+                using (var ms = new MemoryStream(bytes))
+                using (var reader = new StreamReader(ms, Encoding.UTF8, true))
                     return reader.ReadToEnd();
             }
 
