@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.49] - 2026-12-10
+
+### 안전성 & 할당 최적화 (70차 감사)
+- **`CustomSeriesFilterPatch.ReplaceWith` null/동일 참조 가드:** `target`·`items` null 방어와 동일 참조 조기 반환을 추가하고 `.ToList()` 대신 `new List<>(items)`를 사용했습니다.
+- **`AlbumManager` 스캔 캐시 정리 LINQ 제거:** 사라진 폴더 키 정리에서 `.Where(...).ToList()`를 직접 루프로 대체했습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 706개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.48] - 2026-12-10
 
 ### 성능 & 할당 최적화 (69차 감사)
