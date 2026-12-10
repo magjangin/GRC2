@@ -136,5 +136,20 @@ namespace GRC2.Tests
             GRC2.Helpers.TextFileDecoder.Decode(invalidUtf8, out bool invalidFlag);
             Assert.False(invalidFlag);
         }
+
+        [Fact]
+        public void PreviewAudioManager_TrySanitizePositiveVolume_RejectsInvalidAndClamps()
+        {
+            Assert.False(GRC2.Harmony.PreviewAudioManager.TrySanitizePositiveVolume(0f, out _));
+            Assert.False(GRC2.Harmony.PreviewAudioManager.TrySanitizePositiveVolume(-0.5f, out _));
+            Assert.False(GRC2.Harmony.PreviewAudioManager.TrySanitizePositiveVolume(float.NaN, out _));
+            Assert.False(GRC2.Harmony.PreviewAudioManager.TrySanitizePositiveVolume(float.PositiveInfinity, out _));
+
+            Assert.True(GRC2.Harmony.PreviewAudioManager.TrySanitizePositiveVolume(0.4f, out float normal));
+            Assert.Equal(0.4f, normal, 5);
+
+            Assert.True(GRC2.Harmony.PreviewAudioManager.TrySanitizePositiveVolume(2.5f, out float clamped));
+            Assert.Equal(1f, clamped, 5);
+        }
     }
 }

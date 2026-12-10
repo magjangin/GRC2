@@ -47,13 +47,13 @@ namespace GRC2.Harmony
             try
             {
                 GetUpdaterSources(updater, out AudioSource preview, out AudioSource ambient);
-                if (preview != null && preview.volume > 0f)
+                if (preview != null && TrySanitizePositiveVolume(preview.volume, out float previewVolume))
                 {
-                    LastPreviewVolume = Mathf.Clamp01(preview.volume);
+                    LastPreviewVolume = previewVolume;
                 }
-                else if (ambient != null && ambient.volume > 0f)
+                else if (ambient != null && TrySanitizePositiveVolume(ambient.volume, out float ambientVolume))
                 {
-                    LastPreviewVolume = Mathf.Clamp01(ambient.volume);
+                    LastPreviewVolume = ambientVolume;
                 }
 
                 MuteSource(preview);
@@ -82,7 +82,7 @@ namespace GRC2.Harmony
                 foreach (KeyValuePair<AudioSource, MutedAudioState> entry in MutedSources)
                 {
                     AudioSource source = entry.Key;
-                    if (source == null)
+                    if (source == null || source.gameObject == null)
                     {
                         continue;
                     }
@@ -161,7 +161,7 @@ namespace GRC2.Harmony
                     foreach (KeyValuePair<AudioSource, MutedAudioState> entry in MutedSources)
                     {
                         AudioSource source = entry.Key;
-                        if (source == null)
+                        if (source == null || source.gameObject == null)
                         {
                             continue;
                         }
@@ -252,6 +252,17 @@ namespace GRC2.Harmony
             // 필드가 사라진 업데이트에서는 그 소스만 빼고 진행합니다(예외로 프리뷰 처리 전체가 멈추지 않게).
             preview = PreviewSourceRef.IsAvailable ? PreviewSourceRef[updater] : null;
             ambient = AmbientSourceRef.IsAvailable ? AmbientSourceRef[updater] : null;
+        }
+
+        internal static bool TrySanitizePositiveVolume(float volume, out float clamped)
+        {
+            if (float.IsNaN(volume) || float.IsInfinity(volume) || volume <= 0f)
+            {
+                clamped = 0f;
+                return false;
+            }
+            clamped = volume >= 1f ? 1f : volume;
+            return true;
         }
     }
 }
