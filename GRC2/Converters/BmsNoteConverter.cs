@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using GRC2.Parsers;
 using GRC2.Processors;
 using IntiCreates;
@@ -98,7 +97,7 @@ namespace GRC2.Converters
             ReferenceEquals(a, b) ? 0 : a == null ? -1 : b == null ? 1 : a.Time.CompareTo(b.Time);
 
         private static readonly Comparison<NoteCreateData> CompareBySample = (a, b) =>
-            a.perfectSample.CompareTo(b.perfectSample);
+            ReferenceEquals(a, b) ? 0 : a == null ? -1 : b == null ? 1 : a.perfectSample.CompareTo(b.perfectSample);
 
         /// <summary>
         /// 변환 순서(시간순)를 돌려줍니다. <paramref name="bmsNotes"/>는 SceneDetector의 BMS 캐시 목록 그 자체라 바꾸지 않습니다.
@@ -675,9 +674,13 @@ namespace GRC2.Converters
             var list = new List<FairyNoteEditorLoader.NoteCreateData> { lateRight, earlyLeft, earlyRight };
             BmsNoteConverter.ApplyLoaderPostProcessing(list);
 
+            var sortedSamples = new int[list.Count];
+            for (int i = 0; i < list.Count; i++)
+                sortedSamples[i] = list[i].perfectSample;
+
             return new Result
             {
-                SortedSamples = list.Select(n => n.perfectSample).ToArray(),
+                SortedSamples = sortedSamples,
                 LastNoteMarked = list[2].isLast,
                 FirstNoteMarkedLast = list[0].isLast,
                 SimultaneousLinked = ReferenceEquals(earlyLeft.simultaneouslyNote, earlyRight) &&
