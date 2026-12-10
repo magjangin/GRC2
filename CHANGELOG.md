@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.47] - 2026-12-10
+
+### 성능 & 할당 최적화 (68차 감사)
+- **`TextMarquee` 프레임당 TMP 프로퍼티 중복 조회 제거:** `LateUpdate()`에서 `_text.text`를 매 프레임 두 번 읽던 것을 지역 변수 한 번으로 줄이고, `OnDisable()`의 `Restore()` 호출 전 `_text != null` 가드를 추가했습니다.
+- **`CustomMusicIdAllocator.Allocate` LINQ 제거:** `OrderBy`/`ThenBy`/`Where`/`Distinct` LINQ 체인을 `List.Sort`와 `HashSet` 기반 단일 패스로 바꿔 곡 스캔 시 할당과 이터레이터 오버헤드를 줄였습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 706개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.46] - 2026-12-10
 
 ### 안전성 & 방어 보강 (67차 감사)

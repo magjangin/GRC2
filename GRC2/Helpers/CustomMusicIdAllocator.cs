@@ -51,10 +51,17 @@ namespace GRC2.Helpers
             Func<int, bool> reservedCheck = isReserved ?? (_ => false);
 
             // 1) 기존 맵에서 아직 쓸 수 있는 항목을 옮깁니다. 범위를 벗어났거나 예약 값이거나 다른 키와 겹친 항목은 버립니다.
-            if (existingMap != null)
+            if (existingMap != null && existingMap.Count > 0)
             {
-                foreach (var pair in existingMap.OrderBy(p => p.Value).ThenBy(p => p.Key, StringComparer.OrdinalIgnoreCase))
+                var existingList = new List<KeyValuePair<string, int>>(existingMap);
+                existingList.Sort((a, b) =>
                 {
+                    int cmp = a.Value.CompareTo(b.Value);
+                    return cmp != 0 ? cmp : StringComparer.OrdinalIgnoreCase.Compare(a.Key, b.Key);
+                });
+                for (int i = 0; i < existingList.Count; i++)
+                {
+                    var pair = existingList[i];
                     if (string.IsNullOrWhiteSpace(pair.Key) ||
                         pair.Value < startInclusive || pair.Value > endInclusive ||
                         reservedCheck(pair.Value) || !used.Add(pair.Value) ||
@@ -71,12 +78,19 @@ namespace GRC2.Helpers
                 return result;
 
             // 2) 이번 목록의 앨범: 맵에 있으면 그 ID, 없으면 비어 있는 가장 작은 ID.
-            long next = startInclusive;
-            foreach (var key in albumKeys
-                .Where(k => !string.IsNullOrWhiteSpace(k))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .OrderBy(k => k, StringComparer.OrdinalIgnoreCase))
+            var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var sortedKeys = new List<string>();
+            foreach (var rawKey in albumKeys)
             {
+                if (!string.IsNullOrWhiteSpace(rawKey) && seenKeys.Add(rawKey))
+                    sortedKeys.Add(rawKey);
+            }
+            sortedKeys.Sort(StringComparer.OrdinalIgnoreCase);
+
+            long next = startInclusive;
+            for (int i = 0; i < sortedKeys.Count; i++)
+            {
+                var key = sortedKeys[i];
                 if (result.FullMap.TryGetValue(key, out int existing))
                 {
                     result.Assigned[key] = existing;
