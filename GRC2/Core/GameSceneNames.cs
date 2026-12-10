@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace GRC2.Core
 {
@@ -46,10 +45,21 @@ namespace GRC2.Core
         /// </summary>
         public static List<string> FindMissing(IEnumerable<string> buildSceneNames)
         {
-            var present = new HashSet<string>(
-                (buildSceneNames ?? Enumerable.Empty<string>()).Where(n => !string.IsNullOrEmpty(n)),
-                StringComparer.Ordinal);
             var missing = new List<string>();
+            if (buildSceneNames == null)
+                return missing;
+
+            var present = new HashSet<string>(StringComparer.Ordinal);
+            bool hasMusicSelect = false;
+            foreach (var name in buildSceneNames)
+            {
+                if (string.IsNullOrEmpty(name))
+                    continue;
+                present.Add(name);
+                if (!hasMusicSelect && IsMusicSelect(name))
+                    hasMusicSelect = true;
+            }
+
             if (present.Count == 0)
                 return missing;
 
@@ -59,7 +69,7 @@ namespace GRC2.Core
                     missing.Add(name);
             }
 
-            if (!present.Any(IsMusicSelect))
+            if (!hasMusicSelect)
                 missing.Add(MusicSelectPrefix + "*");
 
             return missing;

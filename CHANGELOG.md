@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.50] - 2026-12-10
+
+### 성능 & 할당 최적화 (71차 감사)
+- **`CustomMusicIdRegistry` LINQ 제거:** `Start`·`DefinedValues`의 LINQ 체인(`Where`/`DefaultIfEmpty`/`Max`, `Cast`/`Select`)을 직접 루프로 대체하고, 레거시 폴더 비어 있음 확인 시 `Directory.GetFileSystemEntries(...).Any()` 대신 `Directory.EnumerateFileSystemEntries`를 사용해 불필요한 배열 할당을 제거했습니다.
+- **`GameSceneNames.FindMissing` 단일 패스화:** `Enumerable.Empty`·`Where`·`Any` LINQ 체인을 제거하고 `buildSceneNames`를 한 번만 순회하면서 누락된 씬과 `MusicSelectScene*` 존재 여부를 함께 판별하도록 개선했습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 706개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.49] - 2026-12-10
 
 ### 안전성 & 할당 최적화 (70차 감사)
