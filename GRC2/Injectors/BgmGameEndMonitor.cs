@@ -76,7 +76,7 @@ namespace GRC2.Injectors
         internal static float GetLastNoteTime()
         {
             var notesManager = UnityEngine.Object.FindObjectOfType<cFairyModeNotesManager>();
-            if (notesManager == null)
+            if (notesManager == null || notesManager.gameObject == null)
             {
                 return 0f;
             }
@@ -165,6 +165,7 @@ namespace GRC2.Injectors
                 try
                 {
                     if (__instance == null ||
+                        __instance.gameObject == null ||
                         !BgmBgaInjector.IsPlayScene() ||
                         !CustomAssetManager.ShouldInjectCustomContent() ||
                         !BgmFinishTimeManager.NoteArrayRef.IsAvailable)
@@ -203,7 +204,7 @@ namespace GRC2.Injectors
             [HarmonyFinalizer]
             private static void Finalizer(cFairyModeNotesManager __instance, int __state)
             {
-                if (__state == NoChange || __instance == null)
+                if (__state == NoChange || __instance == null || __instance.gameObject == null)
                     return;
 
                 try

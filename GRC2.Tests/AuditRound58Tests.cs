@@ -96,5 +96,31 @@ namespace GRC2.Tests
             Assert.Contains("### R34.", text);
             Assert.Contains("BgmInjector.ApplyOutcome", text);
         }
+
+        [Fact]
+        public void ShouldSkipAttempt_SkipsEmptyPathAndInjectedState()
+        {
+            var attempts = Field("_bgmAttemptCount");
+            var injected = Field("_bgmInjected");
+            object savedAttempts = attempts.GetValue(null);
+            object savedInjected = injected.GetValue(null);
+            try
+            {
+                attempts.SetValue(null, 0);
+                injected.SetValue(null, false);
+
+                Assert.True(BgmInjector.ShouldSkipAttempt(""));
+                Assert.True(BgmInjector.ShouldSkipAttempt(null));
+                Assert.False(BgmInjector.ShouldSkipAttempt("music.ogg"));
+
+                injected.SetValue(null, true);
+                Assert.True(BgmInjector.ShouldSkipAttempt("music.ogg"));
+            }
+            finally
+            {
+                attempts.SetValue(null, savedAttempts);
+                injected.SetValue(null, savedInjected);
+            }
+        }
     }
 }
