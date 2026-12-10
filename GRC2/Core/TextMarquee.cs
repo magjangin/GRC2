@@ -63,7 +63,8 @@ namespace GRC2.Core
         private void OnDisable()
         {
             // 다시 켜질 때 처음부터 다시 잽니다.
-            Restore();
+            if (_text != null)
+                Restore();
             _lastText = null;
         }
 
@@ -75,9 +76,10 @@ namespace GRC2.Core
             try
             {
                 float width = _rect.rect.width;
-                if (!string.Equals(_text.text, _lastText, StringComparison.Ordinal) || Mathf.Abs(width - _lastWidth) > 0.5f)
+                string currentText = _text.text;
+                if (!string.Equals(currentText, _lastText, StringComparison.Ordinal) || Mathf.Abs(width - _lastWidth) > 0.5f)
                 {
-                    _lastText = _text.text;
+                    _lastText = currentText;
                     _lastWidth = width;
                     Measure();
                 }
