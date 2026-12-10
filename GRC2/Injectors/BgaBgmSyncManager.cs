@@ -377,6 +377,9 @@ namespace GRC2.Injectors
 
         private static void Apply(VideoPlayer videoPlayer, int index, BgaSyncDecision decision, double bgmTime)
         {
+            if (videoPlayer == null)
+                return;
+
             switch (decision.Action)
             {
                 case BgaSyncAction.Hold:
@@ -391,7 +394,8 @@ namespace GRC2.Injectors
                     videoPlayer.time = decision.SeekTime;
                     if (!wasPlaying)
                         videoPlayer.Play();
-                    _lastSeekRealtime[index] = Time.realtimeSinceStartup;
+                    if (_lastSeekRealtime != null && index >= 0 && index < _lastSeekRealtime.Length)
+                        _lastSeekRealtime[index] = Time.realtimeSinceStartup;
                     // 영상이 계속 재생 중이었다면 큰 차이를 바로잡은 것이니 남기고, 멈췄다 다시 시작한 것은 위의 상태 로그로 충분합니다.
                     if (wasPlaying)
                     {
@@ -413,7 +417,7 @@ namespace GRC2.Injectors
 
         private static void SetSpeed(VideoPlayer videoPlayer, float speed)
         {
-            if (videoPlayer.canSetPlaybackSpeed && Math.Abs(videoPlayer.playbackSpeed - speed) > 0.0005f)
+            if (videoPlayer != null && videoPlayer.canSetPlaybackSpeed && Math.Abs(videoPlayer.playbackSpeed - speed) > 0.0005f)
                 videoPlayer.playbackSpeed = speed;
         }
 
