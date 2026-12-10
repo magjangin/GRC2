@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.71] - 2026-12-10
+
+### 프리뷰 볼륨 방어 & Unity 생존 가드 (92차 감사)
+- **`PreviewAudioManager` 볼륨 방어 및 파괴 가드:** `TrySanitizePositiveVolume` 헬퍼로 `NaN`/`Infinity`/음수 음량이 `LastPreviewVolume`에 기록되지 않도록 방어하고, `RestoreMutedAudioSources`·`KeepMutedCoroutine`에 `source.gameObject == null` 가드를 추가했습니다.
+- **`BgaCrossfadePatch.TryStopSwapCoroutine` 생존 가드:** `manager.gameObject == null` 검사를 추가해 파괴된 `cPlayMovieSceneManager`에 `StopCoroutine`을 호출하지 않도록 보강했습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 714개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.70] - 2026-12-10
 
 ### BGM 주입기 조기 반환 & Unity 생존 가드 (91차 감사)

@@ -47,7 +47,7 @@ namespace GRC2.Harmony
         {
             try
             {
-                if (!BgaInjector.IsInjected || manager == null || !SwapCoroutineRef.IsAvailable)
+                if (!BgaInjector.IsInjected || manager == null || manager.gameObject == null || !SwapCoroutineRef.IsAvailable)
                     return;
 
                 var coroutine = SwapCoroutineRef[manager];
