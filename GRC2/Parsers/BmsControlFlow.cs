@@ -249,12 +249,15 @@ namespace GRC2.Parsers
             return false;
         }
 
+        private static readonly char[] SpaceOrTab = { ' ', '\t' };
+
         /// <summary>"#NAME 값" 형식이면 값을 돌려줍니다. "#IFX"처럼 이름 뒤에 다른 글자가 붙으면 아닙니다.</summary>
         private static bool TryCommand(string trimmed, string name, out string argument)
         {
             argument = null;
             int length = name.Length + 1;
-            if (trimmed.Length <= length || !trimmed.StartsWith("#" + name, StringComparison.OrdinalIgnoreCase))
+            if (trimmed.Length <= length || trimmed[0] != '#' ||
+                string.Compare(trimmed, 1, name, 0, name.Length, StringComparison.OrdinalIgnoreCase) != 0)
                 return false;
             char next = trimmed[length];
             if (next != ' ' && next != '\t')
@@ -267,7 +270,8 @@ namespace GRC2.Parsers
         private static bool IsBareCommand(string trimmed, string name)
         {
             int length = name.Length + 1;
-            if (trimmed.Length < length || !trimmed.StartsWith("#" + name, StringComparison.OrdinalIgnoreCase))
+            if (trimmed.Length < length || trimmed[0] != '#' ||
+                string.Compare(trimmed, 1, name, 0, name.Length, StringComparison.OrdinalIgnoreCase) != 0)
                 return false;
             return trimmed.Length == length || char.IsWhiteSpace(trimmed[length]);
         }
@@ -275,7 +279,7 @@ namespace GRC2.Parsers
         private static bool TryParsePositive(string text, out int value)
         {
             string token = text;
-            int space = token.IndexOfAny(new[] { ' ', '\t' });
+            int space = token.IndexOfAny(SpaceOrTab);
             if (space > 0)
                 token = token.Substring(0, space);
             return int.TryParse(token, NumberStyles.None, CultureInfo.InvariantCulture, out value) && value > 0;

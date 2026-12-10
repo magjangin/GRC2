@@ -61,6 +61,8 @@ namespace GRC2.Parsers
                 public int Value;
             }
 
+            private static readonly Comparison<Cell> CompareCellByTick = (a, b) => a.Tick.CompareTo(b.Tick);
+
             private readonly Dictionary<int, List<Cell>> _cellsByLaneChannel = new Dictionary<int, List<Cell>>();
 
             /// <summary>모은 칸 수(0이 아닌 칸).</summary>
@@ -100,7 +102,7 @@ namespace GRC2.Parsers
             /// </summary>
             public List<BmsNote> BuildNotes(float baseBpm, out int pairs, out int unpairedStarts)
             {
-                var notes = new List<BmsNote>();
+                var notes = new List<BmsNote>(CellCount);
                 pairs = 0;
                 unpairedStarts = 0;
 
@@ -109,7 +111,7 @@ namespace GRC2.Parsers
                     int laneChannel = pair.Key;
                     var cells = pair.Value;
                     // 마디 줄이 파일에서 뒤섞여 있어도 시간순으로 짝짓습니다. 같은 tick은 파일 순서(안정 정렬).
-                    StableSort.SortInPlace(cells, (a, b) => a.Tick.CompareTo(b.Tick));
+                    StableSort.SortInPlace(cells, CompareCellByTick);
                     var (lane, isLeft) = BmsNoteDataParser.ChannelToLaneMap[laneChannel];
 
                     int i = 0;
