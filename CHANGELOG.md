@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.70] - 2026-12-10
+
+### BGM 주입기 조기 반환 & Unity 생존 가드 (91차 감사)
+- **`BgmInjector.TryInjectBgmCoroutine` 조기 반환 및 파괴 가드:** 이미 BGM이 주입됐거나 파일 경로가 비어 있으면 시도 횟수를 소모하지 않고 즉시 종료하며, 캐시된 `cBGMBeatManager`의 `gameObject == null` 여부를 확인해 파괴된 인스턴스를 재사용하지 않도록 보강했습니다.
+- **`BgmGameEndMonitor` 생존 가드:** `GetLastNoteTime`과 `CountAllJudgeNumPatch`의 `Prefix`/`Finalizer`에서 `gameObject == null` 검사를 추가했습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 713개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.69] - 2026-12-10
 
 ### 리소스 해제 & Unity 객체 가드 (90차 감사)
