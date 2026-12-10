@@ -40,7 +40,7 @@ namespace GRC2.Harmony
         {
             try
             {
-                if (_bmsNotes == null || _bmsNotes.Count == 0)
+                if (instance == null || _bmsNotes == null || _bmsNotes.Count == 0)
                 {
                     return;
                 }
