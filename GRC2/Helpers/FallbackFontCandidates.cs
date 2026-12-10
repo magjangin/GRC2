@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 
 namespace GRC2.Helpers
 {
@@ -64,25 +63,28 @@ namespace GRC2.Helpers
 
             if (!string.IsNullOrEmpty(userFontFolder) && listFiles != null)
             {
-                IEnumerable<string> userFiles;
-                try { userFiles = listFiles(userFontFolder) ?? Enumerable.Empty<string>(); }
-                catch { userFiles = Enumerable.Empty<string>(); }
+                IEnumerable<string> userFiles = null;
+                try { userFiles = listFiles(userFontFolder); }
+                catch { userFiles = null; }
 
                 var validFiles = new List<string>();
-                try
+                if (userFiles != null)
                 {
-                    foreach (var f in userFiles)
+                    try
                     {
-                        if (string.IsNullOrEmpty(f)) continue;
-                        try
+                        foreach (var f in userFiles)
                         {
-                            if (UserFontExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase))
-                                validFiles.Add(f);
+                            if (string.IsNullOrEmpty(f)) continue;
+                            try
+                            {
+                                if (IsSupportedFontExtension(Path.GetExtension(f)))
+                                    validFiles.Add(f);
+                            }
+                            catch { }
                         }
-                        catch { }
                     }
+                    catch { }
                 }
-                catch { }
 
                 validFiles.Sort((a, b) => string.Compare(Path.GetFileName(a), Path.GetFileName(b), StringComparison.OrdinalIgnoreCase));
                 foreach (var file in validFiles)
@@ -99,13 +101,29 @@ namespace GRC2.Helpers
             {
                 foreach (var name in SystemFontFiles)
                 {
-                    var path = Path.Combine(systemFontFolder, name);
-                    if (fileExists(path))
-                        Add(path);
+                    try
+                    {
+                        var path = Path.Combine(systemFontFolder, name);
+                        if (fileExists(path))
+                            Add(path);
+                    }
+                    catch { }
                 }
             }
 
             return result;
+        }
+
+        private static bool IsSupportedFontExtension(string extension)
+        {
+            if (string.IsNullOrEmpty(extension))
+                return false;
+            for (int i = 0; i < UserFontExtensions.Length; i++)
+            {
+                if (string.Equals(extension, UserFontExtensions[i], StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>

@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.65] - 2026-12-10
+
+### 헬퍼 LINQ 제거 & 경로 예외 방어 (86차 감사)
+- **`CustomMusicIdAllocator` LINQ 제거:** `StripIniSection`의 `lines.ToList()`를 `new List<string>(lines)`로 대체하고 `System.Linq` 의존성을 제거했습니다.
+- **`FallbackFontCandidates` LINQ 제거 및 예외 가드:** `Resolve`의 `Enumerable.Empty`·`Contains` LINQ 호출을 직접 null 체크 및 확장자 비교 헬퍼(`IsSupportedFontExtension`)로 대체해 `System.Linq` 의존성을 제거했으며, 시스템 폰트 `fileExists` 호출에도 예외 가드를 추가했습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 707개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.64] - 2026-12-10
 
 ### 문서 & 연속 감사 총괄 (85차 감사) — 71~85차 연속 감사 마무리
