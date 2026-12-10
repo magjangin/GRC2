@@ -21,6 +21,8 @@ namespace GRC2.Parsers
         /// <summary>두 tick을 같은 위치로 보는 허용 오차(마디 단위). 정지와 같은 위치의 노트를 밀지 않게 씁니다.</summary>
         internal const float TickEpsilon = 1e-6f;
 
+        private static readonly Comparison<(float Tick, float Seconds)> CompareStopByTick = (a, b) => a.Tick.CompareTo(b.Tick);
+
         private readonly float[] _ticks;
         private readonly float[] _cumulativeSeconds;
 
@@ -104,6 +106,9 @@ namespace GRC2.Parsers
         /// </summary>
         internal static BmsStops Build(string[] lines, Func<int, float, float> tickOf, Func<float, float> freqAt)
         {
+            if (tickOf == null || freqAt == null)
+                return None;
+
             var definitions = CollectDefinitions(lines);
             var stops = new List<(float Tick, float Seconds)>();
             int undefined = 0;
@@ -141,7 +146,7 @@ namespace GRC2.Parsers
             }
 
             // 같은 위치의 정지는 파일 순서대로 더합니다(안정 정렬).
-            Helpers.StableSort.SortInPlace(stops, (a, b) => a.Tick.CompareTo(b.Tick));
+            Helpers.StableSort.SortInPlace(stops, CompareStopByTick);
             return new BmsStops(stops) { UndefinedReferences = undefined };
         }
 

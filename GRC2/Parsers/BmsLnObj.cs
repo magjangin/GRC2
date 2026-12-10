@@ -16,6 +16,8 @@ namespace GRC2.Parsers
     /// </summary>
     public static class BmsLnObj
     {
+        private static readonly char[] SpaceOrTab = { ' ', '\t' };
+
         /// <summary>
         /// <c>#LNOBJ xx</c> 헤더의 값을 모두 읽습니다(레인 값과 같은 식, <see cref="BmsNoteDataParser.ParseNoteValues"/>).
         /// 노트 종류 표의 값이면 <paramref name="rejectedTokens"/>에 넣고 쓰지 않습니다.
@@ -39,7 +41,7 @@ namespace GRC2.Parsers
                     continue;
 
                 var token = trimmed.Substring(7).Trim().TrimStart(':').Trim();
-                int space = token.IndexOfAny(new[] { ' ', '\t' });
+                int space = token.IndexOfAny(SpaceOrTab);
                 if (space >= 0)
                     token = token.Substring(0, space);
                 if (token.Length < 1 || token.Length > 3)
@@ -127,7 +129,17 @@ namespace GRC2.Parsers
                 }
 
                 if (toRemove != null)
-                    notes.RemoveAll(toRemove.Contains);
+                {
+                    int write = 0;
+                    for (int i = 0; i < notes.Count; i++)
+                    {
+                        var item = notes[i];
+                        if (item == null || !toRemove.Contains(item))
+                            notes[write++] = item;
+                    }
+                    if (write < notes.Count)
+                        notes.RemoveRange(write, notes.Count - write);
+                }
             }
         }
     }

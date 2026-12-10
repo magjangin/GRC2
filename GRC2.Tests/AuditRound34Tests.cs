@@ -52,6 +52,15 @@ namespace GRC2.Tests
             Assert.Equal(new[] { token }, rejected.ToArray());
         }
 
+        [Fact]
+        public void LnObj_DetectValues_SupportsTabAndTrailingToken()
+        {
+            var values = BmsLnObj.DetectValues(new[] { "#LNOBJ\tZZ\tcomment" }, out var rejected);
+
+            Assert.Empty(rejected);
+            Assert.Contains(BmsNoteDataParser.ParseNoteValues("ZZ", 2)[0], values);
+        }
+
         /// <summary>01 다음의 LNOBJ 끝 칸은 레인 채널에 02/19로 쓴 홀드와 시간·길이·짝이 같습니다.</summary>
         [Fact]
         public void LnObj_AfterTouch_SameAsLaneChannelHold()
