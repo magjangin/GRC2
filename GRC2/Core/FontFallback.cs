@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
+using System.Text;
 using GRC2.Helpers;
 using HarmonyLib;
 using MelonLoader;
@@ -92,7 +92,7 @@ namespace GRC2.Core
                     _fallbackFonts.Add(asset);
             }
 
-            MelonLogger.Msg($"{LogPrefix} fallback 폰트 {_fallbackFonts.Count}/{paths.Count}개 준비: {string.Join(", ", _fallbackFonts.Select(f => f.name))}");
+            MelonLogger.Msg($"{LogPrefix} fallback 폰트 {_fallbackFonts.Count}/{paths.Count}개 준비: {FormatFontNames(_fallbackFonts)}");
             RecordFallbackOutcome(paths.Count, _fallbackFonts.Count);
         }
 
@@ -214,7 +214,7 @@ namespace GRC2.Core
                 bool changed = false;
                 foreach (var font in _fallbackFonts)
                 {
-                    if (!gameFont.fallbackFontAssetTable.Contains(font))
+                    if (font != null && !gameFont.fallbackFontAssetTable.Contains(font))
                     {
                         gameFont.fallbackFontAssetTable.Add(font);
                         changed = true;
@@ -227,10 +227,62 @@ namespace GRC2.Core
                 MelonLogger.Msg($"{LogPrefix} 게임 폰트 {touched}개에 fallback 추가");
         }
 
-        private static IEnumerable<TMP_FontAsset> GetLoadedGameFonts()
+        private static List<TMP_FontAsset> GetLoadedGameFonts()
         {
-            return Resources.FindObjectsOfTypeAll<TMP_FontAsset>()
-                .Where(f => f != null && !_fallbackFonts.Contains(f));
+            var all = Resources.FindObjectsOfTypeAll<TMP_FontAsset>();
+            var result = new List<TMP_FontAsset>();
+            if (all == null)
+                return result;
+
+            for (int i = 0; i < all.Length; i++)
+            {
+                var f = all[i];
+                if (f != null && !_fallbackFonts.Contains(f))
+                    result.Add(f);
+            }
+            return result;
+        }
+
+        private static string FormatFontNames(List<TMP_FontAsset> fonts)
+        {
+            if (fonts == null || fonts.Count == 0)
+                return string.Empty;
+
+            var sb = new StringBuilder();
+            for (int i = 0; i < fonts.Count; i++)
+            {
+                if (i > 0)
+                    sb.Append(", ");
+                var f = fonts[i];
+                sb.Append(f != null ? f.name : "<destroyed>");
+            }
+            return sb.ToString();
+        }
+
+        private static string FormatLoadedGameFonts(List<TMP_FontAsset> fonts)
+        {
+            if (fonts == null || fonts.Count == 0)
+                return string.Empty;
+
+            var sb = new StringBuilder();
+            for (int i = 0; i < fonts.Count; i++)
+            {
+                if (i > 0)
+                    sb.Append(", ");
+                var f = fonts[i];
+                if (f == null)
+                {
+                    sb.Append("<destroyed>");
+                    continue;
+                }
+                sb.Append(f.name)
+                  .Append('(')
+                  .Append(f.atlasPopulationMode)
+                  .Append(", ")
+                  .Append(f.characterLookupTable?.Count ?? 0)
+                  .Append("자)");
+            }
+            return sb.ToString();
         }
 
         /// <summary>
@@ -249,17 +301,29 @@ namespace GRC2.Core
 
             try
             {
-                var texts = AlbumManager.GetAllAlbums().Values
-                    .Select(a => a.SongInfo)
-                    .Where(s => s != null)
-                    .SelectMany(s => new[] { s.Title, s.Artist, s.Lyricist, s.Composer, s.Arranger, s.Charter, s.CdTitle, s.GameTitle });
+                var allAlbums = AlbumManager.GetAllAlbums();
+                var texts = new List<string>(allAlbums.Count * 8);
+                foreach (var album in allAlbums.Values)
+                {
+                    var s = album?.SongInfo;
+                    if (s == null)
+                        continue;
+                    texts.Add(s.Title);
+                    texts.Add(s.Artist);
+                    texts.Add(s.Lyricist);
+                    texts.Add(s.Composer);
+                    texts.Add(s.Arranger);
+                    texts.Add(s.Charter);
+                    texts.Add(s.CdTitle);
+                    texts.Add(s.GameTitle);
+                }
                 var codePoints = FallbackFontCandidates.CollectNonAsciiCodePoints(texts);
                 if (codePoints.Count == 0) return;
 
-                var gameFonts = GetLoadedGameFonts().ToList();
+                var gameFonts = GetLoadedGameFonts();
                 bool verbose = ModLog.IsVerbose;
                 if (verbose)
-                    MelonLogger.Msg($"{LogPrefix} 로드된 게임 폰트 {gameFonts.Count}개: {string.Join(", ", gameFonts.Select(f => $"{f.name}({f.atlasPopulationMode}, {f.characterLookupTable?.Count ?? 0}자)"))}");
+                    MelonLogger.Msg($"{LogPrefix} 로드된 게임 폰트 {gameFonts.Count}개: {FormatLoadedGameFonts(gameFonts)}");
 
                 int byGameFont = 0;
                 var byFont = verbose ? new Dictionary<string, List<string>>() : null;
