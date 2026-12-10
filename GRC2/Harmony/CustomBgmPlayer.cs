@@ -112,7 +112,6 @@ namespace GRC2.Harmony
                     yield break;
 
                 loadedClip.name = Path.GetFileNameWithoutExtension(normalizedPath);
-                loadedClip.hideFlags = HideFlags.DontUnloadUnusedAsset;
                 AudioClip clipToPlay = AddToCache(normalizedPath, loadedClip);
                 PlayClip(normalizedPath, clipToPlay);
             }
@@ -122,7 +121,13 @@ namespace GRC2.Harmony
         {
             try
             {
-                return DownloadHandlerAudioClip.GetContent(request);
+                var clip = DownloadHandlerAudioClip.GetContent(request);
+                if (clip != null && (clip.samples <= 0 || clip.length <= 0f))
+                {
+                    UnityEngine.Object.Destroy(clip);
+                    return null;
+                }
+                return clip;
             }
             catch (Exception ex)
             {

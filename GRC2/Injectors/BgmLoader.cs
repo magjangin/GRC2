@@ -221,6 +221,9 @@ namespace GRC2.Injectors
             try
             {
                 var fileInfo = new FileInfo(bgmFilePath);
+                if (!fileInfo.Exists)
+                    return 0;
+
                 double fileSizeMB = fileInfo.Length / (1024.0 * 1024.0);
                 MelonLogger.Msg($"[BgmLoader] 오디오 파일: {Path.GetFileName(bgmFilePath)} ({fileSizeMB:F2} MB)");
 
