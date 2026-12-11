@@ -11,7 +11,7 @@
 ### 7.1 상시 메모 (작업 전에 읽을 것)
 
 - 작업 전 `tools\check_game_version.ps1`로(또는 [environment-and-hooks.md](environment-and-hooks.md) 1절의 Build ID와 현재 설치본 `.acf`의 `buildid`를 직접) 비교한다. 2026-11-24 기준 Build ID·MVID·MelonLoader 0.7.3·Unity 2021.3.31f1 모두 같음(이후 `release.ps1`이 릴리스마다 다시 확인 — 2026-12-10 v0.9.64까지 "기준 빌드와 같습니다", 다르면 `-Publish`가 멈춤). 다르면 **[업데이트_대응_가이드.md](../../GRC%20리드미/maintenance/업데이트_대응_가이드.md)** 순서를 따른다(테스트 → 훅 시그니처 확인 → 기준 빌드 갱신).
-- `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-10 98차 감사 후 게임 PC 기준 721개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
+- `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-10 99차 감사 후 게임 PC 기준 723개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
 - 릴리즈: `GRC2/Properties/AssemblyInfo.cs`(AssemblyVersion·AssemblyFileVersion·MelonInfo)와 `CHANGELOG.md` 최상단 `## [버전]`을 같이 올리고 main에 머지한 뒤 `.\tools\release.ps1 -Publish -Deploy`(게시 + `hwa` 사본 `Mods\` 배포·해시 확인, 게임이 꺼져 있어야 함, [build-and-release.md](build-and-release.md)). 첨부는 `GRC2.dll` 하나. 버전 표기(AGENTS.md·README.md·environment-and-hooks.md 타임라인·CHANGELOG·아래 7.2 맨 위 항목)는 `AuditRound40Tests`가 AssemblyInfo와 같은지 검사한다.
 - **다음 인게임 확인 목록(2026-12-06~10 연속 감사 32~85차, v0.9.11~v0.9.64 — 모두 빌드·테스트·게시·`hwa` 사본 배포까지만 했고 게임은 켜지 않았다):**
   ① 시작 로그 `[호환성] 점검 통과 (필드 51개, 상수 37개, 씬 7개, …)`와 `패치된 게임 메서드 47개`(숫자는 위 테스트 줄이 최신) ② 커스텀 곡을 결과 화면까지 —
@@ -31,6 +31,7 @@
 
 ### 7.2 회차별 기록 (최신이 위)
 
+- **2026-12-10 v0.9.78(99차 감사): `ErrorLogger` 메시지 빌더 중복 제거 및 `PathHelper` 경로 예외 방어.** `LogException`·`LogWarning`의 중복 문자열 포매팅을 `BuildExceptionMessage` 단일 헬퍼로 통합하고, `PathHelper.ResolveUserDataFolder`의 `Path.Combine`을 `try-catch`로 감싸 잘못된 경로 문자 예외를 방어했으며 단위 테스트 2건을 추가했다. 빌드(경고 0)·테스트(723개)·게시·배포, **인게임 실행은 안 했다.**
 - **2026-12-10 v0.9.77(98차 감사): `LazyFieldRef`·`ModLog` 예외 격리 및 빈 태그/필드명 방어.** `LazyFieldRef.TryResolve`에 빈 필드명 조기 차단과 `RecordRuntimeIssue` 예외 격리를 추가하고, `ModLog.TagOf`의 빈 대괄호(`[]`) 제외 및 `ShouldLogOnChange` `StringComparison.Ordinal` 비교를 적용했으며 단위 테스트 1건을 추가했다. 빌드(경고 0)·테스트(721개)·게시·배포, **인게임 실행은 안 했다.**
 - **2026-12-10 v0.9.76(97차 감사): `GameHud` 판정 범위 비유한 방어·틱 버퍼 상한 및 경고 가드.** `SetJudgeRanges`에 `AreValidJudgeRanges`(`NaN`/`Infinity`·비양수·역순 차단)를 적용하고, `ReportHit`의 `HitHistory` 256개 상한과 `ShowWarning` 빈 문자열/비유한 시간 조기 반환을 추가했으며 단위 테스트 1건을 보강했다. 빌드(경고 0)·테스트(720개)·게시·배포, **인게임 실행은 안 했다.**
 - **2026-12-10 v0.9.75(96차 감사): `ResultSceneUpdaterPatch` 경로 안전화 및 Unity/텍스처 생존 가드.** `QueueArtwork`의 경로 검사를 `PathHelper.GetExistingFullPathOrNull`로 단일화하고, 결과 UI(`__instance`/`musicLvUi`/`textComponent`) `gameObject == null` 및 `Sprite.texture != null` 생존 가드를 보강했으며 `RestoreTemplateMusicId` null 안전 테스트를 추가했다. 빌드(경고 0)·테스트(719개)·게시·배포, **인게임 실행은 안 했다.**
