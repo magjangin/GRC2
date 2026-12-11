@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.72] - 2026-12-10
+
+### 세이브 차단 & 판정바 null/생존 가드 (93차 감사)
+- **`RecordBlockPatch` Unity 생존 가드 & 슬롯 경계 테스트:** `InitializePreFadePatch.Finalizer`와 `ResultAnimPatch.Prefix`에 `__instance.gameObject != null` 검증을 추가하고 `HasRecordSlot` 경계값 테스트를 보강했습니다.
+- **`JudgmentBarPatch` 인스턴스·생존 가드:** `ReportJudgment`에 `__instance == null` 조기 반환을 추가하고, `RefreshJudgeRanges`에 `manager.gameObject == null` 가드를 보강했습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 715개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.71] - 2026-12-10
 
 ### 프리뷰 볼륨 방어 & Unity 생존 가드 (92차 감사)
