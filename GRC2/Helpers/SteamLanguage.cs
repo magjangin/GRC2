@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 
 namespace GRC2.Helpers
@@ -18,6 +19,18 @@ namespace GRC2.Helpers
             "japanese", "english", "french", "german", "italian", "brazilian", "spanish", "schinese", "tchinese", "koreana",
         };
 
+        private static readonly Dictionary<string, string> IsoToSteamLanguage =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                { "ko", "koreana" },
+                { "ja", "japanese" },
+                { "fr", "french" },
+                { "de", "german" },
+                { "it", "italian" },
+                { "pt", "brazilian" },
+                { "es", "spanish" },
+            };
+
         public static string FromCulture(CultureInfo culture)
         {
             if (culture == null)
@@ -27,18 +40,10 @@ namespace GRC2.Helpers
             if (string.IsNullOrEmpty(iso))
                 return "english";
 
-            switch (iso.ToLowerInvariant())
-            {
-                case "ko": return "koreana";
-                case "ja": return "japanese";
-                case "fr": return "french";
-                case "de": return "german";
-                case "it": return "italian";
-                case "pt": return "brazilian";
-                case "es": return "spanish";
-                case "zh": return IsTraditionalChinese(culture) ? "tchinese" : "schinese";
-                default: return "english";
-            }
+            if (string.Equals(iso, "zh", StringComparison.OrdinalIgnoreCase))
+                return IsTraditionalChinese(culture) ? "tchinese" : "schinese";
+
+            return IsoToSteamLanguage.TryGetValue(iso, out string steamName) ? steamName : "english";
         }
 
         /// <summary>zh-TW·zh-HK·zh-MO·zh-Hant(-*)는 번체, 나머지(zh-CN·zh-SG·zh-Hans)는 간체.</summary>

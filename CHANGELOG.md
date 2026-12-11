@@ -4,6 +4,17 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.79] - 2026-12-10
+
+### 오프라인 언어 매핑 최적화 & 86~100차 연속 감사 총괄 (100차 감사)
+- **`SteamLanguage.FromCulture` 할당 제거:** `ToLowerInvariant()` 문자열 할당을 정적 대소문자 무시 사전(`IsoToSteamLanguage`) 조회로 대체했습니다.
+- **86~100차 연속 감사(`v0.9.65`~`v0.9.79`, 15회) 총괄:**
+  - **`GRC2` 본체 `System.Linq` 완전 제거 & 할당 최적화:** `CustomMusicIdAllocator`, `FallbackFontCandidates`, `GameCompatibility`, `SceneDetector`, `HoldNoteProcessor`, `BmsLnObj`, `BmsStops`, `BmsSummaryPrinter`, `SteamLanguage`의 LINQ·델리게이트·임시 배열·문자열 할당을 제거했습니다.
+  - **Unity 생존·리소스·경로·수치 방어:** `TextFileDecoder` 스트림 해제, `ArtworkImageFinder`·`BgmInjector`·`BgmGameEndMonitor`·`PreviewAudioManager`·`BgaCrossfadePatch`·`RecordBlockPatch`·`JudgmentBarPatch`·`ArtWorkPatch`·`ArtworkUpdater`·`AutoPlayPatch`·`NoteSpeedChaosPatch`·`NoteSwayPatch`·`ResultSceneUpdaterPatch`·`GameHud`·`LazyFieldRef`·`ModLog`·`ErrorLogger`·`PathHelper`의 파괴 객체·비유한 수치·경로/예외 격리를 보강하고 단위 테스트를 706개 → 724개로 확충했습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 724개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.78] - 2026-12-10
 
 ### 로깅 중복 제거 & 경로 조합 예외 방어 (99차 감사)
