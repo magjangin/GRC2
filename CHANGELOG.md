@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.78] - 2026-12-10
+
+### 로깅 중복 제거 & 경로 조합 예외 방어 (99차 감사)
+- **`ErrorLogger.BuildExceptionMessage` 통합:** `LogException`과 `LogWarning`에 중복되어 있던 예외 메시지 조립 로직을 단일 헬퍼 메서드로 추출했습니다.
+- **`PathHelper.ResolveUserDataFolder` 경로 예외 방어:** `Path.Combine(gameFolder, "UserData")`를 `try-catch`로 감싸 잘못된 경로 문자가 들어와도 `null`을 안전하게 반환하도록 보강했습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 723개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.77] - 2026-12-10
 
 ### 리플렉션·로깅 예외 격리 (98차 감사)

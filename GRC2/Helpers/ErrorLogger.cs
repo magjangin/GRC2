@@ -39,20 +39,7 @@ namespace GRC2.Helpers
                 return;
             }
 
-            var messageBuilder = new StringBuilder();
-
-            if (!string.IsNullOrEmpty(context))
-                messageBuilder.Append(context).Append(' ');
-
-            if (!string.IsNullOrEmpty(additionalMessage))
-                messageBuilder.Append(additionalMessage).Append(": ");
-
-            messageBuilder.Append("오류: ").Append(ex.Message);
-
-            if (ex.InnerException != null)
-                messageBuilder.Append(" (내부 예외: ").Append(ex.InnerException.Message).Append(')');
-
-            string message = messageBuilder.ToString();
+            string message = BuildExceptionMessage(ex, context, additionalMessage, "오류: ");
             RecordUpdateSignal(context, ex);
             try
             {
@@ -84,20 +71,7 @@ namespace GRC2.Helpers
                 return;
             }
 
-            var messageBuilder = new StringBuilder();
-
-            if (!string.IsNullOrEmpty(context))
-                messageBuilder.Append(context).Append(' ');
-
-            if (!string.IsNullOrEmpty(additionalMessage))
-                messageBuilder.Append(additionalMessage).Append(": ");
-
-            messageBuilder.Append("경고: ").Append(ex.Message);
-
-            if (ex.InnerException != null)
-                messageBuilder.Append(" (내부 예외: ").Append(ex.InnerException.Message).Append(')');
-
-            string message = messageBuilder.ToString();
+            string message = BuildExceptionMessage(ex, context, additionalMessage, "경고: ");
             RecordUpdateSignal(context, ex);
             try
             {
@@ -107,6 +81,24 @@ namespace GRC2.Helpers
             {
                 Console.Error.WriteLine(message);
             }
+        }
+
+        internal static string BuildExceptionMessage(Exception ex, string context, string additionalMessage, string label)
+        {
+            var messageBuilder = new StringBuilder();
+
+            if (!string.IsNullOrEmpty(context))
+                messageBuilder.Append(context).Append(' ');
+
+            if (!string.IsNullOrEmpty(additionalMessage))
+                messageBuilder.Append(additionalMessage).Append(": ");
+
+            messageBuilder.Append(label).Append(ex.Message);
+
+            if (ex.InnerException != null)
+                messageBuilder.Append(" (내부 예외: ").Append(ex.InnerException.Message).Append(')');
+
+            return messageBuilder.ToString();
         }
     }
 }

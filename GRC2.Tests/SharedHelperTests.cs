@@ -195,5 +195,21 @@ namespace GRC2.Tests
             Assert.False(GRC2.Core.GameHud.AreValidJudgeRanges(33f, 30f, 99f, 132f));
             Assert.False(GRC2.Core.GameHud.AreValidJudgeRanges(0f, 66f, 99f, 132f));
         }
+
+        [Fact]
+        public void ErrorLogger_BuildExceptionMessage_FormatsContextAndInnerException()
+        {
+            var inner = new System.InvalidOperationException("inner");
+            var outer = new System.Exception("outer", inner);
+
+            string msg = GRC2.Helpers.ErrorLogger.BuildExceptionMessage(outer, "[Ctx]", "detail", "경고: ");
+            Assert.Equal("[Ctx] detail: 경고: outer (내부 예외: inner)", msg);
+        }
+
+        [Fact]
+        public void PathHelper_ResolveUserDataFolder_ReturnsNullForInvalidChars()
+        {
+            Assert.Null(GRC2.Helpers.PathHelper.ResolveUserDataFolder("bad\0path"));
+        }
     }
 }
