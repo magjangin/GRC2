@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.73] - 2026-12-10
+
+### 아트워크 & 오토플레이 Unity 생존 가드 (94차 감사)
+- **`ArtWorkPatch`·`ArtworkUpdater` 스프라이트/텍스처 생존 가드:** `customSprite != null && customSprite.texture != null` 확인으로 파괴된 텍스처를 가진 스프라이트가 UI에 전달되지 않도록 막고, `sceneUpdater.gameObject == null`·`artwork.gameObject == null` 가드를 보강했습니다.
+- **`AutoPlayPatch` 생존 가드:** `createAllNote` 전처리에서 `__instance.gameObject == null`일 때 즉시 반환하도록 보강했습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 716개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.72] - 2026-12-10
 
 ### 세이브 차단 & 판정바 null/생존 가드 (93차 감사)

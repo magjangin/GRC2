@@ -55,6 +55,17 @@ namespace GRC2.Tests
         }
 
         [Fact]
+        public void FailedArtwork_DeletedFile_ClearsFailureRecord()
+        {
+            string path = MakeImage("deleted.png");
+            CustomAssetManager.MarkArtworkFailed(path, "테스트");
+            Assert.True(CustomAssetManager.IsKnownBadArtwork(path));
+
+            File.Delete(path);
+            Assert.False(CustomAssetManager.IsKnownBadArtwork(path));
+        }
+
+        [Fact]
         public void FailedArtwork_NullOrEmptyPath_IsIgnored()
         {
             CustomAssetManager.MarkArtworkFailed(null, "x");
