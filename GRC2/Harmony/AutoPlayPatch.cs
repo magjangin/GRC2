@@ -29,7 +29,7 @@ namespace GRC2.Harmony
             {
                 try
                 {
-                    if (__instance == null || !IsEnabled || !AutoPlayFieldRef.IsAvailable)
+                    if (__instance == null || __instance.gameObject == null || !IsEnabled || !AutoPlayFieldRef.IsAvailable)
                         return;
 
                     AutoPlayFieldRef[__instance] = true;

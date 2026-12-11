@@ -42,7 +42,9 @@ namespace GRC2.Harmony
                 // 완료 후 ArtworkUpdater가 현재 UI에 반영합니다.
                 if (CustomAssetManager.TryGetCustomArtwork(
                     imageFile,
-                    out Sprite customSprite))
+                    out Sprite customSprite) &&
+                    customSprite != null &&
+                    customSprite.texture != null)
                 {
                     useSprite = customSprite;
                 }
