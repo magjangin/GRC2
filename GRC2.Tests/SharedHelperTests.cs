@@ -151,5 +151,14 @@ namespace GRC2.Tests
             Assert.True(GRC2.Harmony.PreviewAudioManager.TrySanitizePositiveVolume(2.5f, out float clamped));
             Assert.Equal(1f, clamped, 5);
         }
+
+        [Fact]
+        public void RecordBlockPatch_HasRecordSlotLengths_ChecksAllFourArrays()
+        {
+            Assert.True(GRC2.Harmony.RecordBlockPatch.HasRecordSlotLengths(0, 2, 2, 2, 1));
+            Assert.False(GRC2.Harmony.RecordBlockPatch.HasRecordSlotLengths(-1, 2, 2, 2, 1));
+            Assert.False(GRC2.Harmony.RecordBlockPatch.HasRecordSlotLengths(1, 2, 2, 2, 1));
+            Assert.False(GRC2.Harmony.RecordBlockPatch.HasRecordSlotLengths(0, 0, 2, 2, 2));
+        }
     }
 }

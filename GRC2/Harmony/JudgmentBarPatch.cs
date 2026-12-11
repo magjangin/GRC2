@@ -76,7 +76,7 @@ namespace GRC2.Harmony
         {
             try
             {
-                if (!CustomKeySettings.EnableJudgmentBar || judgeParam == null || !BgmBgaInjector.IsPlayScene())
+                if (__instance == null || !CustomKeySettings.EnableJudgmentBar || judgeParam == null || !BgmBgaInjector.IsPlayScene())
                     return;
 
                 var createParam = __instance.getCreateParam();
@@ -126,7 +126,7 @@ namespace GRC2.Harmony
 
         private static void RefreshJudgeRanges(cFairyModeNotesManager manager)
         {
-            if (manager == null || ReferenceEquals(manager, _rangeSource))
+            if (manager == null || manager.gameObject == null || ReferenceEquals(manager, _rangeSource))
                 return;
 
             // 노트마다 불리는 경로라, 필드를 못 찾으면 예외·경고를 반복하지 않고 기본 범위를 유지합니다.
