@@ -99,7 +99,7 @@ namespace GRC2.Harmony
         {
             try
             {
-                if (__instance == null) return;
+                if (__instance == null || __instance.gameObject == null) return;
                 if (!CustomAssetManager.IsCustomChartSelected()) return;
 
                 MelonLogger.Msg("[ResultSceneUpdaterPatch] initializePreFade 후킹 진입");
@@ -197,7 +197,7 @@ namespace GRC2.Harmony
                 if (!songInfo.DifficultyNumbers.TryGetValue(key, out int level)) return;
 
                 var musicLvUi = MusicLvUiRef[updater];
-                if (musicLvUi == null) return;
+                if (musicLvUi == null || musicLvUi.gameObject == null) return;
 
                 musicLvUi.setLV(level);
                 MelonLogger.Msg($"[ResultSceneUpdaterPatch] ✅ 난이도 레벨 직접 적용: {key} = {level}");
@@ -218,7 +218,7 @@ namespace GRC2.Harmony
                 if (!MusicNameTextRef.IsAvailable) return;
 
                 var textComponent = MusicNameTextRef[updater];
-                if (textComponent == null)
+                if (textComponent == null || textComponent.gameObject == null)
                 {
                     MelonLogger.Warning("[ResultSceneUpdaterPatch] mMusicNameText가 아직 설정되지 않았습니다.");
                     return;
@@ -238,17 +238,15 @@ namespace GRC2.Harmony
 
         private static void QueueArtwork(cRythmGameResultSceneUpdater updater)
         {
-            string imageFile = AlbumManager.GetCurrentImageFile();
-            if (string.IsNullOrEmpty(imageFile) || !File.Exists(imageFile))
-                return;
-
-            string requestedPath = PathHelper.GetFullPathOrNull(imageFile);
+            string requestedPath = PathHelper.GetExistingFullPathOrNull(AlbumManager.GetCurrentImageFile());
             if (string.IsNullOrEmpty(requestedPath))
                 return;
 
             if (CustomAssetManager.TryGetCustomArtwork(
                 requestedPath,
-                out Sprite cachedSprite))
+                out Sprite cachedSprite) &&
+                cachedSprite != null &&
+                cachedSprite.texture != null)
             {
                 MelonCoroutines.Start(
                     WaitAndApplyArtwork(updater, cachedSprite));
@@ -259,7 +257,10 @@ namespace GRC2.Harmony
                 requestedPath,
                 sprite =>
                 {
-                    if (sprite == null ||
+                    if (updater == null ||
+                        !updater ||
+                        sprite == null ||
+                        sprite.texture == null ||
                         !CustomAssetManager.IsCustomChartSelected() ||
                         !CustomAssetManager.IsCurrentAlbumArtwork(requestedPath))
                     {
@@ -275,7 +276,7 @@ namespace GRC2.Harmony
             cRythmGameResultSceneUpdater updater,
             Sprite customSprite)
         {
-            if (updater == null || !updater || customSprite == null)
+            if (updater == null || !updater || customSprite == null || customSprite.texture == null)
                 yield break;
 
             float timeout = 10f;
