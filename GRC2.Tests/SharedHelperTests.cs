@@ -211,5 +211,15 @@ namespace GRC2.Tests
         {
             Assert.Null(GRC2.Helpers.PathHelper.ResolveUserDataFolder("bad\0path"));
         }
+
+        [Fact]
+        public void SteamLanguage_FromCulture_MapsKnownAndFallbackCultures()
+        {
+            Assert.Equal("english", GRC2.Helpers.SteamLanguage.FromCulture(null));
+            Assert.Equal("koreana", GRC2.Helpers.SteamLanguage.FromCulture(new System.Globalization.CultureInfo("ko-KR")));
+            Assert.Equal("tchinese", GRC2.Helpers.SteamLanguage.FromCulture(new System.Globalization.CultureInfo("zh-TW")));
+            Assert.Equal("schinese", GRC2.Helpers.SteamLanguage.FromCulture(new System.Globalization.CultureInfo("zh-CN")));
+            Assert.Equal("english", GRC2.Helpers.SteamLanguage.FromCulture(new System.Globalization.CultureInfo("pl-PL")));
+        }
     }
 }
