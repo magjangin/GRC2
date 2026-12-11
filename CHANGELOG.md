@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.76] - 2026-12-10
+
+### HUD 경계값 & 비유한 수치 방어 (97차 감사)
+- **`GameHud` 판정 범위·경고 비유한 방어:** `AreValidJudgeRanges` 헬퍼로 `NaN`/`Infinity`·0 이하·역순 판정 범위가 `RangeMs`를 오염시키지 않도록 막고, `ShowWarning`에도 빈 문자열·비유한 시간 조기 반환을 추가했습니다.
+- **`HitHistory` 상한 보호:** `ReportHit`에서 `HitHistory`가 256개를 넘지 않도록 오래된 틱을 정리해 드로우 미호출 상태에서도 메모리가 무한 증가하지 않게 보강했습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 720개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.75] - 2026-12-10
 
 ### 결과 화면 경로 안전화 & 생존 가드 (96차 감사)
