@@ -35,7 +35,7 @@ namespace GRC2.Harmony
             {
                 try
                 {
-                    if (!CustomKeySettings.NoteSpeedChaos || ReferenceEquals(__instance, null))
+                    if (!CustomKeySettings.NoteSpeedChaos || __instance == null)
                         return;
 
                     var createData = __instance.getCreateParam()?.createData;
@@ -108,12 +108,17 @@ namespace GRC2.Harmony
 
         private static float RandomInRange()
         {
-            float min = CustomKeySettings.NoteSpeedChaosMin;
-            float max = CustomKeySettings.NoteSpeedChaosMax;
+            return ComputeMultiplier(Rng.NextDouble(), CustomKeySettings.NoteSpeedChaosMin, CustomKeySettings.NoteSpeedChaosMax);
+        }
+
+        internal static float ComputeMultiplier(double unitRandom, float min, float max)
+        {
+            if (float.IsNaN(min) || float.IsInfinity(min)) min = 1f;
+            if (float.IsNaN(max) || float.IsInfinity(max)) max = 1f;
             if (max < min)
                 (min, max) = (max, min);
 
-            return min + (float)Rng.NextDouble() * (max - min);
+            return min + (float)unitRandom * (max - min);
         }
     }
 }
