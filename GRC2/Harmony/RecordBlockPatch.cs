@@ -104,7 +104,7 @@ namespace GRC2.Harmony
                         return;
 
                     // 필드가 사라져도 아래 기록 원복은 계속해야 하므로 이 줄만 건너뜁니다.
-                    if (__instance != null && OldHighScoreRef.IsAvailable)
+                    if (__instance != null && __instance.gameObject != null && OldHighScoreRef.IsAvailable)
                     {
                         try
                         {
@@ -150,7 +150,7 @@ namespace GRC2.Harmony
             {
                 try
                 {
-                    if (__instance == null || !ShouldBlock || !OldHighScoreRef.IsAvailable)
+                    if (__instance == null || __instance.gameObject == null || !ShouldBlock || !OldHighScoreRef.IsAvailable)
                         return;
 
                     OldHighScoreRef[__instance] = 0;
@@ -190,13 +190,28 @@ namespace GRC2.Harmony
         /// 기록 배열 네 개가 모두 있고 그 난이도 칸이 있는지. 예전에는 highScoreArray 길이만 봐서, 세이브 JSON에서 다른 배열이
         /// 짧거나 빠진 슬롯(손으로 고친 세이브, 게임 업데이트로 난이도 수가 바뀐 경우)이면 원복 도중 예외가 나 일부 값만 되돌아갔습니다.
         /// </summary>
-        private static bool HasRecordSlot(sSaveDataDirector.PlayerMusicPlayData playData, int difficulty)
+        internal static bool HasRecordSlot(sSaveDataDirector.PlayerMusicPlayData playData, int difficulty)
         {
-            return playData != null && difficulty >= 0 &&
-                playData.highScoreArray != null && difficulty < playData.highScoreArray.Length &&
-                playData.maxComboArray != null && difficulty < playData.maxComboArray.Length &&
-                playData.playCountArray != null && difficulty < playData.playCountArray.Length &&
-                playData.playFlagArray != null && difficulty < playData.playFlagArray.Length;
+            return playData != null &&
+                playData.highScoreArray != null &&
+                playData.maxComboArray != null &&
+                playData.playCountArray != null &&
+                playData.playFlagArray != null &&
+                HasRecordSlotLengths(
+                    difficulty,
+                    playData.highScoreArray.Length,
+                    playData.maxComboArray.Length,
+                    playData.playCountArray.Length,
+                    playData.playFlagArray.Length);
+        }
+
+        internal static bool HasRecordSlotLengths(int difficulty, int highLen, int comboLen, int countLen, int flagLen)
+        {
+            return difficulty >= 0 &&
+                difficulty < highLen &&
+                difficulty < comboLen &&
+                difficulty < countLen &&
+                difficulty < flagLen;
         }
 
         private static bool IsResultScene()
