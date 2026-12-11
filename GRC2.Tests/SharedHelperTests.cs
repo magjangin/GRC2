@@ -160,5 +160,19 @@ namespace GRC2.Tests
             Assert.False(GRC2.Harmony.RecordBlockPatch.HasRecordSlotLengths(1, 2, 2, 2, 1));
             Assert.False(GRC2.Harmony.RecordBlockPatch.HasRecordSlotLengths(0, 0, 2, 2, 2));
         }
+
+        [Fact]
+        public void NoteSpeedChaosPatch_ComputeMultiplier_SwapsInvertedBoundsAndGuardsNaN()
+        {
+            Assert.Equal(1.5f, GRC2.Harmony.NoteSpeedChaosPatch.ComputeMultiplier(0.5, 2.0f, 1.0f), 5);
+            Assert.Equal(1.0f, GRC2.Harmony.NoteSpeedChaosPatch.ComputeMultiplier(0.5, float.NaN, float.PositiveInfinity), 5);
+        }
+
+        [Fact]
+        public void NoteSwayPatch_ComputeSwayOffset_DampsAtHitAndGuardsNaN()
+        {
+            Assert.Equal(0f, GRC2.Harmony.NoteSwayPatch.ComputeSwayOffset(0f, 50f, 2f, true, 0.5f), 5);
+            Assert.Equal(0f, GRC2.Harmony.NoteSwayPatch.ComputeSwayOffset(float.NaN, 50f, 2f, true, 0.5f), 5);
+        }
     }
 }
