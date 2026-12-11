@@ -185,5 +185,15 @@ namespace GRC2.Tests
             var ex = Record.Exception(() => method.Invoke(null, new object[] { null, null }));
             Assert.Null(ex);
         }
+
+        [Fact]
+        public void GameHud_AreValidJudgeRanges_RejectsNonFiniteAndUnordered()
+        {
+            Assert.True(GRC2.Core.GameHud.AreValidJudgeRanges(33f, 66f, 99f, 132f));
+            Assert.False(GRC2.Core.GameHud.AreValidJudgeRanges(float.NaN, 66f, 99f, 132f));
+            Assert.False(GRC2.Core.GameHud.AreValidJudgeRanges(33f, 66f, 99f, float.PositiveInfinity));
+            Assert.False(GRC2.Core.GameHud.AreValidJudgeRanges(33f, 30f, 99f, 132f));
+            Assert.False(GRC2.Core.GameHud.AreValidJudgeRanges(0f, 66f, 99f, 132f));
+        }
     }
 }
