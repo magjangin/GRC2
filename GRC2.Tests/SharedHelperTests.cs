@@ -174,5 +174,16 @@ namespace GRC2.Tests
             Assert.Equal(0f, GRC2.Harmony.NoteSwayPatch.ComputeSwayOffset(0f, 50f, 2f, true, 0.5f), 5);
             Assert.Equal(0f, GRC2.Harmony.NoteSwayPatch.ComputeSwayOffset(float.NaN, 50f, 2f, true, 0.5f), 5);
         }
+
+        [Fact]
+        public void ResultSceneUpdaterPatch_RestoreTemplateMusicId_IgnoresNullParam()
+        {
+            var method = typeof(GRC2.Harmony.ResultSceneUpdaterPatch).GetMethod(
+                "RestoreTemplateMusicId",
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+            Assert.NotNull(method);
+            var ex = Record.Exception(() => method.Invoke(null, new object[] { null, null }));
+            Assert.Null(ex);
+        }
     }
 }
