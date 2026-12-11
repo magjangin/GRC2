@@ -45,7 +45,10 @@ namespace GRC2.Helpers
             try { userData = MelonLoader.Utils.MelonEnvironment.UserDataDirectory; }
             catch { /* 아래 대체 경로 사용 */ }
             if (string.IsNullOrEmpty(userData) && !string.IsNullOrWhiteSpace(gameFolder))
-                userData = Path.Combine(gameFolder, "UserData");
+            {
+                try { userData = Path.Combine(gameFolder, "UserData"); }
+                catch { return null; }
+            }
             return string.IsNullOrEmpty(userData) ? null : userData;
         }
 
