@@ -34,26 +34,25 @@ namespace GRC2.Harmony
         {
             try
             {
-                if (!CustomKeySettings.NoteSway || ReferenceEquals(__instance, null))
+                if (!CustomKeySettings.NoteSway || __instance == null)
                     return;
 
                 var createParam = __instance.getCreateParam();
                 if (createParam?.createData == null)
                     return;
 
-                float secondsUntilHit = NoteSampleTime.ToSeconds(createParam.createData.perfectSample - currentSample);
-
-                float damping = 1f;
-                if (CustomKeySettings.NoteSwayDamping)
-                {
-                    float dampingTime = Mathf.Max(0.0001f, CustomKeySettings.NoteSwayDampingTime);
-                    damping = Mathf.Clamp01(secondsUntilHit / dampingTime);
-                }
-
-                float offset = CustomKeySettings.NoteSwayAmplitude * damping *
-                    Mathf.Sin(2f * Mathf.PI * CustomKeySettings.NoteSwaySpeed * secondsUntilHit);
-
                 var transform = __instance.transform;
+                if (transform == null)
+                    return;
+
+                float secondsUntilHit = NoteSampleTime.ToSeconds(createParam.createData.perfectSample - currentSample);
+                float offset = ComputeSwayOffset(
+                    secondsUntilHit,
+                    CustomKeySettings.NoteSwayAmplitude,
+                    CustomKeySettings.NoteSwaySpeed,
+                    CustomKeySettings.NoteSwayDamping,
+                    CustomKeySettings.NoteSwayDampingTime);
+
                 var pos = transform.localPosition;
                 pos.x += offset * 0.01f; // 픽셀 근사치를 로컬 좌표 단위로 환산 (해상도/카메라 배율에 따라 오차 있음)
                 transform.localPosition = pos;
@@ -62,6 +61,27 @@ namespace GRC2.Harmony
             {
                 ModLog.WarningThrottled("note-sway", $"[NoteSwayPatch] 노트 흔들림 적용 오류: {ex.Message}", ex);
             }
+        }
+
+        internal static float ComputeSwayOffset(
+            float secondsUntilHit,
+            float amplitude,
+            float speed,
+            bool enableDamping,
+            float dampingTimeSeconds)
+        {
+            if (float.IsNaN(secondsUntilHit) || float.IsInfinity(secondsUntilHit))
+                return 0f;
+
+            float damping = 1f;
+            if (enableDamping)
+            {
+                float dampingTime = dampingTimeSeconds > 0.0001f ? dampingTimeSeconds : 0.0001f;
+                float ratio = secondsUntilHit / dampingTime;
+                damping = ratio <= 0f ? 0f : (ratio >= 1f ? 1f : ratio);
+            }
+
+            return amplitude * damping * (float)System.Math.Sin(2.0 * System.Math.PI * speed * secondsUntilHit);
         }
     }
 }

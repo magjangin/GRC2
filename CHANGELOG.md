@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.74] - 2026-12-10
+
+### 노트 속도/흔들림 생존 가드 & 수치 방어 (95차 감사)
+- **`NoteSpeedChaosPatch`·`NoteSwayPatch` Unity 생존 가드:** `ReferenceEquals(__instance, null)`을 파괴된 Unity `Object`까지 감지하는 `__instance == null`로 전환하고, `NoteSwayPatch.ApplySway`에 `transform == null` 가드를 추가했습니다.
+- **비유한 수치 방어 및 테스트화:** `ComputeMultiplier`·`ComputeSwayOffset` 순수 헬퍼를 추출해 `NaN`/`Infinity` 입력을 방어하고 단위 테스트 2건을 추가했습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 718개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.73] - 2026-12-10
 
 ### 아트워크 & 오토플레이 Unity 생존 가드 (94차 감사)
