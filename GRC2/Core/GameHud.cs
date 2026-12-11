@@ -90,13 +90,27 @@ namespace GRC2.Core
         /// <summary>게임의 실제 탭 판정 범위(ms)를 반영합니다. 값이 이상하면 기존 값을 유지합니다.</summary>
         public static void SetJudgeRanges(float perfectMs, float greatMs, float goodMs, float badMs)
         {
-            if (perfectMs <= 0f || greatMs < perfectMs || goodMs < greatMs || badMs < goodMs)
+            if (!AreValidJudgeRanges(perfectMs, greatMs, goodMs, badMs))
                 return;
 
             RangeMs[0] = perfectMs;
             RangeMs[1] = greatMs;
             RangeMs[2] = goodMs;
             RangeMs[3] = badMs;
+        }
+
+        internal static bool AreValidJudgeRanges(float perfectMs, float greatMs, float goodMs, float badMs)
+        {
+            if (!IsFinitePositive(perfectMs) || !IsFinitePositive(greatMs) ||
+                !IsFinitePositive(goodMs) || !IsFinitePositive(badMs))
+                return false;
+
+            return greatMs >= perfectMs && goodMs >= greatMs && badMs >= goodMs;
+        }
+
+        private static bool IsFinitePositive(float value)
+        {
+            return !float.IsNaN(value) && !float.IsInfinity(value) && value > 0f;
         }
 
         /// <summary>
@@ -113,7 +127,11 @@ namespace GRC2.Core
             float now = Time.unscaledTime;
 
             if (showTick)
+            {
+                if (HitHistory.Count >= 256)
+                    HitHistory.RemoveAt(0);
                 HitHistory.Add(new HitTick { OffsetMs = ms, TimeAdded = now, Color = color });
+            }
 
             float displayMs = Mathf.Abs(ms) < 0.05f ? 0f : ms;
             string sign = displayMs > 0f ? "+" : "";
@@ -133,6 +151,9 @@ namespace GRC2.Core
         /// <summary>플레이 화면 위쪽에 경고 문구를 seconds초 동안 보입니다. 로그에만 남으면 플레이 중에는 알 수 없습니다(H2).</summary>
         public static void ShowWarning(string text, float seconds)
         {
+            if (string.IsNullOrEmpty(text) || !IsFinitePositive(seconds))
+                return;
+
             _warningText = text;
             _warningUntil = Time.unscaledTime + seconds;
         }
