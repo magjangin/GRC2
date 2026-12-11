@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.75] - 2026-12-10
+
+### 결과 화면 경로 안전화 & 생존 가드 (96차 감사)
+- **`ResultSceneUpdaterPatch` 경로·스프라이트·UI 생존 가드:** `QueueArtwork`의 파일 존재/경로 검사를 `PathHelper.GetExistingFullPathOrNull`로 통합하고, `cachedSprite != null && cachedSprite.texture != null` 및 비동기 콜백 시 `updater` 생존 가드를 추가했습니다.
+- **UI 컴포넌트 `gameObject != null` 가드:** `InitializePreFadePostfix`·`ApplyDifficultyLevel`·`ApplyMusicNameText`에 `gameObject == null` 조기 반환을 추가했습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 719개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.74] - 2026-12-10
 
 ### 노트 속도/흔들림 생존 가드 & 수치 방어 (95차 감사)
