@@ -91,7 +91,7 @@ namespace GRC2.Helpers
             if (string.IsNullOrEmpty(message) || message[0] != '[')
                 return null;
             int end = message.IndexOf(']');
-            return end > 0 ? message.Substring(0, end + 1) : null;
+            return end > 1 ? message.Substring(0, end + 1) : null;
         }
 
         private static void RecordUpdateSignal(string context, Exception ex)
@@ -136,7 +136,7 @@ namespace GRC2.Helpers
                 return true;
             lock (_lastByKey)
             {
-                if (_lastByKey.TryGetValue(key, out var last) && last == message)
+                if (_lastByKey.TryGetValue(key, out var last) && string.Equals(last, message, StringComparison.Ordinal))
                     return false;
                 _lastByKey[key] = message;
                 return true;

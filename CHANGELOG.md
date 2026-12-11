@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.77] - 2026-12-10
+
+### 리플렉션·로깅 예외 격리 (98차 감사)
+- **`LazyFieldRef.TryResolve` 방어 보강:** 빈 필드명 입력 시 불필요한 `FieldRefAccess` 호출 없이 즉시 실패를 기록하고, `GameCompatibility.RecordRuntimeIssue` 호출을 `try-catch`로 감싸 보고서 기록 실패가 게임 경로로 전파되지 않도록 격리했습니다.
+- **`ModLog` 태그·비교 보강:** `TagOf`가 빈 `[]` 태그를 반환하지 않도록 `end > 1`로 보강하고, `ShouldLogOnChange`의 문자열 비교에 `StringComparison.Ordinal`을 명시했습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 721개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.76] - 2026-12-10
 
 ### HUD 경계값 & 비유한 수치 방어 (97차 감사)

@@ -32,6 +32,16 @@ namespace GRC2.Tests
             Assert.Equal(42, fieldRef[sample]);
         }
 
+        [Fact]
+        public void EmptyFieldName_IsUnavailableWithoutThrowing()
+        {
+            var emptyRef = new LazyFieldRef<Sample, int>("");
+            var nullRef = new LazyFieldRef<Sample, int>(null);
+
+            Assert.False(emptyRef.IsAvailable);
+            Assert.False(nullRef.IsAvailable);
+        }
+
         /// <summary>
         /// static readonly 필드 초기화에서 FieldRefAccess를 바로 부르면, 필드 하나가 사라졌을 때
         /// 그 클래스의 정적 초기화가 던져 같은 클래스의 다른 기능까지 멈춥니다. 새 코드가 그 방식을 다시 쓰지 않는지 봅니다.
