@@ -53,6 +53,11 @@ namespace GRC2.Helpers
                 return _ref;
             if (_error != null)
                 return null;
+            if (string.IsNullOrEmpty(_fieldName))
+            {
+                _error = new ArgumentException("Field name must not be null or empty.", nameof(_fieldName));
+                return null;
+            }
 
             try
             {
@@ -68,7 +73,8 @@ namespace GRC2.Helpers
                 try { MelonLogger.Warning(message); }
                 catch { Console.Error.WriteLine(message); }
                 // 시작 점검이 통과해도 필드는 처음 쓸 때야 실패합니다. 보고서 파일의 [실행 중] 절에도 남깁니다(R28).
-                Core.GameCompatibility.RecordRuntimeIssue("field:" + typeof(T).FullName + "." + _fieldName, message);
+                try { Core.GameCompatibility.RecordRuntimeIssue("field:" + typeof(T).FullName + "." + _fieldName, message); }
+                catch { }
                 return null;
             }
         }
