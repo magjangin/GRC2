@@ -213,4 +213,14 @@ if ($remotes -contains 'local') {
 }
 Invoke-Native 'gh release create' { gh release create $tag $distDll --title "GRC2 $tag" --notes-file $notesFile }
 Write-Host "게시 완료: $tag"
-if ($Deploy) { Invoke-Deploy }
+if ($Deploy) {
+    Invoke-Deploy
+} else {
+    # 86~100차(v0.9.65~v0.9.79)는 게시만 되고 hwa 사본 Mods에는 v0.9.64가 남아 있었습니다(2026-12-12, 101차 감사에서 발견).
+    # 게시만 하는 것이 의도일 수도 있으니 멈추지 않고, 배포 대상에 남은 버전을 눈에 띄게 알립니다.
+    $deployedDll = Join-Path (Join-Path $GamePath 'Mods') 'GRC2.dll'
+    $deployedVer = if (Test-Path $deployedDll) { (Get-Item $deployedDll).VersionInfo.FileVersion } else { '없음' }
+    if ($deployedVer -ne "$asmVer.0") {
+        Write-Warning "게시만 했습니다. 배포 대상 $deployedDll 은(는) $deployedVer 그대로입니다. 게임을 끄고 .\tools\release.ps1 -Deploy 로 배포하세요."
+    }
+}
