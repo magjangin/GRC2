@@ -146,11 +146,11 @@ if (-not $ModDll) { $ModDll = Join-Path $GamePath 'Mods\GRC2.dll' }
 if (-not $LibraryPath) { $LibraryPath = $GamePath }
 $libraries = @((Join-Path $LibraryPath 'MelonLoader\net35'), (Join-Path $LibraryPath 'GUNVOLT_RECORDS_Cychronicle_Data\Managed'))
 $missing = @(@($ModDll) + $libraries | Where-Object { -not (Test-Path $_) })
+Add-Type -TypeDefinition ([System.IO.File]::ReadAllText((Join-Path $PSScriptRoot 'ChartCheck.cs'), [System.Text.Encoding]::UTF8))
 if ($missing.Count -gt 0) {
     $chartSkip = "없음: $($missing[0])"
 } else {
     try {
-        Add-Type -TypeDefinition ([System.IO.File]::ReadAllText((Join-Path $PSScriptRoot 'ChartCheck.cs'), [System.Text.Encoding]::UTF8))
         $chartCheck = New-Object GRC2.Tools.ChartCheck -ArgumentList $ModDll, ([string[]]$libraries)
     } catch {
         $chartSkip = $_.Exception.GetBaseException().Message
@@ -161,6 +161,11 @@ $folders = @(Get-ChildItem $hwa -Directory | Where-Object { $_.Name -ine 'fonts'
 [array]::Sort($folders, [Comparison[System.IO.DirectoryInfo]]{ param($a, $b) [string]::Compare($a.Name, $b.Name, [StringComparison]::OrdinalIgnoreCase) })
 $albums = @($folders | ForEach-Object { @{ Label = $_.Name; Dir = $_ } })
 $albums += @{ Label = '(hwa 루트)'; Dir = (Get-Item $hwa) }
+
+function Format-Time([double]$seconds) {
+    $whole = [int][Math]::Floor($seconds)
+    return "$([int][Math]::Floor($whole / 60)):$(($whole % 60).ToString('00'))"
+}
 
 $songCount = 0
 $problemCount = 0
@@ -179,6 +184,8 @@ foreach ($album in $albums) {
     $problems = New-Object System.Collections.Generic.List[string]
     $notes = New-Object System.Collections.Generic.List[string]
     $chartText = ''
+    $lastNote = 0
+    $bgmSeconds = 0
     if (-not $bms) {
         $notes.Add('BMS 없음 - 템플릿 곡의 원본 차트가 나옵니다')
     } elseif ($chartCheck) {
@@ -190,8 +197,8 @@ foreach ($album in $albums) {
             } elseif ($chartCheck.NoteCount -eq 0) {
                 $problems.Add("차트 $($bms.Name)에 노트가 없습니다 - 노트는 채널 16·11·12(왼쪽)와 14·15·18(오른쪽)에 찍습니다.")
             } else {
-                $last = [TimeSpan]::FromSeconds([Math]::Floor($chartCheck.LastSeconds))
-                $chartText = " 노트 $($chartCheck.NoteCount)개(마지막 $([int][Math]::Floor($last.TotalMinutes)):$($last.Seconds.ToString('00')))"
+                $lastNote = $chartCheck.LastSeconds
+                $chartText = " 노트 $($chartCheck.NoteCount)개(마지막 $(Format-Time $lastNote))"
             }
             foreach ($w in $chartCheck.Warnings) { $notes.Add("차트: $w") }
         } catch {
@@ -209,8 +216,26 @@ foreach ($album in $albums) {
             $direction = if ($drift -gt 0) { '늦게' } else { '일찍' }
             $problems.Add("BGM $($bgm.Name)이(가) ${rate}Hz - 노트가 약 ${amount}% ${direction} 와 곡 뒤로 갈수록 어긋납니다. 48000Hz로 다시 저장하세요(B1).")
         }
+        # 길이는 OGG·WAV만 압니다. 모드는 곡이 끝나면 플레이를 끝내므로 그 뒤의 노트는 칠 수 없습니다(BgmFinishTimePolicy.LastNoteBeyondAudio).
+        $bgmSeconds = [GRC2.Tools.MediaInfo]::AudioSeconds($bgm.FullName)
+        if ($bgmSeconds -gt 0 -and $lastNote -gt $bgmSeconds) {
+            $notes.Add("마지막 노트($(Format-Time $lastNote))가 BGM 끝($(Format-Time $bgmSeconds))보다 늦습니다 - 곡이 먼저 끝나 뒤쪽 노트를 칠 수 없습니다. 차트의 BPM이나 BGM 파일을 확인하세요(T3)")
+        }
     } else {
         $notes.Add('BGM 없음(ogg·mp3, 또는 music/bgm/song으로 시작하는 wav) - 템플릿 곡의 원본 BGM이 나옵니다')
+    }
+    if ($bga) {
+        # 게임(Unity VideoPlayer)은 Windows의 영상 디코더를 씁니다. H.264 8비트 4:2:0은 어디서나 되고, H.265는 HEVC 확장이 있어야 합니다.
+        $codec = [GRC2.Tools.MediaInfo]::VideoCodec($bga.FullName)
+        if ($codec -eq '') {
+            $notes.Add("BGA $($bga.Name)에서 영상 정보를 읽지 못함(저장이 끝나지 않았거나 손상된 파일?) - 배경 영상이 안 나올 수 있습니다(T3)")
+        } elseif ($codec -eq 'hvc1' -or $codec -eq 'hev1') {
+            $notes.Add("BGA $($bga.Name)이(가) H.265(HEVC)입니다 - Windows에 HEVC 확장이 없는 PC에서는 배경 영상이 안 나옵니다. H.264로 변환하세요(T3)")
+        } elseif ($codec -like 'avc?/*') {
+            $notes.Add("BGA $($bga.Name)이(가) 10비트 또는 4:2:2·4:4:4 H.264입니다 - Windows 기본 디코더가 읽지 못해 배경 영상이 안 나올 수 있습니다. 8비트 4:2:0(yuv420p)으로 변환하세요(T3)")
+        } elseif ($codec -notlike 'avc?') {
+            $notes.Add("BGA $($bga.Name)의 영상 코덱이 ${codec}입니다 - H.264가 아니면 배경 영상이 안 나올 수 있습니다. H.264로 변환하세요(T3)")
+        }
     }
     if ($image -and -not (Test-ImageSignature $image.FullName)) {
         $notes.Add("이미지 $($image.Name)이(가) PNG/JPG가 아닙니다(깨졌거나 다른 형식) - 커스텀 아트워크 대신 템플릿 곡의 그림이 나옵니다(R36)")
@@ -243,7 +268,7 @@ foreach ($album in $albums) {
 
     $chosen = @()
     if ($bms) { $chosen += "BMS $($bms.Name)$chartText" }
-    if ($bgm) { $chosen += "BGM $($bgm.Name)$(if ($rate) { " ${rate}Hz" })" }
+    if ($bgm) { $chosen += "BGM $($bgm.Name)$(if ($rate) { " ${rate}Hz" })$(if ($bgmSeconds -gt 0) { " $(Format-Time $bgmSeconds)" })" }
     if ($bga) { $chosen += "BGA $($bga.Name)" }
     if ($image) { $chosen += "이미지 $($image.Name)" }
     if ($txt) { $chosen += "정보 $($txt.Name)$infoText" }
