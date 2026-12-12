@@ -4,6 +4,16 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.98] - 2026-12-12
+
+### 파일을 다시 쓰다 끊겨도 빈 파일·잘린 파일이 남지 않음 (119차 감사)
+- **원인:** 모드는 파일을 다시 쓸 때 대상을 먼저 비우고 썼습니다. 그 사이에 게임이 꺼지거나 다른 프로그램이 읽으면 빈·잘린 파일이 남았습니다. 시작 점검 보고서(`compat_report.txt`)는 실행 중에도 다시 쓰고 `check_game_version.ps1`이 게임이 켜진 채로 읽을 수 있으며, `MelonPreferences.cfg`에는 다른 모드의 설정도 들어 있습니다(알려진_문제 R48).
+- **수정:** `AtomicFile`이 옆의 임시 파일에 다 쓰고 한 번에 바꿉니다. 보고서는 바꾸면서 이전 파일을 `.prev`로 남깁니다(예전에는 먼저 옮기고 써서 끊기면 보고서가 없었음). 설정 파일 생성·`MelonPreferences.cfg` 정리·내장 폰트 꺼내기도 같은 방식입니다.
+- **테스트:** `AuditRound119Tests` 7개, 게임 Mono에서도 통과.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 893개 통과(게임 Mono 전체 실행 포함). **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.97] - 2026-12-12
 
 ### 옛 설정 파일에 새 키를 덧붙임 (118차 감사)

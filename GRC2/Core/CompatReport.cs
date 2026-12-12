@@ -203,7 +203,8 @@ namespace GRC2.Core
             }
             try
             {
-                File.WriteAllText(path, text ?? string.Empty, Utf8NoBom);
+                // 실행 중에 다시 쓰므로 check_game_version.ps1이 읽는 순간 잘린 파일을 보지 않게 한 번에 바꿉니다(119차, R48).
+                Helpers.AtomicFile.WriteAllText(path, text, Utf8NoBom);
                 return true;
             }
             catch (Exception ex)
@@ -232,14 +233,10 @@ namespace GRC2.Core
                 Directory.CreateDirectory(folder);
                 path = Path.Combine(folder, FileName);
                 string previous = Path.Combine(folder, PreviousFileName);
-                if (File.Exists(path))
-                {
-                    if (File.Exists(previous))
-                        File.Delete(previous);
-                    File.Move(path, previous);
-                }
                 // BOM 없는 UTF-8: 스크립트(Get-Content -Encoding UTF8)와 메모장 모두 그대로 읽습니다.
-                File.WriteAllText(path, text ?? string.Empty, Utf8NoBom);
+                // 새 보고서를 다 쓴 뒤에 이전 보고서를 .prev로 옮기며 바꿉니다(119차, R48). 예전에는 먼저 옮기고 썼기 때문에,
+                // 쓰다가 게임이 꺼지면 보고서가 없거나 잘린 채로 남아 check_game_version.ps1이 "마지막 실행 결과 없음"으로 보였습니다.
+                Helpers.AtomicFile.WriteAllText(path, text, Utf8NoBom, previous);
                 return true;
             }
             catch (Exception ex)
