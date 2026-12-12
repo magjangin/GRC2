@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- .NET Framework 프로세스 안에서는 mono_jit_init이 죽습니다(CLR 예외 처리와 충돌). .NET 8 프로세스에서는 됩니다. -->
+    <TargetFramework>net8.0</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <!-- net8.0이 없고 더 새 런타임만 있는 PC에서도 돌게 합니다. -->
+    <RollForward>Major</RollForward>
+    <!-- 솔루션에 없는 프로젝트라 솔루션을 Release로 빌드해도 여기는 Debug로 빌드됩니다. GRC2.Tests가 구성과 상관없이 같은 자리에서 찾게 고정합니다. -->
+    <OutputPath>bin\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+  </PropertyGroup>
+
+</Project>

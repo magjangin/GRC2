@@ -1,6 +1,6 @@
 # GRC2 — 인수인계 허브 (AGENTS.md)
 
-> **GUNVOLT RECORDS Cychronicle** 커스텀 차트 모드 (v0.9.81, 2026-12-12). BMS·BGM·BGA·아트워크 주입 및 스팀/DLC 우회 (`GRC2.sln`).
+> **GUNVOLT RECORDS Cychronicle** 커스텀 차트 모드 (v0.9.82, 2026-12-12). BMS·BGM·BGA·아트워크 주입 및 스팀/DLC 우회 (`GRC2.sln`).
 
 ## 핵심 환경 & 기준 버전
 
@@ -22,7 +22,7 @@
 
 ```powershell
 dotnet build "GRC2\GRC2.csproj" -c Release
-dotnet test "GRC2.Tests\GRC2.Tests.csproj"
+dotnet test "GRC2.Tests\GRC2.Tests.csproj"   # 게임 폴더의 Mono에서도 JIT·패치 적용·전체 테스트를 돌림(게임은 안 켬, 소리 없음)
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\check_game_version.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\check_songs.ps1   # 곡 폴더 점검(48kHz·UTF-8, 게임 없이)
 build_debug.bat   # 또는 build_release.bat / test_debug.bat
@@ -34,7 +34,7 @@ build_debug.bat   # 또는 build_release.bat / test_debug.bat
 | 작업 영역 | 문서 | 포함 내용 |
 |---|---|---|
 | 환경·버전·훅 | [environment-and-hooks.md](docs/handover/environment-and-hooks.md) | 릴리스 이력, git 원격, Steam/사본, Mono/디컴파일, `SceneDetector` 시작·훅 시그니처 |
-| 빌드·배포·릴리스 | [build-and-release.md](docs/handover/build-and-release.md) | `GamePath` 덮어쓰기, 스크립트(`build_*.bat`, `test_debug.bat`, `check_game_version.ps1`, `check_songs.ps1`, `release.ps1`), `.dll` 규칙 |
+| 빌드·배포·릴리스 | [build-and-release.md](docs/handover/build-and-release.md) | `GamePath` 덮어쓰기, 스크립트(`build_*.bat`, `test_debug.bat`, `check_game_version.ps1`, `check_songs.ps1`, `release.ps1`), 게임 Mono 확인(`tools/GameMonoHost`), `.dll` 규칙 |
 | 설계 의도·우회 | [rationale.md](docs/handover/rationale.md) | 스팀/DLC 우회, 세이브, BGA/BGM, 폰트 fallback, MusicID, `GameCompatibility`·최적화 |
 | 실패 이력 | [dead-ends.md](docs/handover/dead-ends.md) | 금지 패턴, Harmony/IL/리소스·빌드 트러블슈팅 |
 | 감사·다음 작업 | [session-notes.md](docs/handover/session-notes.md) | 7.1 상시 메모(작업 전 확인·테스트 수·릴리스), 7.2 회차별 기록(최신이 위), 7.3 옛 인게임 확인 범위 — 버전·수치는 `AuditRound40Tests`가 코드와 대조 |

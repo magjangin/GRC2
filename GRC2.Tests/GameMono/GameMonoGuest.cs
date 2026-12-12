@@ -1,0 +1,257 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Text;
+using GRC2.Converters;
+
+namespace GRC2.Tests.GameMono
+{
+    /// <summary>
+    /// 게임의 Mono 안에서 도는 쪽입니다(2026-12-12, 103차 감사, 알려진_문제 R44). <c>tools/GameMonoHost</c>가 <see cref="Run"/>을 부릅니다.
+    /// 결과는 UTF-8 파일에 한 줄씩 적습니다(Mono 콘솔은 CP949 코드 페이지가 없어 <c>Console.WriteLine</c>이 던집니다).
+    /// </summary>
+    public static class GameMonoGuest
+    {
+        /// <summary>지금 게임의 Mono에서 도는지. 프로세스를 새로 띄우는 테스트 등이 스스로 건너뛸 때 봅니다.</summary>
+        public static bool IsGameMono => Type.GetType("Mono.Runtime") != null;
+
+        /// <summary>
+        /// 게임 Mono에서 돌리지 않는 테스트 클래스. PowerShell·GameMonoHost 같은 바깥 프로세스를 띄우므로 런타임과 무관하고 느립니다.
+        /// <c>AuditRound103Tests.ProcessSpawningTestClasses_AreExcluded</c>가 소스와 맞춥니다.
+        /// </summary>
+        internal static readonly string[] ProcessSpawningTestClasses =
+        {
+            "AuditRound21Tests", "AuditRound25Tests", "AuditRound38Tests", "AuditRound41Tests", "AuditRound42Tests", "AuditRound50Tests",
+            "AuditRound103Tests",
+        };
+
+        /// <summary>인자 형식: <c>모드|출력 파일|입력 파일</c>. 모드는 <c>runtime</c>(런타임 사실·JIT·Harmony·차트 변환) 또는 <c>tests</c>(단위 테스트 전체).</summary>
+        public static string Run(string argument)
+        {
+            // xunit은 .NET Standard 1.x용이라 System.Runtime 같은 형식 전달 어셈블리가 필요한데 게임 Managed 폴더에는 없습니다.
+            // .NET Framework가 GAC에 깔아 둔 것을 씁니다. 여기서 xunit 형식을 건드리면 등록 전에 로드되므로 실제 일은 RunCore가 합니다.
+            AppDomain.CurrentDomain.AssemblyResolve += ResolveFacade;
+            return RunCore(argument.Split('|'));
+        }
+
+        private static Assembly ResolveFacade(object sender, ResolveEventArgs args)
+        {
+            string name = new AssemblyName(args.Name).Name;
+            if (!name.StartsWith("System.", StringComparison.Ordinal))
+                return null;
+            string windows = Environment.GetEnvironmentVariable("WINDIR") ?? @"C:\Windows";
+            string path = Path.Combine(windows, "Microsoft.NET", "assembly", "GAC_MSIL", name, "v4.0_4.0.0.0__b03f5f7f11d50a3a", name + ".dll");
+            return File.Exists(path) ? Assembly.LoadFrom(path) : null;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static string RunCore(string[] parts)
+        {
+            var report = new StringBuilder();
+            try
+            {
+                if (parts[0] == "tests")
+                    RunTests(report);
+                else
+                    RunRuntimeChecks(report, File.ReadAllText(parts[2], Encoding.UTF8).Split('\f'));
+            }
+            catch (Exception ex)
+            {
+                report.Append("fatal\t").Append(OneLine(ex.ToString())).Append('\n');
+            }
+            File.WriteAllText(parts[1], report.ToString(), new UTF8Encoding(false));
+            return "ok";
+        }
+
+        // ── runtime 모드 ──
+
+        private static void RunRuntimeChecks(StringBuilder report, string[] charts)
+        {
+            Line(report, "mono", IsGameMono.ToString());
+            Line(report, "corlib", typeof(object).Assembly.Location);
+
+            // 모드가 기대는 런타임 성질. DEFLATE(게임 안 .NET 6)에서는 Normalize가 아무 일도 하지 않는 설정이었습니다.
+            Line(report, "nfc", Fact(() => "\u1112\u1161\u11ab\u1100\u1173\u11af \u304b\u3099 e\u0301".Normalize(NormalizationForm.FormC)));
+            Line(report, "strict_utf8", Fact(() =>
+            {
+                try { return new UTF8Encoding(false, true).GetString(new byte[] { 0xC7, 0xD1 }); }
+                catch (DecoderFallbackException) { return "throws"; }
+            }));
+            Line(report, "cp949", Fact(() => Encoding.GetEncoding(949).GetString(new byte[] { 0xC7, 0xD1 })));
+            Line(report, "cp932", Fact(() => Encoding.GetEncoding(932).GetString(new byte[] { 0x82, 0xA0 })));
+
+            foreach (string chart in charts)
+                Line(report, "chart", Fact(() => ChartConversionProbe.Run(chart).Fingerprint));
+
+            Assembly mod = typeof(ChartConversionProbe).Assembly;
+            JitEverything(report, mod);
+            ApplyPatches(report, mod);
+        }
+
+        /// <summary>모드의 모든 메서드를 컴파일해 봅니다. 게임 멤버가 사라졌으면 여기서 MissingMethod/MissingField/TypeLoadException이 납니다.</summary>
+        private static void JitEverything(StringBuilder report, Assembly mod)
+        {
+            int compiled = 0;
+            foreach (Type type in mod.GetTypes())
+            {
+                if (type.ContainsGenericParameters)
+                    continue;
+                const BindingFlags all = BindingFlags.DeclaredOnly | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
+                var methods = new List<MethodBase>(type.GetMethods(all));
+                methods.AddRange(type.GetConstructors(all));
+                foreach (MethodBase method in methods)
+                {
+                    if (method.IsAbstract || method.ContainsGenericParameters)
+                        continue;
+                    try
+                    {
+                        RuntimeHelpers.PrepareMethod(method.MethodHandle);
+                        compiled++;
+                    }
+                    catch (Exception ex)
+                    {
+                        Line(report, "jit_fail", type.FullName + "." + method.Name + ": " + ex.GetType().Name + " " + ex.Message);
+                    }
+                }
+            }
+            Line(report, "jit_ok", compiled.ToString(CultureInfo.InvariantCulture));
+        }
+
+        /// <summary>모드가 시작할 때 쓰는 경로(<c>SceneDetector.InitializeHarmony</c>) 그대로 패치를 겁니다.</summary>
+        private static void ApplyPatches(StringBuilder report, Assembly mod)
+        {
+            Type detector = mod.GetType("GRC2.Core.SceneDetector", true);
+            const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Static;
+            detector.GetMethod("InitializeHarmony", hidden).Invoke(null, null);
+
+            var harmony = (HarmonyLib.Harmony)detector.GetField("_harmonyInstance", hidden).GetValue(null);
+            foreach (MethodBase method in harmony.GetPatchedMethods())
+                Line(report, "patched", method.DeclaringType.Name + "." + method.Name);
+            foreach (string failure in GRC2.Core.GameCompatibility.HookFailures)
+                Line(report, "hook_failure", failure);
+        }
+
+        // ── tests 모드 ──
+
+        internal sealed class TestCase
+        {
+            public Type Class;
+            public MethodInfo Method;
+            public object[] Arguments;
+            public string Name => Class.Name + "." + Method.Name;
+        }
+
+        /// <summary>게임 Mono에서 돌릴 테스트(Theory는 데이터 줄마다 하나). 두 런타임이 같은 수를 세는지도 테스트가 봅니다.</summary>
+        internal static List<TestCase> DiscoverTests()
+        {
+            var cases = new List<TestCase>();
+            foreach (Type type in typeof(GameMonoGuest).Assembly.GetTypes())
+            {
+                if (type.IsAbstract || Array.IndexOf(ProcessSpawningTestClasses, type.Name) >= 0)
+                    continue;
+                foreach (MethodInfo method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static))
+                {
+                    // TheoryAttribute는 FactAttribute를 상속합니다.
+                    object[] facts = method.GetCustomAttributes(typeof(Xunit.FactAttribute), true);
+                    if (facts.Length == 0 || ((Xunit.FactAttribute)facts[0]).Skip != null)
+                        continue;
+                    if (method.GetParameters().Length == 0)
+                    {
+                        cases.Add(new TestCase { Class = type, Method = method, Arguments = new object[0] });
+                        continue;
+                    }
+                    foreach (Xunit.Sdk.DataAttribute data in method.GetCustomAttributes(typeof(Xunit.Sdk.DataAttribute), true))
+                    {
+                        // [InlineData(null)]은 배열 자체가 null로 옵니다.
+                        foreach (object[] row in data.GetData(method))
+                            cases.Add(new TestCase { Class = type, Method = method, Arguments = row ?? new object[] { null } });
+                    }
+                }
+            }
+            return cases;
+        }
+
+        private static void RunTests(StringBuilder report)
+        {
+            int passed = 0;
+            foreach (TestCase test in DiscoverTests())
+            {
+                object instance = null;
+                try
+                {
+                    if (!test.Method.IsStatic)
+                        instance = CreateInstance(test.Class);
+                    object result = test.Method.Invoke(instance, ConvertArguments(test));
+                    if (result is System.Threading.Tasks.Task task)
+                        task.GetAwaiter().GetResult();
+                    passed++;
+                }
+                catch (Exception ex)
+                {
+                    Exception inner = ex;
+                    while (inner.InnerException != null && (inner is TargetInvocationException || inner is TypeInitializationException))
+                        inner = inner.InnerException;
+                    Line(report, "test_fail", test.Name + ": " + inner.GetType().Name + " " + inner.Message + " @ " + inner.StackTrace);
+                }
+                finally
+                {
+                    (instance as IDisposable)?.Dispose();
+                }
+            }
+            Line(report, "test_ok", passed.ToString(CultureInfo.InvariantCulture));
+        }
+
+        private static object CreateInstance(Type type)
+        {
+            ConstructorInfo constructor = type.GetConstructors()[0];
+            ParameterInfo[] parameters = constructor.GetParameters();
+            var arguments = new object[parameters.Length];
+            for (int i = 0; i < parameters.Length; i++)
+            {
+                if (parameters[i].ParameterType == typeof(Xunit.Abstractions.ITestOutputHelper))
+                    arguments[i] = new SilentOutput();
+                else
+                    throw new NotSupportedException("GameMonoGuest가 모르는 생성자 인자: " + parameters[i].ParameterType);
+            }
+            return constructor.Invoke(arguments);
+        }
+
+        private static object[] ConvertArguments(TestCase test)
+        {
+            ParameterInfo[] parameters = test.Method.GetParameters();
+            var converted = new object[parameters.Length];
+            for (int i = 0; i < parameters.Length; i++)
+            {
+                object value = i < test.Arguments.Length ? test.Arguments[i] : parameters[i].DefaultValue;
+                Type target = Nullable.GetUnderlyingType(parameters[i].ParameterType) ?? parameters[i].ParameterType;
+                converted[i] = value == null || target.IsInstanceOfType(value) ? value
+                    : target.IsEnum ? Enum.ToObject(target, value)
+                    : Convert.ChangeType(value, target, CultureInfo.InvariantCulture);
+            }
+            return converted;
+        }
+
+        private sealed class SilentOutput : Xunit.Abstractions.ITestOutputHelper
+        {
+            public void WriteLine(string message) { }
+            public void WriteLine(string format, params object[] args) { }
+        }
+
+        // ── 공용 ──
+
+        private static string Fact(Func<string> read)
+        {
+            try { return read(); }
+            catch (Exception ex) { return "exception " + ex.GetType().Name + ": " + ex.Message; }
+        }
+
+        private static void Line(StringBuilder report, string key, string value) =>
+            report.Append(key).Append('\t').Append(OneLine(value)).Append('\n');
+
+        private static string OneLine(string value) => (value ?? "").Replace("\r", "").Replace("\n", " | ");
+    }
+}
