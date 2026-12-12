@@ -13,7 +13,8 @@
 - **결과 화면 폴백으로 난이도 4개를 이어 붙여 `mDifficultyText`에 쓰기** → 덮어쓰기 버그(`ResultSceneUpdaterPatch.cs`). 폴백을 쓰지 않는다.
 - **`MusicSelectScene` 정확 일치 비교** → 실제 씬 이름이 달라 `ResetPlaySceneState()`가 호출되지 않고, 곡 선택 화면에 직전 커스텀 곡의 제목·아트워크가 남음.
 - **프레임 수 기준 BGM/BGA 로딩 타임아웃** → 144Hz에서 2.4배 짧아짐. 실제 시간(초) 기준으로 바꿈(F).
-- **Harmony 패치를 xUnit 테스트 호스트에서 실제로 적용하기** → Unity ECall 때문에 `SecurityException: ECall 메서드는 시스템 모듈에 패키지되어 있어야 합니다`. 대상 해석만 테스트한다.
+- **Harmony 패치를 xUnit 테스트 호스트에서 실제로 적용하기** → Unity ECall 때문에 `SecurityException: ECall 메서드는 시스템 모듈에 패키지되어 있어야 합니다`. .NET Framework 안에서는 대상 해석만 테스트한다. **실제 적용은 2026-12-12(103차, R44)부터 게임의 Mono를 따로 띄우는 `tools/GameMonoHost`로 확인한다.**
+- **게임 Mono를 .NET Framework 프로세스에 올리기**(2026-12-12, 103차) → `mono_jit_init_version`에서 CLR이 "Exception.ToString()이 실패하여…"를 찍고 죽는다(두 런타임의 예외 처리가 충돌). .NET 8 프로세스에서는 된다. 같은 작업에서 걸린 것: Mono 안의 `Console.WriteLine`은 CP949 코드 페이지가 없어 던지므로 결과는 파일로 쓴다 / Mono는 참조 어셈블리(`Reference Assemblies\…\Facades`)를 로드하지 않으므로 형식 전달 DLL은 GAC 것을 쓴다 / xUnit은 테스트 DLL을 임시 폴더로 복사해 돌리므로 `Assembly.Location`이 아니라 `AppDomain.BaseDirectory`를 넘긴다.
 - **`Steam 업데이트 차단`(`SteamManifestLocker`)** → 2026-06-06 커밋 `a1bff38`에서 삭제됨. 되살릴지는 사용자가 정할 일(A5).
 - **`Font.CreateDynamicFontFromOSFont`로 TMP 폰트 만들기** → 쓰지 않음. TMP의 `FontEngine.LoadFontFace(Font)`는 폰트 데이터가 필요하므로 `new Font(전체경로)`(내부적으로 `Internal_CreateFontFromPath`)를 쓴다. 이 방식은 `.ttc`도 게임에서 로드되는 것을 확인했다(2026-11-17).
 - **`吉`이 한글처럼 보여 폰트 매핑 오류를 의심** → 아니었다. 게임 `PCDMainfont`의 둥근 글씨체 `吉`이 작게 보인 것(곡 선택 진입 시 `[폰트]` 진단 로그로 확인). 게임 폰트가 가진 글자는 fallback으로 넘어가지 않는다.
