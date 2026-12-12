@@ -220,6 +220,10 @@ namespace GRC2.Tests.GameMono
         {
             string hwa = inputs[0];
             Assembly mod = typeof(ChartConversionProbe).Assembly;
+            // 처음 만든 정규식이 정규식 엔진 자체의 JIT를 떠안아, 예전에는 그 비용이 "SongInfoParser 준비"에 섞여 보였습니다(117차).
+            // 해석형·컴파일형 엔진을 먼저 데워 두고 파서마다의 비용만 봅니다.
+            Measure(report, "정규식 엔진 준비(해석형)", 1, () => new System.Text.RegularExpressions.Regex("^[a-z]+:", System.Text.RegularExpressions.RegexOptions.IgnoreCase).IsMatch("ab:"));
+            Measure(report, "정규식 엔진 준비(컴파일형)", 1, () => new System.Text.RegularExpressions.Regex("^[0-9]+:", System.Text.RegularExpressions.RegexOptions.Compiled).IsMatch("12:"));
             Measure(report, "SongInfoParser 준비", 1, () => RuntimeHelpers.RunClassConstructor(typeof(SongInfoParser).TypeHandle));
             Measure(report, "BmsParser 준비", 1, () => RuntimeHelpers.RunClassConstructor(typeof(BmsParser).TypeHandle));
             List<MethodBase> hooked = AuditRound31Tests.CollectPatchTargets();
