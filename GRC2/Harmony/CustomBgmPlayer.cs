@@ -174,6 +174,11 @@ namespace GRC2.Harmony
             }
 
             _customBgmAudioSource.volume = PreviewAudioManager.LastPreviewVolume;
+            // 원본 미리듣기와 같은 믹서 그룹(BGM_SUB)으로 보내 마스터·BGM 옵션 음량을 따릅니다(116차, D3). 예전에는 그룹이 없어
+            // 게임의 마스터 음량(기본 0.23)을 건너뛰어 커스텀 곡 미리듣기만 원곡보다 크게 났고 옵션 음량을 바꿔도 그대로였습니다.
+            var mixerGroup = PreviewAudioManager.LastPreviewMixerGroup;
+            if (mixerGroup != null && _customBgmAudioSource.outputAudioMixerGroup != mixerGroup)
+                _customBgmAudioSource.outputAudioMixerGroup = mixerGroup;
             _customBgmAudioSource.clip = clip;
             _customBgmAudioSource.time = 0f;
             _customBgmAudioSource.Play();

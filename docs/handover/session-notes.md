@@ -11,7 +11,7 @@
 ### 7.1 상시 메모 (작업 전에 읽을 것)
 
 - 작업 전 `tools\check_game_version.ps1`로(또는 [environment-and-hooks.md](environment-and-hooks.md) 1절의 Build ID와 현재 설치본 `.acf`의 `buildid`를 직접) 비교한다. 2026-11-24 기준 Build ID·MVID·MelonLoader 0.7.3·Unity 2021.3.31f1 모두 같음(이후 `release.ps1`이 릴리스마다 다시 확인 — 2026-12-12 v0.9.94까지 "기준 빌드와 같습니다", 다르면 `-Publish`가 멈춤). 다르면 **[업데이트_대응_가이드.md](../../GRC%20리드미/maintenance/업데이트_대응_가이드.md)** 순서를 따른다(테스트 → 훅 시그니처 확인 → 기준 빌드 갱신).
-- `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-12 115차 감사 후 게임 PC 기준 860개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
+- `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-12 116차 감사 후 게임 PC 기준 863개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
 - 릴리즈: `GRC2/Properties/AssemblyInfo.cs`(AssemblyVersion·AssemblyFileVersion·MelonInfo)와 `CHANGELOG.md` 최상단 `## [버전]`을 같이 올리고 main에 머지한 뒤 `.\tools\release.ps1 -Publish -Deploy`(게시 + `hwa` 사본 `Mods\` 배포·해시 확인, 게임이 꺼져 있어야 함, [build-and-release.md](build-and-release.md)). 첨부는 `GRC2.dll` 하나. **`gh release create`를 직접 부르지 않는다** — 86~100차(v0.9.65~v0.9.79)는 직접 게시해 노트에 SHA256·검증 빌드가 빠지고 `hwa` 사본에는 v0.9.64가 남았다(101차에서 발견·배포, `check_game_version.ps1`이 이제 `[주의]`로 알림). 버전 표기(AGENTS.md·README.md·environment-and-hooks.md 타임라인·CHANGELOG·아래 7.2 맨 위 항목)는 `AuditRound40Tests`가 AssemblyInfo와 같은지 검사한다.
 - **마지막 실기(2026-12-11 21:21, v0.9.64):** 게임을 켜 메인 메뉴까지만 갔다. `verdict=pass`, 패치 47개, `DLC 7개 등록`, 폰트 6/6개, `runtime_issues=0`, 초기화 468ms. **곡 선택 화면부터는 v0.9.1 이후 게임에서 확인한 기록이 없다**(마지막은 2026-12-02, v0.9.0 작업).
 - **게임 없이 확인하는 것(v0.9.82~):** 테스트가 게임 폴더의 Mono에서 모든 메서드 컴파일, 실제 시작 경로의 패치 적용, 파서·설정·차트 변환을 돌리고(`AuditRound103Tests`), 게임 DLL 사본을 고친 가상 업데이트(`AuditRound104Tests`·`AuditRound110Tests`·`AuditRound111Tests`)로 업데이트 내성을 본다.
@@ -19,7 +19,7 @@
 - **다음 인게임 확인 목록(v0.9.1~v0.9.94에서 화면·소리로만 확인되는 것):**
   ① 커스텀 곡 한 판을 결과 화면까지: 노트와 BGM, BGA와 BGM이 맞는지, `cBGMBeatManager에서 BGM 오디오를 얻지 못해` 줄이 **없는지**(R25), 끝난 뒤 보고서가 `runtime_issues=0`이고 `check_game_version.ps1`이 통과를 보여 주는지(R27·R28·R41)
   ② 게임을 켠 채 hwa에 곡 폴더를 넣고 곡 선택에 다시 들어가 새 곡이 보이는지(P42) ③ 롱노트 모드(LNTYPE 1)·`#LNOBJ` 차트의 홀드 판정과 길이(E8·E9) ④ 44.1kHz BGM 곡을 고르면 화면 위쪽에 빨간 경고가 8초 뜨는지(B1b)
-  ⑤ 깨진 이미지 곡을 두 번 골라도 `이미지를 해석하지 못했습니다` 경고가 한 번뿐인지(R36) ⑥ H.265·AV1 영상이 실제로 안 나오는지(T3, 곡 점검은 "안 나올 수 있습니다"로만 적음) ⑦ 같은 쪽 플릭 둘이 같은 시각에 있을 때 둘 다 판정되는지(T2의 남은 것).
+  ⑤ 깨진 이미지 곡을 두 번 골라도 `이미지를 해석하지 못했습니다` 경고가 한 번뿐인지(R36) ⑥ H.265·AV1 영상이 실제로 안 나오는지(T3, 곡 점검은 "안 나올 수 있습니다"로만 적음) ⑦ 같은 쪽 플릭 둘이 같은 시각에 있을 때 둘 다 판정되는지(T2의 남은 것) ⑧ 커스텀 곡 미리듣기가 원곡 미리듣기와 비슷한 크기이고 옵션의 BGM·마스터 음량을 따르는지(D4, v0.9.95).
   확인한 항목은 7.2의 해당 회차에 "인게임 확인함"을 적고 이 목록에서 지운다.
 - **새 테스트 클래스에는 정적 생성자가 필요 없다**(64차, R40): 게임 어셈블리 해석기·MelonLogger 대리자는 `TestModuleInitializer`가 등록한다. 비공개 메서드 시그니처를 바꾸면 리플렉션으로 부르는 옛 테스트를 `GetMethod("이름"`으로 찾는다(57차).
 - **새 `GameCompatibility.RecordRuntimeIssue` 키를 만들면** 업데이트 가이드의 "보고서 `[실행 중]` 항목 표"에 한 줄 넣는다(`AuditRound63Tests`가 양쪽 대조, 63차 R39). 훅을 더하거나 지우면 `GameCompatibility.ExpectedPatchedMethods`·`GameMethodResolver.TestedParameters`·`HookedMethodBodies.Tested`와 HOOK_MAP을 같이 고친다(빠뜨리면 테스트가 이름을 알려 준다).
@@ -32,6 +32,7 @@
 
 ### 7.2 회차별 기록 (최신이 위)
 
+- **2026-12-12 v0.9.95(116차 감사): 커스텀 곡 미리듣기가 게임 음량 설정을 따름.** 디컴파일본 `SoundGroupGetter`·`cMusicSelectSceneUIUpdater`를 읽어 D3의 "게임 BGM 볼륨 API를 못 찾음"을 풀었다: 게임은 음량을 믹서 그룹에 적용하고 미리듣기는 `BGM_SUB`로 나간다. 커스텀 미리듣기 소스는 그룹이 없어 마스터(기본 0.23)·옵션 음량을 건너뛰었다. 원본 미리듣기의 그룹을 기억해(`PreviewAudioManager.LastPreviewMixerGroup`) 같은 그룹으로 보낸다(알려진_문제 D4, AB절 신설). Unity 객체 `==`는 게임 밖 .NET Framework에서 ECall 예외라 소스 순서 테스트로 고정했다. 빌드(경고 0)·테스트(863개)·게시·배포, **인게임 실행은 안 했다 — 7.1 ⑧ 추가.**
 - **2026-12-12 v0.9.94(115차 감사): 인수인계 문서 정리와 배경 영상 실패 안내** 101~115차(v0.9.80~v0.9.94)의 마지막. 인수인계 문서를 마지막 실기 로그(2026-12-11, v0.9.64, 메인 메뉴까지)와 대조해 낡은 값(MelonLoader `net6` → `net35`)과 확인 목록을 고쳤다. `AuditRound115Tests`가 문서의 기준 환경 값을 `GameCompatibility` 상수와 대조하므로 새 빌드로 올릴 때 문서를 빠뜨리면 실패한다. 모드 코드는 BGA 준비 시간 초과 경고 문구만 바뀌었다. 빌드(경고 0)·테스트(게임 Mono 포함)·게시·배포, **인게임 실행은 안 했다.**
 - **2026-12-12 v0.9.93(114차 감사): 곡 점검에 BGM 길이와 영상 코덱 추가** 게임에서만 드러나던 두 가지를 곡 점검에 더했다. ① 마지막 노트가 BGM보다 늦으면 플레이 중 로그에만 경고가 남았다(P41). ② BGA 코덱은 어디에도 기록이 없었다: H.265는 Windows HEVC 확장이 있어야 하고, 준비가 안 되면 모드는 "BGA 준비 시간 초과"만 남긴다. `tools/ChartCheck.cs`의 `MediaInfo`가 파일 구조만 읽는다. ffmpeg로 만든 H.264·H.265·10비트·AV1·VP9·잘린 파일로 확인했고, 사용자 곡 5개는 모두 H.264이고 BGM이 마지막 노트보다 길다. 빌드(경고 0)·테스트(게임 Mono 포함)·게시·배포, **인게임 실행은 안 했다**(모드 코드 변경 없음, 코덱별 실제 재생도 게임에서 확인하지 않음).
 - **2026-12-12 v0.9.92(113차 감사): 쓰지 못한 곡 정보 줄을 알리고 전각 숫자 난이도를 읽음** `SongInfoParser`가 어떤 규칙에도 걸리지 않은 줄을 말없이 버려, 키 오타나 숫자가 아닌 난이도를 알 길이 없었다. `SongInfo.IgnoredLines`에 모아 파일마다 경고 한 줄로 알리고, `ChartCheck.RunSongInfo`가 곡 점검 스크립트에서도 보여 준다. 난이도 숫자만 전각을 보통 숫자로 바꿔 읽는다(제목은 그대로). 사용자 곡 5개에는 쓰지 못한 줄이 없다. 빌드(경고 0)·테스트(게임 Mono 포함)·게시·배포, **인게임 실행은 안 했다.**
