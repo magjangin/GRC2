@@ -4,6 +4,16 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.81] - 2026-12-12
+
+### 곡 폴더 스캔 확장자 판정 할당 제거 (102차 감사)
+- **`AlbumManager.AddAlbumFile`:** `Path.GetExtension(...).ToLowerInvariant()`로 파일마다 만들던 소문자 복사본을 없애고, 확장자 집합을 `StringComparer.OrdinalIgnoreCase`로 바꿨습니다. 키음 wav가 많은 BMS 폴더의 시작·재스캔 할당이 줄어듭니다(알려진_문제 P44).
+- **`BgmLoader.GetAudioType`:** 같은 규칙으로 대소문자 무시 비교만 씁니다.
+- **테스트:** `AuditRound102Tests` 7개(대문자·섞인 확장자 폴더가 예전과 같은 목록으로 나뉘는지, 오디오 형식 판정).
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 731개 통과. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.80] - 2026-12-12
 
 ### 배포 누락 바로잡기 & 배포 확인 강화 (101차 감사)
