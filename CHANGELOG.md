@@ -4,6 +4,14 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.86] - 2026-12-12
+
+### 키음이 많은 곡 폴더의 스캔 속도 (107차 감사)
+- **빨라짐:** 시작할 때 곡 폴더를 읽는 시간을 게임의 Mono에서 재 보니, 키음 wav가 수백 개인 곡에서는 절반이 파일 목록 정렬이었습니다. 전체 경로 대신 파일 이름만 비교해, 곡 300개(그중 100개는 wav 300개씩) 기준 약 320ms에서 약 170ms로 줄었습니다(알려진_문제 P45). 키음 파일이 없는 곡은 예전과 같습니다.
+- 고르는 파일과 순서는 그대로입니다(무작위 이름 1,200묶음으로 대조).
+- **개발:** 게임을 켜지 않고 게임의 Mono에서 시작·스캔·차트 변환 시간을 재는 방법을 넣었습니다(`GRC2_PERF`, build-and-release.md).
+- **테스트:** `AuditRound107Tests` 5개.
+
 ## [0.9.85] - 2026-12-12
 
 ### 곡 정보 파일은 info.txt 우선 (106차 감사)
