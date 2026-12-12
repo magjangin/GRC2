@@ -36,7 +36,7 @@
   ```powershell
   powershell -NoProfile -ExecutionPolicy Bypass -File tools\check_songs.ps1
   ```
-  - `<GamePath>\hwa`의 곡마다 모드가 고를 BMS·BGM·BGA·이미지·정보 파일과 BGM 샘플레이트를 보여 주고, 48000Hz가 아닌 BGM(노트가 밀림, B1)이나 UTF-8이 아닌 info.txt(G2)를 `[문제]`로 알린다.
+  - `<GamePath>\hwa`의 곡마다 모드가 고를 BMS·BGM·BGA·이미지·정보 파일과 BGM 샘플레이트를 보여 주고, 48000Hz가 아닌 BGM(노트가 밀림, B1)이나 글자가 깨진 info.txt(G2)를 `[문제]`로 알린다.
   - 종료 코드 0 = 문제 없음, 1 = 문제 있음, 2 = hwa 없음. 게임을 켜지 않고 돌리며 파일을 바꾸지 않는다. 곡을 새로 넣었을 때 먼저 돌린다.
   - 2026-12-09(v0.9.41, R38)부터 모드가 고를 이미지의 머리 8바이트가 PNG·JPG가 아니면 참고(·) 줄로 알린다(아트워크만 빠지고 곡은 플레이되므로 종료 코드는 그대로). 고르는 BMS·이미지 확장자는 `AuditRound62Tests`가 모드(`AlbumManager`)와 대조한다.
 - **배포 처리 및 위치:**

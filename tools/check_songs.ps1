@@ -98,6 +98,14 @@ function First-ByName([System.IO.FileInfo[]]$files, [string[]]$extensions) {
     return Get-FirstByName @($files | Where-Object { $extensions -contains $_.Extension.ToLowerInvariant() })
 }
 
+# 모드와 같은 곡 정보 파일 선택 규칙(AlbumManager.IsBetterInfoFile, G3): info.txt가 있으면 그것, 없으면 이름순 첫 txt.
+function Select-InfoText([System.IO.FileInfo[]]$files) {
+    $all = @($files | Where-Object { $_.Extension -ieq '.txt' })
+    $info = @($all | Where-Object { $_.Name -ieq 'info.txt' })
+    if ($info.Count -gt 0) { return $info[0] }
+    return Get-FirstByName $all
+}
+
 # 모드는 Texture2D.LoadImage로 읽어 확장자가 아니라 내용으로 PNG/JPG를 가립니다. 둘 다 아니면 커스텀 아트워크가 나오지 않습니다
 # (모드는 처음 한 번 경고하고 파일을 고칠 때까지 다시 읽지 않음, R36). 머리 8바이트만 봅니다(2026-12-09, 62차 감사, R38).
 function Test-ImageSignature([string]$path) {
@@ -138,7 +146,7 @@ foreach ($album in $albums) {
     $bms = First-ByName $files @('.bms', '.bme', '.bml')
     $bga = First-ByName $files @('.mp4')
     $image = First-ByName $files @('.png', '.jpg', '.jpeg')
-    $txt = First-ByName $files @('.txt')
+    $txt = Select-InfoText $files
     $bgm = Select-Bgm $files
     $rate = 0
     $audio = First-ByName $files @('.ogg', '.mp3', '.wav')
@@ -164,6 +172,10 @@ foreach ($album in $albums) {
     }
     if ($image -and -not (Test-ImageSignature $image.FullName)) {
         $notes.Add("이미지 $($image.Name)이(가) PNG/JPG가 아닙니다(깨졌거나 다른 형식) - 커스텀 아트워크 대신 템플릿 곡의 그림이 나옵니다(R36)")
+    }
+    $txtCount = @($files | Where-Object { $_.Extension -ieq '.txt' }).Count
+    if ($txtCount -gt 1 -and $txt.Name -ine 'info.txt') {
+        $notes.Add("txt가 ${txtCount}개인데 info.txt가 없어 이름순 첫 파일 $($txt.Name)을(를) 곡 정보로 씁니다 - 곡 정보 파일 이름을 info.txt로 바꾸세요(G3)")
     }
     if ($txt) {
         $textBytes = [System.IO.File]::ReadAllBytes($txt.FullName)

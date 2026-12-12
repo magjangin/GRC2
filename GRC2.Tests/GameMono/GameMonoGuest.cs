@@ -83,6 +83,7 @@ namespace GRC2.Tests.GameMono
 
             // 모드가 기대는 런타임 성질. DEFLATE(게임 안 .NET 6)에서는 Normalize가 아무 일도 하지 않는 설정이었습니다.
             Line(report, "nfc", Fact(() => "\u1112\u1161\u11ab\u1100\u1173\u11af \u304b\u3099 e\u0301".Normalize(NormalizationForm.FormC)));
+            Line(report, "nfc_invalid", Fact(() => { "\ud800x".Normalize(NormalizationForm.FormC); return "ok"; }));
             Line(report, "strict_utf8", Fact(() =>
             {
                 try { return new UTF8Encoding(false, true).GetString(new byte[] { 0xC7, 0xD1 }); }
