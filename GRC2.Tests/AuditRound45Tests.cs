@@ -176,6 +176,21 @@ namespace GRC2.Tests
             }
         }
 
+        /// <summary>곡 정보 txt도 모드와 같은 것을 고릅니다(<c>AlbumManager.IsBetterInfoFile</c>, G3).</summary>
+        [Fact]
+        public void CheckSongs_ChoosesInfoTxtLikeTheMod()
+        {
+            Song("Both", ("hwa2.bms", Utf8("#TITLE b")), ("credits.txt", Utf8("x")), ("Info.txt", Utf8("제목: b")));
+            Song("NoInfo", ("hwa2.bms", Utf8("#TITLE n")), ("z.txt", Utf8("제목: n")), ("credits.txt", Utf8("x")));
+
+            var result = Run();
+
+            Assert.Contains("[정상] Both: BMS hwa2.bms, 정보 Info.txt", result.Output);
+            Assert.Contains("[정상] NoInfo: BMS hwa2.bms, 정보 credits.txt", result.Output);
+            Assert.Contains("txt가 2개인데 info.txt가 없어 이름순 첫 파일 credits.txt을(를) 곡 정보로 씁니다", result.Output);
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(result.Output, "info.txt가 없어").Cast<object>());
+        }
+
         [Theory]
         [InlineData(48000, 0d)]
         [InlineData(0, 0d)]

@@ -4,6 +4,13 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.85] - 2026-12-12
+
+### 곡 정보 파일은 info.txt 우선 (106차 감사)
+- **고침:** 곡 폴더에 txt가 여러 개면 이름순 첫 파일을 곡 정보로 읽어, `credits.txt`·`comment.txt`처럼 앞서는 이름이 있으면 `info.txt`가 무시되고 제목이 폴더 이름으로 나왔습니다. 이제 `info.txt`가 있으면 그것을 씁니다. 없으면 예전처럼 이름순 첫 파일입니다(알려진_문제 G3).
+- **`check_songs.ps1`:** 같은 규칙으로 고르고, txt가 여러 개인데 `info.txt`가 없으면 어느 파일을 쓰는지 알려 줍니다.
+- **테스트:** `AuditRound106Tests` 9개(무작위 곡 정보 3,000개에서 예외 없음 포함).
+
 ## [0.9.84] - 2026-12-12
 
 ### 메모장 ANSI·Shift-JIS로 저장한 곡 정보 읽기 (105차 감사)
