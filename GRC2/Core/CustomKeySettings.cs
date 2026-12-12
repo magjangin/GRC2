@@ -328,9 +328,9 @@ namespace GRC2.Core
             }
 
             changedWhileReading = false;
-            string text = Helpers.TextFileDecoder.Decode(bytes, out bool isValidUtf8);
-            if (!isValidUtf8)
-                SafeWarn($"[CustomKeySettings] 설정 파일이 UTF-8이 아닙니다({filePath}). 한글 설정값이 깨질 수 있으므로 UTF-8로 저장하세요.");
+            string text = Helpers.TextFileDecoder.DecodeWithName(bytes, out string encodingName);
+            if (!Helpers.TextFileDecoder.IsReadable(encodingName))
+                SafeWarn($"[CustomKeySettings] 설정 파일의 글자가 깨져 있습니다({filePath}). UTF-8로 다시 저장하세요.");
 
             var values = ParseLines(text, out var duplicateKeys);
 
