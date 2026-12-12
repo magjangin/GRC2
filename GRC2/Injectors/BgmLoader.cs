@@ -275,18 +275,15 @@ namespace GRC2.Injectors
             if (string.IsNullOrEmpty(filePath))
                 return AudioType.UNKNOWN;
 
-            var extension = Path.GetExtension(filePath).ToLowerInvariant();
-            switch (extension)
-            {
-                case ".mp3":
-                    return AudioType.MPEG;
-                case ".wav":
-                    return AudioType.WAV;
-                case ".ogg":
-                    return AudioType.OGGVORBIS;
-                default:
-                    return AudioType.UNKNOWN;
-            }
+            // 대소문자 무시 비교로 소문자 복사본을 만들지 않습니다(102차 감사, AlbumManager.AddAlbumFile과 같은 규칙).
+            var extension = Path.GetExtension(filePath);
+            if (string.Equals(extension, ".mp3", StringComparison.OrdinalIgnoreCase))
+                return AudioType.MPEG;
+            if (string.Equals(extension, ".wav", StringComparison.OrdinalIgnoreCase))
+                return AudioType.WAV;
+            if (string.Equals(extension, ".ogg", StringComparison.OrdinalIgnoreCase))
+                return AudioType.OGGVORBIS;
+            return AudioType.UNKNOWN;
         }
 
         private static void VerifyInjection(cBGMBeatManager bgmBeatManager, AudioClip audioClip, string fileName)
