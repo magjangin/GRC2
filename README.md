@@ -22,7 +22,7 @@ GRC2는 GUNVOLT RECORDS Cychronicle에 커스텀 차트, BGM, BGA, 아트워크,
 | 위치 | 용도 |
 | --- | --- |
 | `Mods\GRC2.dll` | 모드 본체 |
-| `hwa\<곡 폴더>\` | 곡 하나: `*.bms`, `info.txt`(UTF-8 권장, 메모장 ANSI·Shift-JIS도 읽음), BGM(`.ogg/.mp3/.wav`, 48kHz), 아트워크(`.png/.jpg`), BGA(`.mp4`). 파일은 곡 폴더 바로 안에 둡니다 — zip을 풀어 `곡\곡\…`처럼 한 겹 더 생기면 그 곡을 읽지 않고 로그·`check_songs.ps1`이 알립니다(v0.9.107, G6). |
+| `hwa\<곡 폴더>\` | 곡 하나: `*.bms`, `info.txt`(UTF-8 권장, 메모장 ANSI·Shift-JIS도 읽음), BGM(`.ogg/.mp3/.wav`, 48kHz), 아트워크(`.png/.jpg`), BGA(`.mp4`). 파일은 곡 폴더 바로 안에 둡니다 — zip을 풀어 `곡\곡\…`처럼 한 겹 더 생기면 그 곡을 읽지 않고 로그·`check_songs.ps1`이 알립니다(v0.9.107, G6). `.bmson`·`.flac`·`.webm`·`.bmp` 같은 다른 형식은 읽지 않으며, 그것만 있으면 템플릿 곡의 것이 나온다고 알립니다(v0.9.108, G7). |
 | `hwa\fonts\` | (선택) 게임 폰트에 없는 글자를 그릴 폰트(`.ttf/.otf/.ttc`). 이 폴더 → 모드 내장 해바라기체 Light → 윈도우 폰트(YaHei·JhengHei·Yu Gothic·맑은 고딕) 순으로 씁니다. 곡 폴더로 스캔하지 않습니다. |
 | `savecustomkey\config.txt` | AutoPlay·판정바·BlockSave 등 설정. 고치면 다음 플레이부터 적용. `VerboseLog=1`이면 곡·노트별 상세 로그를 남깁니다(기본 0). |
 
@@ -45,7 +45,7 @@ GRC2는 GUNVOLT RECORDS Cychronicle에 커스텀 차트, BGM, BGA, 아트워크,
 
 - 메인 모드 소스: `GRC2/`
 - 테스트: `GRC2.Tests/`
-- `bin/obj`를 제외한 현재 관리 C# 소스: `GRC2` 89개, `GRC2.Tests` 116개
+- `bin/obj`를 제외한 현재 관리 C# 소스: `GRC2` 89개, `GRC2.Tests` 117개
 - SDK 스타일 프로젝트 규칙에 따라 `GRC2/` 및 `GRC2.Tests/` 하위의 `.cs` 소스는 자동으로 컴파일에 포함됩니다.
 - 현재 훅 소유 구조는 [GRC 리드미/maintenance/HOOK_MAP.md](GRC%20리드미/maintenance/HOOK_MAP.md)에 정리되어 있습니다.
 
@@ -57,7 +57,7 @@ GRC2는 GUNVOLT RECORDS Cychronicle에 커스텀 차트, BGM, BGA, 아트워크,
 dotnet test GRC2.sln --logger "console;verbosity=normal"
 ```
 
-또는 `test_debug.bat`을 실행하거나 아래처럼 테스트 프로젝트를 직접 지정하세요(2026-12-12 v0.9.107 기준, 실제 차트·곡 폴더 골든 테스트 포함). 설치된 게임이 검증 빌드와 같은지는 `tools\check_game_version.ps1`로 게임을 켜지 않고 확인합니다.
+또는 `test_debug.bat`을 실행하거나 아래처럼 테스트 프로젝트를 직접 지정하세요(2026-12-12 v0.9.108 기준, 실제 차트·곡 폴더 골든 테스트 포함). 설치된 게임이 검증 빌드와 같은지는 `tools\check_game_version.ps1`로 게임을 켜지 않고 확인합니다.
 
 ```powershell
 dotnet test GRC2.Tests\GRC2.Tests.csproj --no-restore --logger "console;verbosity=normal"

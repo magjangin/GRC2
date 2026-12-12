@@ -4,6 +4,16 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.108] - 2026-12-12
+
+### 읽지 않는 형식의 곡 파일을 알림 (129차 감사)
+- **문제:** `.bmson` 차트, `.flac` BGM, `.webm` 영상, `.bmp` 그림처럼 모드가 읽지 않는 형식만 넣은 곡은 아무 말 없이 템플릿 곡의 차트·BGM·영상·그림이 나왔습니다. 그런 파일만 있는 폴더는 곡 목록에서 아예 빠졌습니다(알려진_문제 G7).
+- **수정:** 흔한 다른 형식 16종을 따로 모읍니다. 같은 종류의 읽을 수 있는 파일이 없을 때만 "BGM music.flac(48kHz .ogg로 변환하세요)"처럼 모드 로그에 알리고, 폴더가 그대로면 다시 알리지 않습니다. `check_songs.ps1`도 같은 규칙으로 `[문제]`를 냅니다.
+- **테스트:** `AuditRound129Tests` 6개(`check_songs.ps1` 종단 포함). 실제 hwa 곡 5개에서는 새 문제가 없었습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 950개 통과(게임 Mono 전체 실행 포함). **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.107] - 2026-12-12
 
 ### zip을 풀어 한 겹 더 들어간 곡 폴더를 알림 (128차 감사)
