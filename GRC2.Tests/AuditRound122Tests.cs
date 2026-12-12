@@ -9,6 +9,7 @@ namespace GRC2.Tests
     /// 122차 감사(2026-12-12, v0.9.101): 곡이 많을 때 시작·스캔 시간이 곡 수에 비례하는지 재는 방법(<c>GRC2_PERF_SONGS</c>)을 넣었습니다(알려진_문제 P47).
     /// 측정용 곡이 실제 곡처럼 읽히는지(제목·아티스트·캐릭터·난이도, 파일 네 종류) 봅니다. 그래야 측정이 빈 폴더를 재지 않습니다.
     /// </summary>
+    [Collection("ModLog 전역 상태")]   // AlbumManager 정적 상태를 바꿈: 병렬로 돌면 서로의 등록을 지움(125차)
     public class AuditRound122Tests
     {
         [Fact]
