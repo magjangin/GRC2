@@ -32,8 +32,8 @@ Main startup path. It:
   (`GameMethodResolver.TestedParameters`); with a single method of that name the parameters are ignored (R45);
 - applies every `[HarmonyPatch]` in the mod assembly through `SceneDetector.InitializeHarmony()`
   (MelonLoader's own auto-patch is disabled by `[assembly: HarmonyDontPatchAll]`; without it every hook ran twice
-  until 2026-11-23 — see 알려진_문제 P4). With nothing to skip it is one `PatchAll`; otherwise (or when `PatchAll`
-  throws) `PatchTypesOneByOne(skip)` patches class by class. Reading `[HarmonyPatch(typeof(GameType))]` itself throws
+  until 2026-11-23 — see 알려진_문제 P4). `PatchTypesOneByOne(skip)` always patches class by class; `PatchAll` plus
+  `UnpatchSelf` on failure was dropped in v0.9.89 because the undo could throw again and abort the whole mod start (R46). Reading `[HarmonyPatch(typeof(GameType))]` itself throws
   when `GameType` is gone; that call is inside the per-class `try` since 2026-11-29 (before, it escaped and aborted the
   whole `OnInitializeMelon`, R13);
 - locates the game `hwa` folder;

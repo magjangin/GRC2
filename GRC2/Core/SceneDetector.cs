@@ -229,26 +229,7 @@ namespace GRC2.Core
             // 원본 게임 메서드까지 예외를 받으므로(JIT 실패는 패치 안의 try로도 못 잡음) 그 패치 클래스만 건너뜁니다.
             var blocked = ScanModReferences();
 
-            try
-            {
-                _harmonyInstance = new HarmonyLib.Harmony("GRC2.MusicInjector");
-                if (blocked.Count > 0)
-                {
-                    PatchTypesOneByOne(blocked);
-                    return;
-                }
-
-                _harmonyInstance.PatchAll(typeof(SceneDetector).Assembly);
-                ModLog.Verbose("[SceneDetector] Harmony 자동 패치 적용 완료");
-                LogPatchedMethodCount();
-            }
-            catch (Exception ex)
-            {
-                // PatchAll은 첫 실패에서 멈춰 뒤의 패치 클래스가 빠집니다(H4). 적용된 것을 되돌리고 클래스마다 다시 적용합니다.
-                ModLog.Error($"[SceneDetector] Harmony PatchAll 실패 ({ex.Message}). 패치 클래스를 하나씩 다시 적용합니다.", ex);
-                MelonLogger.Msg($"[SceneDetector] 스택 트레이스: {ex.StackTrace}");
-                PatchTypesOneByOne(blocked);
-            }
+            PatchTypesOneByOne(blocked);
         }
 
         /// <summary>
@@ -288,13 +269,13 @@ namespace GRC2.Core
         /// <summary>
         /// 패치 클래스를 하나씩 적용합니다. 한 클래스가 실패해도 나머지는 적용되고, 실패한 클래스 이름을 남깁니다(H4).
         /// <paramref name="skip"/>에 든 클래스는 적용하지 않습니다(R12).
+        ///
+        /// v0.9.88까지는 <c>PatchAll</c>을 먼저 부르고, 실패하면 <c>UnpatchSelf</c>로 되돌린 뒤 하나씩 적용했습니다. 패치한 메서드가 컴파일되지 않아
+        /// 실패한 경우에는 되돌리는 호출도 같은 메서드에서 다시 던져, 모드 시작 전체(시작 점검 보고서 포함)가 멈췄습니다(2026-12-12, 110차 감사, R46).
         /// </summary>
         private static void PatchTypesOneByOne(IReadOnlyDictionary<Type, string> skip)
         {
-            if (_harmonyInstance == null)
-                _harmonyInstance = new HarmonyLib.Harmony("GRC2.MusicInjector");
-
-            _harmonyInstance.UnpatchSelf();
+            _harmonyInstance = new HarmonyLib.Harmony("GRC2.MusicInjector");
 
             int applied = 0;
             int failed = 0;

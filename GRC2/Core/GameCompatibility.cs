@@ -62,10 +62,13 @@ namespace GRC2.Core
             /// <summary>enum 멤버 또는 const 필드 이름.</summary>
             public readonly string MemberName;
             public readonly int Expected;
+            /// <summary>네임스페이스를 붙인 소유 타입 이름. <c>State</c>처럼 같은 이름이 여럿인 enum을 가립니다(가상 업데이트 시험이 씀).</summary>
+            internal readonly string OwnerFullName;
             private readonly Func<int?> _readActual;
 
-            public ConstantContract(string ownerName, string memberName, int expected, Func<int?> readActual)
+            public ConstantContract(string ownerName, string memberName, int expected, Func<int?> readActual, string ownerFullName = null)
             {
+                OwnerFullName = ownerFullName ?? ownerName;
                 OwnerName = ownerName;
                 MemberName = memberName;
                 Expected = expected;
@@ -124,10 +127,10 @@ namespace GRC2.Core
         }
 
         private static ConstantContract EnumContract(Assembly gameAsm, string ownerFullName, string memberName, int expected)
-            => new ConstantContract(ShortTypeName(ownerFullName), memberName, expected, () => RuntimeEnumValue(ResolveType(gameAsm, ownerFullName), memberName));
+            => new ConstantContract(ShortTypeName(ownerFullName), memberName, expected, () => RuntimeEnumValue(ResolveType(gameAsm, ownerFullName), memberName), ownerFullName);
 
         private static ConstantContract ConstContract(Assembly gameAsm, string ownerFullName, string fieldName, int expected)
-            => new ConstantContract(ShortTypeName(ownerFullName), fieldName, expected, () => RuntimeConstValue(ResolveType(gameAsm, ownerFullName), fieldName));
+            => new ConstantContract(ShortTypeName(ownerFullName), fieldName, expected, () => RuntimeConstValue(ResolveType(gameAsm, ownerFullName), fieldName), ownerFullName);
 
         private static readonly Lazy<ConstantContract[]> _constantContracts =
             new Lazy<ConstantContract[]>(BuildConstantContracts, System.Threading.LazyThreadSafetyMode.PublicationOnly);
@@ -660,7 +663,7 @@ namespace GRC2.Core
         /// </summary>
         public static void RecordHookFailure(string description)
         {
-            // PatchAll이 실패하면 클래스별로 다시 적용하며 TargetMethods가 두 번 불리므로 같은 항목은 한 번만 남깁니다.
+            // Harmony가 TargetMethods를 여러 번 부를 수 있으므로 같은 항목은 한 번만 남깁니다.
             if (!string.IsNullOrEmpty(description) && !_hookFailures.Contains(description))
                 _hookFailures.Add(description);
         }
