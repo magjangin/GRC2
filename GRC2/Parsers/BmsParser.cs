@@ -234,7 +234,10 @@ namespace GRC2.Parsers
                 CollectBpmInfo(lines, ref baseBpm, ref baseFreq, bpmIndexTable);
 
                 // 1-1단계: 마디 길이 배율 채널 02 (#xxx02:factor) 수집 (E1 완전 수정)
-                var measureLengths = CollectMeasureLengths(lines);
+                var rejectedLengths = new List<string>();
+                var measureLengths = CollectMeasureLengths(lines, rejectedLengths);
+                if (rejectedLengths.Count > 0)
+                    SafeLogWarning($"[BmsParser] {sourceName}: 마디 길이 {rejectedLengths.Count}개를 읽지 못해 1로 봅니다. 그 뒤 노트가 밀릴 수 있습니다(첫 줄 {rejectedLengths[0]}). 0보다 큰 소수로 적으세요(예: #00102:0.75).");
                 var measureStartTicks = measureLengths.Count > 0 ? BuildMeasureStartTicks(measureLengths, 1000) : null;
 
                 // 2단계: 노트 데이터 파싱
@@ -505,6 +508,8 @@ namespace GRC2.Parsers
         {
             if (stops.Count > 0)
                 SafeLogMsg($"[BmsParser] {sourceName}: #STOP {stops.Count}개 반영(정지 합계 {stops.TotalSeconds.ToString("F3", CultureInfo.InvariantCulture)}초).");
+            if (stops.Overridden > 0)
+                SafeLogWarning($"[BmsParser] {sourceName}: 같은 위치에 겹친 정지(채널 09)가 {stops.Overridden}개 있어 뒤에 적힌 것만 씁니다. 같은 줄이 두 번 적혔는지 확인하세요.");
             if (stops.UndefinedReferences > 0)
                 SafeLogWarning($"[BmsParser] {sourceName}: 채널 09가 정의되지 않은 #STOPxx를 {stops.UndefinedReferences}번 가리켜 그 정지는 건너뜁니다.");
         }
@@ -524,7 +529,8 @@ namespace GRC2.Parsers
         /// <summary>
         /// 채널 02(#xxx02:factor)로 지정된 마디 길이 배율을 수집합니다(E1).
         /// </summary>
-        public static Dictionary<int, float> CollectMeasureLengths(string[] lines)
+        /// <param name="rejected">읽지 못한 줄(숫자가 아니거나 0 이하)을 담을 목록. 빈 값은 "없음"으로 보고 담지 않습니다.</param>
+        public static Dictionary<int, float> CollectMeasureLengths(string[] lines, List<string> rejected = null)
         {
             var lengths = new Dictionary<int, float>();
             if (lines == null) return lengths;
@@ -549,6 +555,10 @@ namespace GRC2.Parsers
                             length > 0f && !float.IsInfinity(length) && !float.IsNaN(length))
                         {
                             lengths[measure] = length;
+                        }
+                        else if (data.Length > 0)
+                        {
+                            rejected?.Add(trimmed.Trim());
                         }
                     }
                 }
