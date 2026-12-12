@@ -47,6 +47,7 @@ namespace GRC2.Tests
             {
                 "tools/check_game_version.ps1",
                 "tools/check_songs.ps1",
+                "tools/ChartCheck.cs",
                 "tools/release.ps1",
                 "tools/cs_outline.py",
                 "tools/method_length_scan.py",
