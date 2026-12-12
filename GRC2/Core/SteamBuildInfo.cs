@@ -15,7 +15,7 @@ namespace GRC2.Core
             if (string.IsNullOrEmpty(acfText))
                 return null;
 
-            var match = Regex.Match(acfText, @"""buildid""\s+""([0-9]+)""", RegexOptions.IgnoreCase);
+            var match = Regex.Match(acfText, @"""buildid""\s+""([0-9]+)""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
             return match.Success ? match.Groups[1].Value : null;
         }
 
