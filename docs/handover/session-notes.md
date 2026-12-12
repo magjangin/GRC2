@@ -10,18 +10,19 @@
 
 ### 7.1 상시 메모 (작업 전에 읽을 것)
 
-- 작업 전 `tools\check_game_version.ps1`로(또는 [environment-and-hooks.md](environment-and-hooks.md) 1절의 Build ID와 현재 설치본 `.acf`의 `buildid`를 직접) 비교한다. 2026-11-24 기준 Build ID·MVID·MelonLoader 0.7.3·Unity 2021.3.31f1 모두 같음(이후 `release.ps1`이 릴리스마다 다시 확인 — 2026-12-10 v0.9.64까지 "기준 빌드와 같습니다", 다르면 `-Publish`가 멈춤). 다르면 **[업데이트_대응_가이드.md](../../GRC%20리드미/maintenance/업데이트_대응_가이드.md)** 순서를 따른다(테스트 → 훅 시그니처 확인 → 기준 빌드 갱신).
-- `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-12 114차 감사 후 게임 PC 기준 850개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
+- 작업 전 `tools\check_game_version.ps1`로(또는 [environment-and-hooks.md](environment-and-hooks.md) 1절의 Build ID와 현재 설치본 `.acf`의 `buildid`를 직접) 비교한다. 2026-11-24 기준 Build ID·MVID·MelonLoader 0.7.3·Unity 2021.3.31f1 모두 같음(이후 `release.ps1`이 릴리스마다 다시 확인 — 2026-12-12 v0.9.94까지 "기준 빌드와 같습니다", 다르면 `-Publish`가 멈춤). 다르면 **[업데이트_대응_가이드.md](../../GRC%20리드미/maintenance/업데이트_대응_가이드.md)** 순서를 따른다(테스트 → 훅 시그니처 확인 → 기준 빌드 갱신).
+- `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-12 115차 감사 후 게임 PC 기준 860개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
 - 릴리즈: `GRC2/Properties/AssemblyInfo.cs`(AssemblyVersion·AssemblyFileVersion·MelonInfo)와 `CHANGELOG.md` 최상단 `## [버전]`을 같이 올리고 main에 머지한 뒤 `.\tools\release.ps1 -Publish -Deploy`(게시 + `hwa` 사본 `Mods\` 배포·해시 확인, 게임이 꺼져 있어야 함, [build-and-release.md](build-and-release.md)). 첨부는 `GRC2.dll` 하나. **`gh release create`를 직접 부르지 않는다** — 86~100차(v0.9.65~v0.9.79)는 직접 게시해 노트에 SHA256·검증 빌드가 빠지고 `hwa` 사본에는 v0.9.64가 남았다(101차에서 발견·배포, `check_game_version.ps1`이 이제 `[주의]`로 알림). 버전 표기(AGENTS.md·README.md·environment-and-hooks.md 타임라인·CHANGELOG·아래 7.2 맨 위 항목)는 `AuditRound40Tests`가 AssemblyInfo와 같은지 검사한다.
-- **다음 인게임 확인 목록(2026-12-06~10 연속 감사 32~85차, v0.9.11~v0.9.64 — 모두 빌드·테스트·게시·`hwa` 사본 배포까지만 했고 게임은 켜지 않았다):**
-  ① 시작 로그 `[호환성] 점검 통과 (필드 51개, 상수 37개, 씬 7개, …)`와 `패치된 게임 메서드 47개`(숫자는 위 테스트 줄이 최신) ② 커스텀 곡을 결과 화면까지 —
-  BGA가 BGM에 맞는지, `cBGMBeatManager에서 BGM 오디오를 얻지 못해` 줄이 **없는지**(있으면 R25 대체 경로로 돈 것) ③ 게임을 켠 채 hwa에 곡 폴더를 추가하고
-  곡 선택에 다시 들어가 `[AlbumManager] 폴더 n개 중 바뀐 1개만 다시 읽었습니다`와 새 곡 표시(P42) ④ 롱노트 모드(LNTYPE 1)·`#LNOBJ`·`#SWITCH` 차트를 넣었다면
-  `롱노트 … 홀드로 바꿨습니다` 로그와 홀드 판정·길이(E8·E9·E4b) ⑤ `savecustomkey/config.txt`에 줄 끝 주석을 달아도 `[CustomKeySettings] 로드 완료` 값이 맞는지(H3b). ⑥ `UserData\GRC2\compat_report.txt`가 생기고 `verdict=pass`·`patched_methods=47`인지, 그 뒤 `check_game_version.ps1`이 `[참고] 마지막 게임 실행 … 통과`를 보여 주는지(R27). ⑦ 커스텀 곡을 한 판 친 뒤 보고서의 `runtime_issues=0`인지(R28). ⑧ 44.1kHz BGM 곡을 고르면 플레이 시작 때 화면 위쪽에 빨간 샘플레이트 경고가 8초 뜨는지(B1b).
-  ⑨ 시작 로그 `DLC 7개 등록: 1, 2, 3, 4, 5, 6, 7`(R32) ⑩ 깨진 이미지(예: 이름만 .png인 텍스트 파일)를 아트워크로 둔 곡을 두 번 골라도 `이미지를 해석하지 못했습니다` 경고가 한 번뿐인지(R36) ⑪ `savecustomkey/config.txt`에 오타 키(예: `NoteSpeedChaoss=1`)를 넣으면 `(NoteSpeedChaos을(를) 쓰려던 것이면 이름을 고치세요)` 경고가 나오는지(R33) ⑫ 플레이 뒤 `check_game_version.ps1`의 `[실행 중]` 아래에 가이드 표 안내 줄(R41).
+- **마지막 실기(2026-12-11 21:21, v0.9.64):** 게임을 켜 메인 메뉴까지만 갔다. `verdict=pass`, 패치 47개, `DLC 7개 등록`, 폰트 6/6개, `runtime_issues=0`, 초기화 468ms. **곡 선택 화면부터는 v0.9.1 이후 게임에서 확인한 기록이 없다**(마지막은 2026-12-02, v0.9.0 작업).
+- **게임 없이 확인하는 것(v0.9.82~):** 테스트가 게임 폴더의 Mono에서 모든 메서드 컴파일, 실제 시작 경로의 패치 적용, 파서·설정·차트 변환을 돌리고(`AuditRound103Tests`), 게임 DLL 사본을 고친 가상 업데이트(`AuditRound104Tests`·`AuditRound110Tests`·`AuditRound111Tests`)로 업데이트 내성을 본다.
+  그래서 로그 문구·설정 파싱·시작 점검은 인게임 확인 목록에서 뺐다. 화면·소리·씬 전환은 여전히 게임에서만 볼 수 있다.
+- **다음 인게임 확인 목록(v0.9.1~v0.9.94에서 화면·소리로만 확인되는 것):**
+  ① 커스텀 곡 한 판을 결과 화면까지: 노트와 BGM, BGA와 BGM이 맞는지, `cBGMBeatManager에서 BGM 오디오를 얻지 못해` 줄이 **없는지**(R25), 끝난 뒤 보고서가 `runtime_issues=0`이고 `check_game_version.ps1`이 통과를 보여 주는지(R27·R28·R41)
+  ② 게임을 켠 채 hwa에 곡 폴더를 넣고 곡 선택에 다시 들어가 새 곡이 보이는지(P42) ③ 롱노트 모드(LNTYPE 1)·`#LNOBJ` 차트의 홀드 판정과 길이(E8·E9) ④ 44.1kHz BGM 곡을 고르면 화면 위쪽에 빨간 경고가 8초 뜨는지(B1b)
+  ⑤ 깨진 이미지 곡을 두 번 골라도 `이미지를 해석하지 못했습니다` 경고가 한 번뿐인지(R36) ⑥ H.265·AV1 영상이 실제로 안 나오는지(T3, 곡 점검은 "안 나올 수 있습니다"로만 적음) ⑦ 같은 쪽 플릭 둘이 같은 시각에 있을 때 둘 다 판정되는지(T2의 남은 것).
   확인한 항목은 7.2의 해당 회차에 "인게임 확인함"을 적고 이 목록에서 지운다.
 - **새 테스트 클래스에는 정적 생성자가 필요 없다**(64차, R40): 게임 어셈블리 해석기·MelonLogger 대리자는 `TestModuleInitializer`가 등록한다. 비공개 메서드 시그니처를 바꾸면 리플렉션으로 부르는 옛 테스트를 `GetMethod("이름"`으로 찾는다(57차).
-- **새 `GameCompatibility.RecordRuntimeIssue` 키를 만들면** 업데이트 가이드의 "보고서 `[실행 중]` 항목 표"에 한 줄 넣는다(`AuditRound63Tests`가 양쪽 대조, 63차 R39). 훅을 더하거나 지우면 `GameCompatibility.ExpectedPatchedMethods`와 HOOK_MAP을 같이 고친다.
+- **새 `GameCompatibility.RecordRuntimeIssue` 키를 만들면** 업데이트 가이드의 "보고서 `[실행 중]` 항목 표"에 한 줄 넣는다(`AuditRound63Tests`가 양쪽 대조, 63차 R39). 훅을 더하거나 지우면 `GameCompatibility.ExpectedPatchedMethods`·`GameMethodResolver.TestedParameters`·`HookedMethodBodies.Tested`와 HOOK_MAP을 같이 고친다(빠뜨리면 테스트가 이름을 알려 준다).
 - **CRLF 파일은 `sed -i`로 고치지 않는다**(62·63차): CR이 지워진다. [dead-ends.md](dead-ends.md) 맨 아래 참고.
 - **사용자가 알고 있는 버그는 바로 [알려진_문제.md](../../GRC%20리드미/maintenance/알려진_문제.md)에 적는다.** 2026-11-24에 "결과 화면 한자 □"와 "플레이 시작 렉"이 오래전부터 있던 버그인데 어느 문서에도 없어 다음 세션이 몰랐다(L절).
 - **다음 할 일(L2, 결과 화면 □):** TMP는 `麦`·`盖`를 fallback(msyh)으로 그렸다고 답하는데 화면은 속이 빈 □. 패딩 비율 불일치는 번들 대조로 배제했다(알려진_문제 L2). `savecustomkey/config.txt`에 `VerboseLog=1`을 켜고 커스텀 곡을 결과 화면까지 플레이하면 `[결과 화면 진단]` 줄과 `UserData/GRC2/result_screen_last.png`가 남는다(v0.8.4부터 `VerboseLog=1` 게이트) → 원인을 고치고 `ResultScreenDiagnostics`와 `ResultSceneUpdaterPatch`의 호출 한 줄을 지운다. 게임 자동 조작은 사용자가 PC를 쓰지 않을 때만(`um win drive … idle`로 확인) 한다 — 2026-11-25 세션은 사용자가 PC 사용 중이라 하지 않았다.
@@ -31,6 +32,7 @@
 
 ### 7.2 회차별 기록 (최신이 위)
 
+- **2026-12-12 v0.9.94(115차 감사): 인수인계 문서 정리와 배경 영상 실패 안내** 101~115차(v0.9.80~v0.9.94)의 마지막. 인수인계 문서를 마지막 실기 로그(2026-12-11, v0.9.64, 메인 메뉴까지)와 대조해 낡은 값(MelonLoader `net6` → `net35`)과 확인 목록을 고쳤다. `AuditRound115Tests`가 문서의 기준 환경 값을 `GameCompatibility` 상수와 대조하므로 새 빌드로 올릴 때 문서를 빠뜨리면 실패한다. 모드 코드는 BGA 준비 시간 초과 경고 문구만 바뀌었다. 빌드(경고 0)·테스트(게임 Mono 포함)·게시·배포, **인게임 실행은 안 했다.**
 - **2026-12-12 v0.9.93(114차 감사): 곡 점검에 BGM 길이와 영상 코덱 추가** 게임에서만 드러나던 두 가지를 곡 점검에 더했다. ① 마지막 노트가 BGM보다 늦으면 플레이 중 로그에만 경고가 남았다(P41). ② BGA 코덱은 어디에도 기록이 없었다: H.265는 Windows HEVC 확장이 있어야 하고, 준비가 안 되면 모드는 "BGA 준비 시간 초과"만 남긴다. `tools/ChartCheck.cs`의 `MediaInfo`가 파일 구조만 읽는다. ffmpeg로 만든 H.264·H.265·10비트·AV1·VP9·잘린 파일로 확인했고, 사용자 곡 5개는 모두 H.264이고 BGM이 마지막 노트보다 길다. 빌드(경고 0)·테스트(게임 Mono 포함)·게시·배포, **인게임 실행은 안 했다**(모드 코드 변경 없음, 코덱별 실제 재생도 게임에서 확인하지 않음).
 - **2026-12-12 v0.9.92(113차 감사): 쓰지 못한 곡 정보 줄을 알리고 전각 숫자 난이도를 읽음** `SongInfoParser`가 어떤 규칙에도 걸리지 않은 줄을 말없이 버려, 키 오타나 숫자가 아닌 난이도를 알 길이 없었다. `SongInfo.IgnoredLines`에 모아 파일마다 경고 한 줄로 알리고, `ChartCheck.RunSongInfo`가 곡 점검 스크립트에서도 보여 준다. 난이도 숫자만 전각을 보통 숫자로 바꿔 읽는다(제목은 그대로). 사용자 곡 5개에는 쓰지 못한 줄이 없다. 빌드(경고 0)·테스트(게임 Mono 포함)·게시·배포, **인게임 실행은 안 했다.**
 - **2026-12-12 v0.9.91(112차 감사): 곡 점검에 차트 검사 추가** `check_songs.ps1`이 차트 내용은 전혀 보지 않아, 파서가 내는 경고(E1~E11)를 차트 만드는 사람이 게임 로그를 열어야 볼 수 있었다. `tools/ChartCheck.cs`가 모드 DLL을 바이트로 불러 `BmsParser.ParseBmsFile`과 `BmsNoteConverter`를 그대로 부르고, MelonLogger의 경고·오류 콜백으로 문장을 받는다(판정을 스크립트에 옮겨 적지 않음). 사용자 곡 5개는 경고 없음(노트 349·224·558·358·484개). 빌드(경고 0)·테스트(게임 Mono 포함)·게시·배포, **인게임 실행은 안 했다**(모드 코드 변경 없음).
