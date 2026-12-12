@@ -682,7 +682,7 @@ namespace GRC2.Core
             if (string.IsNullOrWhiteSpace(raw))
                 return false;
 
-            switch (raw.Trim().ToLowerInvariant())
+            switch (NormalizeNumberText(raw.Trim()).ToLowerInvariant())
             {
                 case "1":
                 case "true":
@@ -720,6 +720,45 @@ namespace GRC2.Core
         }
 
         /// <summary>
+        /// 숫자 값을 표준 모양으로 바꿉니다(126차 감사, 알려진_문제 H17). 일본어 입력기의 전각 숫자·기호(<c>１．５</c>, <c>－</c>, <c>＋</c>, <c>，</c>)는 보통 글자로,
+        /// 쉼표가 하나뿐이고 마침표가 없으면 그 쉼표를 소수점으로 봅니다(독일어·프랑스어 등 쉼표 소수점 지역의 <c>1,5</c>). 예전에는 둘 다 "숫자가 아님"으로 기본값을 썼습니다.
+        /// 천 단위 쉼표(<c>1,000</c>)는 이 설정들의 범위(최대 200)에 맞지 않아 1로 읽힙니다 — 읽은 값을 로그에 남깁니다.
+        /// 바꿀 것이 없으면 같은 문자열을 돌려줍니다.
+        /// </summary>
+        internal static string NormalizeNumberText(string raw)
+        {
+            if (string.IsNullOrEmpty(raw))
+                return raw;
+
+            char[] chars = null;
+            int commas = 0, dots = 0, commaAt = -1;
+            for (int i = 0; i < raw.Length; i++)
+            {
+                char c = raw[i];
+                char mapped = c >= '０' && c <= '９' ? (char)(c - '０' + '0')
+                    : c == '．' ? '.'
+                    : c == '，' ? ','
+                    : c == '－' || c == '−' ? '-'
+                    : c == '＋' ? '+'
+                    : c;
+                if (mapped != c)
+                {
+                    if (chars == null) chars = raw.ToCharArray();
+                    chars[i] = mapped;
+                }
+                if (mapped == ',') { commas++; commaAt = i; }
+                else if (mapped == '.') dots++;
+            }
+
+            if (commas == 1 && dots == 0)
+            {
+                if (chars == null) chars = raw.ToCharArray();
+                chars[commaAt] = '.';
+            }
+            return chars == null ? raw : new string(chars);
+        }
+
+        /// <summary>
         /// 실수를 읽고 허용 범위로 맞춥니다. NaN과 무한대는 읽지 않은 것으로 보고 기본값을 씁니다(H3).
         /// 키가 없으면 조용히 기본값을 씁니다.
         /// </summary>
@@ -728,12 +767,16 @@ namespace GRC2.Core
             if (!values.TryGetValue(key, out var raw))
                 return fallback;
 
-            if (!float.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed) ||
+            string text = NormalizeNumberText(raw);
+            if (!float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed) ||
                 float.IsNaN(parsed) || float.IsInfinity(parsed))
             {
                 SafeWarn($"[CustomKeySettings] {key}={raw} 은(는) 숫자가 아니라 기본값 {Num(fallback)}을 씁니다.");
                 return fallback;
             }
+
+            if (!string.Equals(text, raw, StringComparison.Ordinal))
+                SafeMsg($"[CustomKeySettings] {key}={raw} 을(를) {Num(parsed)}(으)로 읽었습니다. 소수점은 마침표(.)로 적어 주세요.");
 
             if (parsed < min || parsed > max)
             {
