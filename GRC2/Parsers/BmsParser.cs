@@ -166,6 +166,12 @@ namespace GRC2.Parsers
             return (title, artist);
         }
 
+        /// <summary>
+        /// BPM·정지 채널(03·08·09)의 칸 폭. 3자리 모드(<c>#WAV</c> 키가 3자리)에서도 2자리입니다(알려진_문제 H5, 120차에 결정).
+        /// 표준 BMS에서 채널 03은 16진 BPM 값(00~FF), 08·09는 2자리 <c>#BPMxx</c>/<c>#STOPxx</c> 인덱스이고, 3자리 키는 <c>#WAV</c>에만 씁니다.
+        /// </summary>
+        internal const int BpmChannelValueWidth = 2;
+
         /// <summary>마디 줄 머리 <c>#mmmcc:</c>의 길이(<see cref="TryReadMeasureHeader"/>).</summary>
         internal const int MeasureHeaderLength = 7;
 
@@ -273,7 +279,9 @@ namespace GRC2.Parsers
                 // #LNOBJ 값(레인 채널 안의 롱노트 끝 표시)은 끝 칸으로 표시해 두고 정렬 뒤 앞 노트와 짝짓습니다(E9).
                 var lnObjValues = BmsLnObj.DetectValues(lines, out var rejectedLnObj);
                 var lnObj = lnObjValues.Count > 0 ? new BmsLnObj.Marker(lnObjValues) : null;
-                ParseNotes(lines, notes, baseBpm, bpmIndexTable, bpmChanges, noteValueWidth, measureLengths, measureStartTicks, unmappedNoteValues, ignoredChannelNotes, longNotes, lnObj);
+                var misaligned = new BmsNoteDataParser.MisalignedLines();
+                ParseNotes(lines, notes, baseBpm, bpmIndexTable, bpmChanges, noteValueWidth, measureLengths, measureStartTicks, unmappedNoteValues, ignoredChannelNotes, longNotes, lnObj, misaligned);
+                ReportMisalignedLines(misaligned, noteValueWidth, sourceName);
                 AddLongNotes(longNotes, notes, baseBpm, lnType, sourceName);
                 ReportUnmappedNoteValues(unmappedNoteValues, sourceName);
                 ReportIgnoredChannelNotes(ignoredChannelNotes, sourceName);
@@ -528,6 +536,17 @@ namespace GRC2.Parsers
                 "레인 채널은 16·11·12(왼쪽)와 14·15·18(오른쪽)이고, 홀드는 같은 레인에 02(시작)·19(끝)로 찍습니다.");
         }
 
+        private static void ReportMisalignedLines(BmsNoteDataParser.MisalignedLines misaligned, int noteValueWidth, string sourceName)
+        {
+            if (misaligned == null || misaligned.Count == 0)
+                return;
+            string hint = noteValueWidth == 3 && misaligned.FirstWidth == 3
+                ? " 3자리 #WAV 키가 있어 노트 값도 3자리로 읽습니다. 레인 줄을 2자리로 썼다면 3자리로 맞추세요."
+                : string.Empty;
+            SafeLogWarning($"[BmsParser] {sourceName}: 데이터 길이가 칸 폭의 배수가 아닌 마디 줄이 {misaligned.Count}개 있습니다(첫 줄 {misaligned.First}, 칸 폭 {misaligned.FirstWidth}자). " +
+                "글자가 빠졌거나 남은 줄이라 그 뒤 칸의 노트 값·위치가 틀릴 수 있습니다(마지막 칸은 0을 붙여 읽음)." + hint);
+        }
+
         private static void ReportStops(BmsStops stops, string sourceName)
         {
             if (stops.Count > 0)
@@ -619,7 +638,8 @@ namespace GRC2.Parsers
             BmsNoteDataParser.UnmappedNoteValues unmappedNoteValues = null,
             BmsNoteDataParser.IgnoredChannelNotes ignoredChannelNotes = null,
             BmsLongNoteChannels.Collector longNotes = null,
-            BmsLnObj.Marker lnObj = null)
+            BmsLnObj.Marker lnObj = null,
+            BmsNoteDataParser.MisalignedLines misaligned = null)
         {
             int currentMeasure = 0;
 
@@ -641,6 +661,7 @@ namespace GRC2.Parsers
                     {
                         if (longNotes != null && BmsLongNoteChannels.IsLaneLongNoteChannel(channel))
                         {
+                            misaligned?.Check(currentMeasure, channel, trimmed.Substring(MeasureHeaderLength).Trim(), noteValueWidth);
                             float lnStartTick = TickOf(currentMeasure, 0f, measureLengths, measureStartTicks);
                             float lnLength = measureLengths != null && measureLengths.TryGetValue(currentMeasure, out float lnLen) ? lnLen : 1.0f;
                             longNotes.AddLine(channel, trimmed.Substring(MeasureHeaderLength).Trim(), noteValueWidth, lnStartTick, lnLength);
@@ -649,10 +670,17 @@ namespace GRC2.Parsers
                         {
                             ignoredChannelNotes.AddLine(channel, trimmed.Substring(MeasureHeaderLength), noteValueWidth);
                         }
+                        else if (channel == 0x09)
+                        {
+                            // 정지 채널은 BmsStops가 읽습니다. 여기서는 길이만 봅니다(BPM 채널과 같은 2자리).
+                            misaligned?.Check(currentMeasure, channel, trimmed.Substring(MeasureHeaderLength).Trim(), BpmChannelValueWidth);
+                        }
                         continue;
                     }
 
                     var data = trimmed.Substring(MeasureHeaderLength).Trim();
+                    // BPM 채널(03·08)은 3자리 모드에서도 표준대로 2자리입니다(H5: #BPMxx 인덱스·16진 BPM 값이 2자리, 채널 09도 같음).
+                    misaligned?.Check(currentMeasure, channel, data, isBpmChannel ? BpmChannelValueWidth : noteValueWidth);
 
                     float startTick = (measureStartTicks != null && currentMeasure >= 0 && currentMeasure < measureStartTicks.Length)
                         ? measureStartTicks[currentMeasure]
@@ -698,7 +726,9 @@ namespace GRC2.Parsers
             if (channel != 0x03 && channel != 0x08) return;
 
             // 채널 03만 16진수입니다. 채널 08 인덱스는 #BPMxx 정의와 같이 36진수로 읽습니다(E6).
-            var values = channel == 0x03 ? BmsNoteDataParser.ParseHexData(data) : BmsNoteDataParser.ParseBase36Data(data);
+            var values = channel == 0x03
+                ? BmsNoteDataParser.ParseHexData(data, BpmChannelValueWidth)
+                : BmsNoteDataParser.ParseBase36Data(data, BpmChannelValueWidth);
             var measureLength = values.Count;
             if (measureLength == 0) return;
 
