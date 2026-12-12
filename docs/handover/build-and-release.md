@@ -43,6 +43,7 @@
   - 2026-12-12(v0.9.91, T2)부터 `Mods\GRC2.dll`이 있으면 차트도 읽는다. `tools/ChartCheck.cs`(Add-Type으로 컴파일, 리플렉션만 사용)가 모드의 `BmsParser`·`BmsNoteConverter`를 그대로 불러 노트 수·마지막 노트 시각을 보여 주고,
     주입이 취소되는 차트(끝 노트 없음)와 노트 0개는 `[문제]`, 모드가 로그에 남길 경고는 참고(·) 줄로 적는다. 아직 배포하지 않은 빌드로 보려면 `-ModDll GRC2\bin\Release\net472\GRC2.dll`, 게임·MelonLoader DLL을 다른 설치본에서 읽으려면 `-LibraryPath`.
   - 2026-12-12(v0.9.92, G4)부터 곡 정보도 같은 방법(`SongInfoParser.ParseTxtFile`)으로 읽어 제목·난이도 숫자와 쓰지 못한 줄·모르는 캐릭터를 보여 준다.
+  - 2026-12-12(v0.9.93, T3)부터 `tools/ChartCheck.cs`의 `MediaInfo`가 BGM 길이(OGG·WAV)와 BGA 코덱을 파일 구조로 읽어, BGM보다 늦은 노트와 H.265·AV1·10비트 H.264 영상을 참고(·) 줄로 알린다. 모드 DLL 없이도 한다(노트 비교만 DLL 필요).
 - **배포 처리 및 위치:**
   - 배포는 `build_debug.bat`, `build_release.bat` 스크립트가 처리한다(내용에 `Mods\` 경로 복사 포함).
   - 기본 배포 위치: `H:\GUNVOLT RECORDS Cychronicle hwa\Mods\`(스크립트 기본값, 바탕화면 바로가기가 실행하는 독립 사본).

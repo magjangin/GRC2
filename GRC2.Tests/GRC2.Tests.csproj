@@ -32,6 +32,10 @@
     </Reference>
   </ItemGroup>
   <ItemGroup>
+    <!-- check_songs.ps1이 Add-Type으로 컴파일하는 점검기. 파일 읽기(MediaInfo)를 직접 시험합니다(AuditRound114Tests). -->
+    <Compile Include="..\tools\ChartCheck.cs" Link="Tools\ChartCheck.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\GRC2\GRC2.csproj" />
     <!-- 게임의 Mono 엔진을 띄우는 호스트(net8.0 exe). 참조하지 않고 같이 빌드만 합니다(AuditRound103Tests가 실행). -->
     <ProjectReference Include="..\tools\GameMonoHost\GameMonoHost.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" SetTargetFramework="TargetFramework=net8.0" Private="false" />
