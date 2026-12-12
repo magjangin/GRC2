@@ -58,9 +58,10 @@ public class BmsNote
 ```csharp
 BpmRegex      = ^#BPM(?>\s*:\s*|\s+)(\S+)                        // #BPM 124 / #BPM: 140 / #BPM : 140 (대소문자 무시)
 BpmIndexRegex = ^#BPM([0-9A-Za-z]{2})(?>\s*:\s*|\s+)(\S+)        // #BPM01: 140 또는 #BPM0G 140, 인덱스는 36진수 (E1, E6)
-MeasureRegex  = ^#([0-9]{3})([0-9]{2}):                          // #00516:0001… (유니코드 숫자 제외)
 WavKeyRegex   = ^#WAV([0-9A-Fa-f]{2,3})(?:\s|:)                  // 16진수 WAV 키 폭 감지 (#WAVCMD/#WAVVOL 제외)
 ```
+
+마디 줄 머리 `#mmmcc:`(예: `#00516:0001…`)는 정규식 없이 `BmsParser.TryReadMeasureHeader`가 ASCII 숫자 5자리와 콜론을 직접 읽습니다(117차, P46. 유니코드 숫자는 받지 않음).
 
 `//`로 시작하는 줄과 빈 줄은 건너뜁니다. 채널은 두 자리 **10진수**로 읽으므로 `1A` 같은 16진 채널은 인식하지 않습니다.
 

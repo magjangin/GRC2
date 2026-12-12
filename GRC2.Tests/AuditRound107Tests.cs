@@ -50,7 +50,7 @@ namespace GRC2.Tests
             {
                 string hwa = requested ?? temp;
                 string chart = string.Join("\n", Enumerable.Range(1, 60).Select(m => $"#{m:000}11:01000100\n#{m:000}12:00010001"));
-                var report = AuditRound103Tests.RunInGameMono("perf", new[] { hwa, "#BPM 150\n" + chart });
+                var report = AuditRound103Tests.RunInGameMono("perf", new[] { hwa, "#BPM 150\n" + chart, LargeChart() });
 
                 string[] lines = report["perf"].ToArray();
                 Assert.Contains(lines, l => l.StartsWith("곡 스캔(모두 새로) | 처음 ", StringComparison.Ordinal) && l.Contains("| 다음 "));
@@ -71,6 +71,32 @@ namespace GRC2.Tests
                 if (temp != null)
                     Directory.Delete(temp, true);
             }
+        }
+
+        /// <summary>
+        /// 실제 차트에 가까운 큰 차트(117차): #WAV 정의 300개, 마디 300개, 마디마다 키음 채널 01 두 줄(16칸)과 레인 채널 11·12·14·15(8칸 중 4노트).
+        /// 줄의 대부분이 키음 줄이라 줄마다 드는 비용(마디 머리 읽기)이 드러납니다. 노트는 4,800개입니다.
+        /// </summary>
+        internal static string LargeChart()
+        {
+            var sb = new System.Text.StringBuilder("#BPM 172\n");
+            for (int i = 1; i <= 300; i++)
+                sb.Append("#WAV").Append(Base36(i)).Append(" key").Append(i).Append(".wav\n");
+            for (int m = 1; m <= 300; m++)
+            {
+                string mm = m.ToString("000", System.Globalization.CultureInfo.InvariantCulture);
+                sb.Append('#').Append(mm).Append("01:").Append("0A0B0C0D0E0F0G0H0I0J0K0L0M0N0O0P").Append('\n');
+                sb.Append('#').Append(mm).Append("01:").Append("1A001B001C001D001E001F001G001H00").Append('\n');
+                foreach (string lane in new[] { "11", "12", "14", "15" })
+                    sb.Append('#').Append(mm).Append(lane).Append(":0100010001000100\n");
+            }
+            return sb.ToString();
+        }
+
+        private static string Base36(int value)
+        {
+            const string digits = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+            return new string(new[] { digits[value / 36], digits[value % 36] });
         }
 
         private static string MakeSongs(int count)
