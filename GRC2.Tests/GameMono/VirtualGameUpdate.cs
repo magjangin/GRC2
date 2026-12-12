@@ -98,6 +98,37 @@ namespace GRC2.Tests.GameMono
             throw new InvalidOperationException("게임 DLL에 없는 참조: " + reference);
         }
 
+        /// <summary>메서드 본문(코루틴이면 상태 기계의 <c>MoveNext</c>) 맨 앞에 아무 일도 하지 않는 명령을 넣어 내용만 바꿉니다.</summary>
+        public VirtualGameUpdate ChangeBody(string typeName, string methodName, bool stateMachine = false)
+        {
+            TypeDefinition type = FindType(typeName, methodName);
+            MethodDefinition method = stateMachine
+                ? FindMethod(type.NestedTypes.Single(t => t.Name.StartsWith("<" + methodName + ">d__", StringComparison.Ordinal)), "MoveNext")
+                : FindMethod(type, methodName);
+            method.Body.GetILProcessor().InsertBefore(method.Body.Instructions[0], Instruction.Create(OpCodes.Nop));
+            return this;
+        }
+
+        /// <summary>
+        /// 내용은 그대로인 채 다시 빌드된 것처럼, 새 형식을 맨 앞에 넣어 토큰 번호를 밀고 컴파일러가 만든 형식·멤버의 번호를 바꿉니다.
+        /// </summary>
+        public VirtualGameUpdate Renumber()
+        {
+            var added = new TypeDefinition("IntiCreates", "AddedByUpdate", TypeAttributes.Class, _assembly.MainModule.TypeSystem.Object);
+            for (int i = 0; i < 5; i++)
+                added.Fields.Add(new FieldDefinition("f" + i, FieldAttributes.Public, _assembly.MainModule.TypeSystem.Int32));
+            _assembly.MainModule.Types.Insert(1, added);
+
+            var number = new System.Text.RegularExpressions.Regex(@"(?<=>[a-z]__)\d+");
+            foreach (TypeDefinition type in _assembly.MainModule.GetTypes().ToArray())
+            {
+                type.Name = number.Replace(type.Name, m => (int.Parse(m.Value) + 1000).ToString());
+                foreach (MethodDefinition method in type.Methods)
+                    method.Name = number.Replace(method.Name, m => (int.Parse(m.Value) + 1000).ToString());
+            }
+            return this;
+        }
+
         private FieldDefinition FindField(Type owner, string name)
         {
             TypeDefinition type = _assembly.MainModule.GetType(owner.FullName.Replace('+', '/'));
