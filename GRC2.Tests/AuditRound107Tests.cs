@@ -1,0 +1,89 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using GRC2.Core;
+using Xunit;
+
+namespace GRC2.Tests
+{
+    /// <summary>
+    /// 107차 감사(2026-12-12, v0.9.86): 게임의 Mono에서 잰 시간으로 곡 스캔의 정렬 병목을 고침(P45).
+    /// </summary>
+    public class AuditRound107Tests
+    {
+        /// <summary>이름 부분만 비교해도 전체 경로를 비교한 순서와 같습니다(대소문자·밑줄·한글·일본어·이모지 포함).</summary>
+        [Theory]
+        [InlineData(@"H:\GUNVOLT\hwa\곡 이름")]
+        [InlineData(@"H:\GUNVOLT\hwa\a_B")]
+        [InlineData(@"\\?\H:\곡")]
+        [InlineData("H:/slash/곡")]
+        public void SortByFileName_MatchesFullPathOrder(string folder)
+        {
+            var random = new Random(107);
+            string[] pieces = { "a", "A", "_", "Z", "z", "0", "10", "9", " ", "-", ".", "가", "힣", "ド", "ß", "é", "É", "\ud83d\ude00", "key" };
+            for (int round = 0; round < 300; round++)
+            {
+                // 같은 폴더에는 대소문자만 다른 이름이 둘 있을 수 없으므로 하나만 남깁니다.
+                var files = Enumerable.Range(0, random.Next(0, 40))
+                    .Select(_ => Path.Combine(folder, string.Concat(Enumerable.Range(0, random.Next(1, 6)).Select(__ => pieces[random.Next(pieces.Length)])) + ".wav"))
+                    .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                var expected = new List<string>(files);
+                expected.Sort(StringComparer.OrdinalIgnoreCase);
+
+                AlbumManager.SortByFileName(files);
+
+                Assert.Equal(expected, files);
+            }
+        }
+
+        /// <summary>
+        /// 시간 재기 모드가 동작하는지 봅니다. 시간 자체는 컴퓨터마다 달라 판정하지 않습니다. 환경 변수 <c>GRC2_PERF</c>에 hwa 폴더를 넣으면
+        /// 그 폴더로 재고, 결과를 <c>dist/game-mono-perf.txt</c>에 씁니다(docs/handover/build-and-release.md).
+        /// </summary>
+        [Fact]
+        public void GameMono_PerfModeReportsTimings()
+        {
+            string requested = Environment.GetEnvironmentVariable("GRC2_PERF");
+            string temp = requested == null ? MakeSongs(6) : null;
+            try
+            {
+                string hwa = requested ?? temp;
+                string chart = string.Join("\n", Enumerable.Range(1, 60).Select(m => $"#{m:000}11:01000100\n#{m:000}12:00010001"));
+                var report = AuditRound103Tests.RunInGameMono("perf", new[] { hwa, "#BPM 150\n" + chart });
+
+                string[] lines = report["perf"].ToArray();
+                Assert.Contains(lines, l => l.StartsWith("곡 스캔(모두 새로) | 처음 ", StringComparison.Ordinal) && l.Contains("| 다음 "));
+                Assert.Contains(lines, l => l.StartsWith("차트 1 변환(노트 240개) | ", StringComparison.Ordinal));
+                if (requested == null)
+                {
+                    Assert.Equal("7", report["songs"].Single());   // 곡 6개 + hwa 폴더 자신
+                }
+                else
+                {
+                    string dist = Path.Combine(TestSourceHelper.FindRepoRoot(), "dist");
+                    Directory.CreateDirectory(dist);
+                    File.WriteAllLines(Path.Combine(dist, "game-mono-perf.txt"), lines);
+                }
+            }
+            finally
+            {
+                if (temp != null)
+                    Directory.Delete(temp, true);
+            }
+        }
+
+        private static string MakeSongs(int count)
+        {
+            string root = Path.Combine(Path.GetTempPath(), "grc2-perf-" + Guid.NewGuid().ToString("N"));
+            for (int i = 0; i < count; i++)
+            {
+                string song = Path.Combine(root, "곡 " + i);
+                Directory.CreateDirectory(song);
+                File.WriteAllText(Path.Combine(song, "info.txt"), "제목: 곡 " + i);
+                File.WriteAllText(Path.Combine(song, "hwa2.bms"), "#BPM 120\n#00111:01");
+            }
+            return root;
+        }
+    }
+}
