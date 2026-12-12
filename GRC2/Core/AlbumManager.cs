@@ -750,10 +750,10 @@ namespace GRC2.Core
                 }
 
                 // 열거 순서는 보장되지 않으므로 파일 목록을 이름순으로 정렬해 "첫 번째 파일"이 항상 같게 합니다(H8).
-                albumInfo.BmsFiles.Sort(StringComparer.OrdinalIgnoreCase);
-                albumInfo.ImageFiles.Sort(StringComparer.OrdinalIgnoreCase);
-                albumInfo.BgaFiles.Sort(StringComparer.OrdinalIgnoreCase);
-                albumInfo.BgmFiles.Sort(StringComparer.OrdinalIgnoreCase);
+                SortByFileName(albumInfo.BmsFiles);
+                SortByFileName(albumInfo.ImageFiles);
+                SortByFileName(albumInfo.BgaFiles);
+                SortByFileName(albumInfo.BgmFiles);
 
                 if (!string.IsNullOrEmpty(albumInfo.TxtFile))
                 {
@@ -774,6 +774,21 @@ namespace GRC2.Core
                 return null;
             }
         }
+
+        /// <summary>
+        /// 한 폴더에서 나온 경로들을 <c>OrdinalIgnoreCase</c> 순으로 정렬합니다. 폴더 부분은 모두 같으므로 파일 이름 부분만 비교해도 순서가 같습니다.
+        /// 게임의 Mono는 한글이 든 긴 경로의 대소문자 무시 비교가 느려, 키음 wav가 300개인 폴더에서 정렬이 스캔 시간의 절반이었습니다
+        /// (2026-12-12, 107차 감사, P45). 이름이 다른 폴더의 경로를 섞어 넣으면 안 됩니다.
+        /// </summary>
+        internal static void SortByFileName(List<string> filesInOneFolder)
+        {
+            if (filesInOneFolder.Count < 2)
+                return;
+            int start = filesInOneFolder[0].LastIndexOfAny(PathSeparators) + 1;
+            filesInOneFolder.Sort((a, b) => string.Compare(a, start, b, start, int.MaxValue, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static readonly char[] PathSeparators = { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar };
 
         internal static bool NeedsTitleFallback(SongInfo info)
         {
