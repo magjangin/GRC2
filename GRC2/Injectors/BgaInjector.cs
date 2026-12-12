@@ -208,7 +208,9 @@ namespace GRC2.Injectors
             if (generation == _generation && !allPrepared)
             {
                 var elapsedSeconds = Time.realtimeSinceStartup - waitStart;
-                MelonLogger.Warning($"[BgaInjector] 일부 BGA 준비 시간 초과 ({elapsedSeconds:F1}초 경과, 최대 {maxWaitSeconds:F1}초)");
+                // VideoPlayer는 못 읽는 코덱도 준비가 끝나지 않는 것으로만 보입니다. 가장 흔한 원인을 같이 적습니다(T3).
+                MelonLogger.Warning($"[BgaInjector] 일부 BGA 준비 시간 초과 ({elapsedSeconds:F1}초 경과, 최대 {maxWaitSeconds:F1}초). " +
+                    "영상이 H.264 8비트(yuv420p)가 아니면 나오지 않을 수 있습니다. tools\\check_songs.ps1로 코덱을 확인하세요.");
             }
         }
 
