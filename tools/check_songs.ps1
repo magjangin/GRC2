@@ -170,6 +170,27 @@ function Format-Time([double]$seconds) {
 # 모드가 곡 파일로 치는 확장자(AlbumManager의 BMS·이미지·BGA·오디오 확장자와 .txt).
 $songExtensions = @('.bms', '.bme', '.bml', '.png', '.jpg', '.jpeg', '.mp4', '.ogg', '.mp3', '.wav', '.txt')
 
+# 곡 파일로 흔히 쓰이지만 모드가 읽지 않는 형식(AlbumManager.UnsupportedSongFileKinds와 같은 목록, 129차 G7).
+$unsupportedKinds = @{ '.bmson' = '차트'; '.pms' = '차트'; '.flac' = 'BGM'; '.m4a' = 'BGM'; '.aac' = 'BGM'; '.opus' = 'BGM'; '.wma' = 'BGM';
+    '.webm' = 'BGA'; '.avi' = 'BGA'; '.mov' = 'BGA'; '.wmv' = 'BGA'; '.mkv' = 'BGA'; '.m4v' = 'BGA'; '.bmp' = '아트워크'; '.webp' = '아트워크'; '.gif' = '아트워크' }
+$unsupportedAdvice = @{ '차트' = 'BMS(.bms/.bme/.bml)로 변환하세요'; 'BGM' = '48kHz .ogg로 변환하세요'; 'BGA' = 'H.264 .mp4로 변환하세요'; '아트워크' = '.png나 .jpg로 저장하세요' }
+
+# 읽을 수 있는 같은 종류가 없는 종류마다 "종류 파일(권하는 형식)" 하나(AlbumManager.DescribeUnsupportedFiles와 같은 규칙).
+function Get-UnsupportedNotes([System.IO.FileInfo[]]$files, [hashtable]$has) {
+    $result = New-Object System.Collections.Generic.List[string]
+    [System.IO.FileInfo[]]$candidates = @($files | Where-Object { $unsupportedKinds.ContainsKey($_.Extension.ToLowerInvariant()) })
+    if ($candidates.Count -eq 0) { return ,$result }
+    [array]::Sort($candidates, [Comparison[System.IO.FileInfo]]{ param($a, $b) [string]::Compare($a.Name, $b.Name, [StringComparison]::OrdinalIgnoreCase) })
+    $seen = @{}
+    foreach ($f in $candidates) {
+        $kind = $unsupportedKinds[$f.Extension.ToLowerInvariant()]
+        if ($seen.ContainsKey($kind)) { continue }
+        $seen[$kind] = $true
+        if (-not $has[$kind]) { $result.Add("$kind $($f.Name)($($unsupportedAdvice[$kind]))") }
+    }
+    return ,$result
+}
+
 $songCount = 0
 $problemCount = 0
 foreach ($album in $albums) {
@@ -192,6 +213,14 @@ foreach ($album in $albums) {
                 $problemCount++
                 Write-Host "[문제] $($album.Label): 곡 파일이 없고 그 안의 '$($inner.Name)' 폴더에 있어 모드가 이 곡을 읽지 않습니다"
                 Write-Host "       - '$($inner.Name)' 안의 파일을 '$($album.Label)'(으)로 한 단계 올려 주세요(zip을 풀 때 폴더가 한 겹 더 생긴 경우, G6)."
+            } else {
+                $unsupported = Get-UnsupportedNotes $files @{}
+                if ($unsupported.Count -gt 0) {
+                    $songCount++
+                    $problemCount++
+                    Write-Host "[문제] $($album.Label): 모드가 읽지 않는 형식만 있어 곡 목록에 나오지 않습니다"
+                    foreach ($u in $unsupported) { Write-Host "       - $u (G7)" }
+                }
             }
         }
         continue
@@ -200,6 +229,9 @@ foreach ($album in $albums) {
 
     $problems = New-Object System.Collections.Generic.List[string]
     $notes = New-Object System.Collections.Generic.List[string]
+    foreach ($u in (Get-UnsupportedNotes $files @{ '차트' = [bool]$bms; 'BGM' = [bool]$bgm; 'BGA' = [bool]$bga; '아트워크' = [bool]$image })) {
+        $problems.Add("$u - 모드가 읽지 않는 형식이라 템플릿 곡의 것이 대신 나옵니다(G7)")
+    }
     $chartText = ''
     $lastNote = 0
     $bgmSeconds = 0

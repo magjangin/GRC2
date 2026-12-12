@@ -24,6 +24,9 @@ namespace GRC2.Core
         public string TxtFile { get; set; }
         public SongInfo SongInfo { get; set; }
 
+        /// <summary>모드가 읽지 않는 형식의 곡 파일(.bmson·.flac·.webm·.bmp 등, 129차 G7). 읽을 수 있는 같은 종류가 없을 때 알리는 데만 씁니다.</summary>
+        public List<string> UnsupportedFiles { get; set; } = new List<string>();
+
         /// <summary>
         /// <see cref="AlbumManager.GetCurrentBgmFile"/>가 고른 BGM(없으면 null)과 고른 적이 있는지.
         /// 주입 루프(2초마다)·곡 종료 훅·곡 선택마다 후보를 다시 정렬하지 않게 둡니다. 다시 스캔하면 AlbumInfo가 새로 만들어져 저절로 비워집니다.
@@ -43,6 +46,23 @@ namespace GRC2.Core
         private static readonly HashSet<string> ImageExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".jpg", ".png", ".jpeg" };
         private static readonly HashSet<string> AudioExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".mp3", ".wav", ".ogg" };
 
+        /// <summary>
+        /// 곡 파일로 흔히 쓰이지만 모드가 읽지 않는 형식과 그 종류(2026-12-12, 129차 감사, 알려진_문제 G7). 차트는 BMS 계열만, BGM은 Unity가 실행 중에 읽는
+        /// ogg·mp3·wav만, BGA는 mp4만, 아트워크는 <c>Texture2D.LoadImage</c>가 읽는 png·jpg만 씁니다. 같은 종류의 읽을 수 있는 파일이 없으면
+        /// 템플릿 곡의 것이 대신 나오므로, 그 이유를 로그와 <c>check_songs.ps1</c>로 알립니다.
+        /// </summary>
+        private static readonly Dictionary<string, string> UnsupportedSongFileKinds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            { ".bmson", ChartKind }, { ".pms", ChartKind },
+            { ".flac", BgmKind }, { ".m4a", BgmKind }, { ".aac", BgmKind }, { ".opus", BgmKind }, { ".wma", BgmKind },
+            { ".webm", BgaKind }, { ".avi", BgaKind }, { ".mov", BgaKind }, { ".wmv", BgaKind }, { ".mkv", BgaKind }, { ".m4v", BgaKind },
+            { ".bmp", ArtworkKind }, { ".webp", ArtworkKind }, { ".gif", ArtworkKind }
+        };
+        private const string ChartKind = "차트";
+        private const string BgmKind = "BGM";
+        private const string BgaKind = "BGA";
+        private const string ArtworkKind = "아트워크";
+
         /// <summary>hwa 루트 앨범의 키입니다. Windows 폴더명으로 나올 수 없는 값(":root")을 써서 hwa/root 하위 폴더와 겹치지 않게 합니다.</summary>
         private const string RootAlbumKey = ":root";
 
@@ -59,6 +79,10 @@ namespace GRC2.Core
         /// <summary>마지막 스캔에서 이전 결과를 그대로 쓴 앨범 폴더(끝 구분자 없는 전체 경로). BMS 캐시를 폴더 단위로 남길 때 씁니다.</summary>
         private static readonly HashSet<string> _lastReusedFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private static readonly List<string> _lastNestedSongFolders = new List<string>();
+        private static readonly List<string> _lastUnsupportedWarnings = new List<string>();
+
+        /// <summary>마지막 스캔에서 "읽지 않는 형식이라 템플릿 곡의 것이 나옴"을 알린 곡(<c>폴더: 종류 파일(권하는 형식), …</c>, 129차 G7).</summary>
+        internal static IReadOnlyList<string> LastUnsupportedWarnings => _lastUnsupportedWarnings;
 
         /// <summary>마지막 스캔에서 "곡 파일이 한 겹 아래 폴더에 있다"고 경고한 곡 폴더(<c>바깥\안쪽</c>, 128차 G6). 바뀌지 않은 폴더는 다시 경고하지 않습니다.</summary>
         internal static IReadOnlyList<string> LastNestedSongFolders => _lastNestedSongFolders;
@@ -461,6 +485,7 @@ namespace GRC2.Core
                 _hwaRootPath = hwaFolderPath;
                 _lastReusedFolders.Clear();
                 _lastNestedSongFolders.Clear();
+                _lastUnsupportedWarnings.Clear();
                 LastScanCounts = (0, 0);
                 if (!sameRoot)
                     _scanCache.Clear();
@@ -492,8 +517,18 @@ namespace GRC2.Core
                         string[] knownFileNames = null;
                         folderFileNames?.TryGetValue(albumKey, out knownFileNames);
                         albumInfo = ScanAlbumFolder(albumFolder, knownFileNames);
-                        if (albumInfo == null && !string.Equals(albumKey, RootAlbumKey, StringComparison.Ordinal))
+                        if (albumInfo != null)
+                        {
+                            WarnIfUnsupportedFiles(albumFolder, albumInfo);
+                        }
+                        else if (!string.Equals(albumKey, RootAlbumKey, StringComparison.Ordinal))
+                        {
+                            // 곡이 아닌 폴더: 한 겹 아래에 곡이 있거나(G6) 읽지 않는 형식만 있는지(G7) 알립니다. 드문 경로라 파일을 다시 셉니다.
                             WarnIfSongFilesAreNested(albumFolder);
+                            var probe = new AlbumInfo { AlbumFolderPath = albumFolder };
+                            if (TryPopulateAlbumFiles(probe, knownFileNames))
+                                WarnIfUnsupportedFiles(albumFolder, probe);
+                        }
                         if (hasSignature)
                             _scanCache[albumKey] = (signature, albumInfo);
                         else
@@ -927,6 +962,66 @@ namespace GRC2.Core
                 if (string.IsNullOrEmpty(albumInfo.TxtFile) || IsBetterInfoFile(filePath, albumInfo.TxtFile))
                     albumInfo.TxtFile = filePath;
             }
+            else if (UnsupportedSongFileKinds.ContainsKey(ext))
+            {
+                albumInfo.UnsupportedFiles.Add(filePath);
+            }
+        }
+
+        /// <summary>
+        /// 읽지 않는 형식 때문에 템플릿 곡의 것이 나오는 종류마다 "종류 파일이름(권하는 형식)"을 돌려줍니다(129차, G7).
+        /// 같은 종류의 읽을 수 있는 파일이 있으면(예: music.ogg와 music.flac) 알리지 않습니다. 종류마다 이름순 첫 파일 하나만 씁니다.
+        /// </summary>
+        internal static List<string> DescribeUnsupportedFiles(AlbumInfo albumInfo)
+        {
+            var result = new List<string>();
+            if (albumInfo?.UnsupportedFiles == null || albumInfo.UnsupportedFiles.Count == 0)
+                return result;
+
+            SortByFileName(albumInfo.UnsupportedFiles);
+            var seenKinds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string file in albumInfo.UnsupportedFiles)
+            {
+                string kind = UnsupportedSongFileKinds[Path.GetExtension(file)];
+                if (!seenKinds.Add(kind) || HasSupportedFileOfKind(albumInfo, kind))
+                    continue;
+                result.Add($"{kind} {Path.GetFileName(file)}({AdviceFor(kind)})");
+            }
+            return result;
+        }
+
+        private static bool HasSupportedFileOfKind(AlbumInfo albumInfo, string kind)
+        {
+            switch (kind)
+            {
+                case ChartKind: return albumInfo.BmsFiles.Count > 0;
+                case BgmKind: return ChooseBgmFile(albumInfo.BgmFiles) != null;
+                case BgaKind: return albumInfo.BgaFiles.Count > 0;
+                default: return albumInfo.ImageFiles.Count > 0;
+            }
+        }
+
+        private static string AdviceFor(string kind)
+        {
+            switch (kind)
+            {
+                case ChartKind: return "BMS(.bms/.bme/.bml)로 변환하세요";
+                case BgmKind: return "48kHz .ogg로 변환하세요";
+                case BgaKind: return "H.264 .mp4로 변환하세요";
+                default: return ".png나 .jpg로 저장하세요";
+            }
+        }
+
+        private static void WarnIfUnsupportedFiles(string albumFolder, AlbumInfo albumInfo)
+        {
+            var described = DescribeUnsupportedFiles(albumInfo);
+            if (described.Count == 0)
+                return;
+            string name = Path.GetFileName(albumFolder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            _lastUnsupportedWarnings.Add(name + ": " + string.Join(", ", described.ToArray()));
+            SafeLogWarning($"[AlbumManager] '{name}'의 {string.Join(", ", described.ToArray())} — 모드가 읽지 않는 형식이라 " +
+                "템플릿 곡의 것이 대신 나옵니다" + (albumInfo.BmsFiles.Count + albumInfo.BgmFiles.Count + albumInfo.BgaFiles.Count + albumInfo.ImageFiles.Count == 0 && string.IsNullOrEmpty(albumInfo.TxtFile)
+                    ? "(읽을 수 있는 파일이 하나도 없어 곡 목록에도 나오지 않습니다)." : "."));
         }
 
         /// <summary>
