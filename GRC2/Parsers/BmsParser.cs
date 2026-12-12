@@ -255,6 +255,9 @@ namespace GRC2.Parsers
                 // 같은 Tick의 노트(동시 노트)는 파일 순서를 지켜야 하므로 안정 정렬을 씁니다(P34: List.Sort는 순서를 뒤섞음).
                 StableSort.SortInPlace(notes, CompareByTick);
 
+                // 같은 칸·같은 시각에 겹친 노트는 뒤에 적힌 것만 남깁니다(E10). 짝짓기보다 먼저 해야 홀드 끝이 엉키지 않습니다.
+                ReportOverlaps(BmsOverlaps.Remove(notes, out var firstOverlap), firstOverlap, measureStartTicks, sourceName);
+
                 // 2-1단계: #LNOBJ 끝 칸을 같은 채널 바로 앞 노트와 짝지어 홀드로 (E9). 홀드 매칭보다 먼저 해야 합니다.
                 ApplyLnObj(lnObj, rejectedLnObj, notes, sourceName);
 
@@ -421,6 +424,27 @@ namespace GRC2.Parsers
             if (unmapped == null || unmapped.Count == 0)
                 return;
             SafeLogWarning($"[BmsParser] {sourceName}: 레인 채널에 노트 종류 표(01~0A, 11~1B)에 없는 값이 {unmapped.Count}개 있어 일반 노트로 읽었습니다(첫 값 {unmapped.FirstToken}). 의도한 것이 아니면 차트를 확인하세요.");
+        }
+
+        private static void ReportOverlaps(int removed, BmsNote first, float[] measureStartTicks, string sourceName)
+        {
+            if (removed == 0)
+                return;
+            SafeLogWarning($"[BmsParser] {sourceName}: 같은 칸·같은 시각에 겹친 노트가 {removed}개 있어 뒤에 적힌 것만 남겼습니다(첫 위치 #{MeasureOf(first.Tick, measureStartTicks):D3} 채널 {first.Channel}). 같은 채널 줄이 두 번 적혔는지 확인하세요.");
+        }
+
+        /// <summary><see cref="TickOf"/>의 역: tick이 들어 있는 마디 번호.</summary>
+        internal static int MeasureOf(float tick, float[] measureStartTicks)
+        {
+            if (measureStartTicks == null || measureStartTicks.Length == 0)
+                return (int)tick;
+            int index = Array.BinarySearch(measureStartTicks, tick);
+            if (index < 0)
+                return Math.Max(0, ~index - 1);
+            // 길이 0인 마디가 있으면 시작 tick이 같은 마디가 여럿입니다. 마지막 것이 노트가 들어갈 수 있는 마디입니다.
+            while (index + 1 < measureStartTicks.Length && measureStartTicks[index + 1] == tick)
+                index++;
+            return index;
         }
 
         /// <summary>
