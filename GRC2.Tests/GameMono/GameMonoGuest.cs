@@ -29,7 +29,7 @@ namespace GRC2.Tests.GameMono
         internal static readonly string[] ProcessSpawningTestClasses =
         {
             "AuditRound21Tests", "AuditRound25Tests", "AuditRound38Tests", "AuditRound41Tests", "AuditRound42Tests", "AuditRound50Tests",
-            "AuditRound103Tests", "AuditRound104Tests", "AuditRound107Tests", "AuditRound110Tests",
+            "AuditRound103Tests", "AuditRound104Tests", "AuditRound107Tests", "AuditRound110Tests", "AuditRound111Tests",
         };
 
         /// <summary>인자 형식: <c>모드|출력 파일|입력 파일</c>. 모드는 <c>runtime</c>(런타임 사실·JIT·Harmony·차트 변환), <c>start</c>(모드 시작 경로의 Harmony 적용만),
@@ -222,6 +222,8 @@ namespace GRC2.Tests.GameMono
             Assembly mod = typeof(ChartConversionProbe).Assembly;
             Measure(report, "SongInfoParser 준비", 1, () => RuntimeHelpers.RunClassConstructor(typeof(SongInfoParser).TypeHandle));
             Measure(report, "BmsParser 준비", 1, () => RuntimeHelpers.RunClassConstructor(typeof(BmsParser).TypeHandle));
+            List<MethodBase> hooked = AuditRound31Tests.CollectPatchTargets();
+            Measure(report, "훅 내용 비교(업데이트된 게임에서만)", 3, () => MethodFingerprint.FindChanged(hooked, HookedMethodBodies.Tested));
             Measure(report, "게임 참조 점검", 3, () => ModReferenceScanner.Scan(mod, HarmonyPatchClasses.IsPatchClass));
 
             var signatures = new Dictionary<string, ulong>(StringComparer.OrdinalIgnoreCase);
