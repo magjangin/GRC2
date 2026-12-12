@@ -35,6 +35,9 @@ namespace GRC2.Parsers
         /// <summary>정의되지 않은 #STOPxx를 가리킨 채널 09 값 수(건너뜀).</summary>
         public int UndefinedReferences { get; private set; }
 
+        /// <summary>같은 위치의 뒤 정지에 밀려 쓰지 않은 정지 수(같은 채널 09 줄이 두 번 적힌 경우 등).</summary>
+        public int Overridden { get; private set; }
+
         public static readonly BmsStops None = new BmsStops(new List<(float, float)>());
 
         private BmsStops(List<(float Tick, float Seconds)> sortedStops)
@@ -75,7 +78,7 @@ namespace GRC2.Parsers
             return found >= 0 ? _cumulativeSeconds[found] : 0f;
         }
 
-        /// <summary>#STOPxx 정의(인덱스 → 192분음 길이). 음수·숫자 아님·무한대는 버립니다.</summary>
+        /// <summary>#STOPxx 정의(인덱스 → 192분음 길이). 음수·숫자 아님·무한대는 버립니다. 0은 "정지 없음"으로 받습니다.</summary>
         internal static Dictionary<int, float> CollectDefinitions(string[] lines)
         {
             var table = new Dictionary<int, float>();
@@ -92,7 +95,7 @@ namespace GRC2.Parsers
                 if (!match.Success)
                     continue;
                 if (float.TryParse(match.Groups[2].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out float length) &&
-                    length > 0f && !float.IsInfinity(length))
+                    length >= 0f && !float.IsInfinity(length))
                 {
                     table[BmsNoteDataParser.ParseBase36Index(match.Groups[1].Value)] = length;
                 }
@@ -139,15 +142,25 @@ namespace GRC2.Parsers
 
                         float tick = tickOf(measure, (float)i / values.Count);
                         float seconds = length * freqAt(tick) / 48f;
-                        if (seconds > 0f && !float.IsInfinity(seconds) && !float.IsNaN(seconds))
+                        if (seconds >= 0f && !float.IsInfinity(seconds) && !float.IsNaN(seconds))
                             stops.Add((tick, seconds));
                     }
                 }
             }
 
-            // 같은 위치의 정지는 파일 순서대로 더합니다(안정 정렬).
+            // 같은 위치에는 정지가 하나뿐입니다. 표준 BMS처럼 뒤에 적힌 것을 씁니다(안정 정렬이라 같은 위치에서는 파일 순서).
+            // 예전에는 모두 더해, 채널 09 줄이 두 번 적히면 그 뒤 노트가 전부 정지 시간만큼 더 늦었습니다(2026-12-12, 109차 감사, E11).
             Helpers.StableSort.SortInPlace(stops, CompareStopByTick);
-            return new BmsStops(stops) { UndefinedReferences = undefined };
+            int kept = 0, overridden = 0;
+            for (int i = 0; i < stops.Count; i++)
+            {
+                if (i + 1 < stops.Count && stops[i + 1].Tick == stops[i].Tick)
+                    overridden++;
+                else if (stops[i].Seconds > 0f)
+                    stops[kept++] = stops[i];
+            }
+            stops.RemoveRange(kept, stops.Count - kept);
+            return new BmsStops(stops) { UndefinedReferences = undefined, Overridden = overridden };
         }
 
         private static bool IsDigit(char c) => c >= '0' && c <= '9';
