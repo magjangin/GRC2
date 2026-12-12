@@ -21,7 +21,8 @@ public static List<BmsNote> ParseBmsFile(string filePath, bool printSummary = tr
     AddLongNotes(longNotes, notes, baseBpm, lnType, sourceName);          // 2-1. LNTYPE 1 롱노트 칸 → 홀드/페어리 짝(E8)
     ReportUnmappedNoteValues(...); ReportIgnoredChannelNotes(...);        // 2-2. 표에 없는 값(E6)·레인 없는 채널 노트(E7) 경고
     StableSort.SortInPlace(notes, CompareByTick);                         // Tick 안정 정렬
-    ApplyLnObj(lnObj, ..., notes, sourceName);                            // 2-3. LNOBJ 끝 칸 → 같은 채널 바로 앞 노트를 Hold로(E9)
+    ReportOverlaps(BmsOverlaps.Remove(notes, out var first), ...);        // 2-3. 같은 칸·같은 시각에 겹친 노트는 뒤에 적힌 것만(E10)
+    ApplyLnObj(lnObj, ..., notes, sourceName);                            // 2-4. LNOBJ 끝 칸 → 같은 채널 바로 앞 노트를 Hold로(E9)
     HoldNoteProcessor.MatchHoldNotes(notes);                              // 3. 02-19 짝 (tick 기준)
     FairyNoteProcessor.MatchFairyNotes(notes);                            // 4. 11~18 - 1A/1B 1차 짝 (tick 기준)
     CalculateNoteTimes(notes, baseFreq, bpmChanges);                      // 5. BpmTimeline O(log N)으로 tick → 초
