@@ -45,6 +45,35 @@ namespace GRC2.Parsers
         }
 
         /// <summary>
+        /// 데이터 길이가 칸 폭의 배수가 아닌 마디 줄 집계(120차 감사, 알려진_문제 E12). 글자가 빠졌거나 남은 줄은 마지막 칸에 0을 붙여 읽어
+        /// 줄은 살리지만(P28), 빠진 글자 뒤의 칸이 모두 한 글자씩 밀려 엉뚱한 값·위치의 노트가 됩니다. 예전에는 아무 말 없이 그렇게 읽었습니다.
+        /// 3자리 모드(<c>#WAV</c> 키가 3자리)에서 2자리로 쓴 레인 줄도 여기 걸립니다.
+        /// </summary>
+        public sealed class MisalignedLines
+        {
+            public int Count { get; private set; }
+
+            /// <summary>처음 걸린 줄(예: <c>마디 012 채널 11, 7자</c>).</summary>
+            public string First { get; private set; }
+
+            /// <summary>처음 걸린 줄의 칸 폭(2 또는 3).</summary>
+            public int FirstWidth { get; private set; }
+
+            internal void Check(int measure, int channel, string data, int width)
+            {
+                if (string.IsNullOrEmpty(data) || width <= 0 || data.Length % width == 0)
+                    return;
+                Count++;
+                if (First != null)
+                    return;
+                First = "마디 " + measure.ToString("000", CultureInfo.InvariantCulture) +
+                    " 채널 " + channel.ToString("00", CultureInfo.InvariantCulture) +
+                    ", " + data.Length.ToString(CultureInfo.InvariantCulture) + "자";
+                FirstWidth = width;
+            }
+        }
+
+        /// <summary>
         /// 게임 레인이 없는 연주 채널인지(E7). 표준 BMS에서 플레이어가 치는 노트가 들어가는 채널 중
         /// <see cref="ChannelToLaneMap"/>에 없는 것입니다: 1P 13·17·19, 2P 21~29, 롱노트(LNTYPE 1) 51~59·61~69.
         /// 이 채널의 노트는 게임에 들어가지 않으므로, 다른 에디터 배치(7키·DP·롱노트 채널)로 만든 차트의 노트가
