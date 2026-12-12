@@ -10,16 +10,17 @@
 
 ### 7.1 상시 메모 (작업 전에 읽을 것)
 
-- 작업 전 `tools\check_game_version.ps1`로(또는 [environment-and-hooks.md](environment-and-hooks.md) 1절의 Build ID와 현재 설치본 `.acf`의 `buildid`를 직접) 비교한다. 2026-11-24 기준 Build ID·MVID·MelonLoader 0.7.3·Unity 2021.3.31f1 모두 같음(이후 `release.ps1`이 릴리스마다 다시 확인 — 2026-12-12 v0.9.94까지 "기준 빌드와 같습니다", 다르면 `-Publish`가 멈춤). 다르면 **[업데이트_대응_가이드.md](../../GRC%20리드미/maintenance/업데이트_대응_가이드.md)** 순서를 따른다(테스트 → 훅 시그니처 확인 → 기준 빌드 갱신).
-- `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-12 129차 감사 후 게임 PC 기준 950개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
+- 작업 전 `tools\check_game_version.ps1`로(또는 [environment-and-hooks.md](environment-and-hooks.md) 1절의 Build ID와 현재 설치본 `.acf`의 `buildid`를 직접) 비교한다. 2026-11-24 기준 Build ID·MVID·MelonLoader 0.7.3·Unity 2021.3.31f1 모두 같음(이후 `release.ps1`이 릴리스마다 다시 확인 — 2026-12-12 v0.9.109까지 "기준 빌드와 같습니다", 다르면 `-Publish`가 멈춤). 다르면 **[업데이트_대응_가이드.md](../../GRC%20리드미/maintenance/업데이트_대응_가이드.md)** 순서를 따른다(테스트 → 훅 시그니처 확인 → 기준 빌드 갱신).
+- `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-12 130차 감사 후 게임 PC 기준 955개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
 - 릴리즈: `GRC2/Properties/AssemblyInfo.cs`(AssemblyVersion·AssemblyFileVersion·MelonInfo)와 `CHANGELOG.md` 최상단 `## [버전]`을 같이 올리고 main에 머지한 뒤 `.\tools\release.ps1 -Publish -Deploy`(게시 + `hwa` 사본 `Mods\` 배포·해시 확인, 게임이 꺼져 있어야 함, [build-and-release.md](build-and-release.md)). 첨부는 `GRC2.dll` 하나. **`gh release create`를 직접 부르지 않는다** — 86~100차(v0.9.65~v0.9.79)는 직접 게시해 노트에 SHA256·검증 빌드가 빠지고 `hwa` 사본에는 v0.9.64가 남았다(101차에서 발견·배포, `check_game_version.ps1`이 이제 `[주의]`로 알림). 버전 표기(AGENTS.md·README.md·environment-and-hooks.md 타임라인·CHANGELOG·아래 7.2 맨 위 항목)는 `AuditRound40Tests`가 AssemblyInfo와 같은지 검사한다.
 - **마지막 실기(2026-12-11 21:21, v0.9.64):** 게임을 켜 메인 메뉴까지만 갔다. `verdict=pass`, 패치 47개, `DLC 7개 등록`, 폰트 6/6개, `runtime_issues=0`, 초기화 468ms. **곡 선택 화면부터는 v0.9.1 이후 게임에서 확인한 기록이 없다**(마지막은 2026-12-02, v0.9.0 작업).
 - **게임 없이 확인하는 것(v0.9.82~):** 테스트가 게임 폴더의 Mono에서 모든 메서드 컴파일, 실제 시작 경로의 패치 적용, 파서·설정·차트 변환을 돌리고(`AuditRound103Tests`), 게임 DLL 사본을 고친 가상 업데이트(`AuditRound104Tests`·`AuditRound110Tests`·`AuditRound111Tests`)로 업데이트 내성을 본다.
   그래서 로그 문구·설정 파싱·시작 점검은 인게임 확인 목록에서 뺐다. 화면·소리·씬 전환은 여전히 게임에서만 볼 수 있다.
-- **다음 인게임 확인 목록(v0.9.1~v0.9.94에서 화면·소리로만 확인되는 것):**
+- **다음 인게임 확인 목록(v0.9.1~v0.9.109에서 화면·소리로만 확인되는 것):**
   ① 커스텀 곡 한 판을 결과 화면까지: 노트와 BGM, BGA와 BGM이 맞는지, `cBGMBeatManager에서 BGM 오디오를 얻지 못해` 줄이 **없는지**(R25), 끝난 뒤 보고서가 `runtime_issues=0`이고 `check_game_version.ps1`이 통과를 보여 주는지(R27·R28·R41)
   ② 게임을 켠 채 hwa에 곡 폴더를 넣고 곡 선택에 다시 들어가 새 곡이 보이는지(P42) ③ 롱노트 모드(LNTYPE 1)·`#LNOBJ` 차트의 홀드 판정과 길이(E8·E9) ④ 44.1kHz BGM 곡을 고르면 화면 위쪽에 빨간 경고가 8초 뜨는지(B1b)
-  ⑤ 깨진 이미지 곡을 두 번 골라도 `이미지를 해석하지 못했습니다` 경고가 한 번뿐인지(R36) ⑥ H.265·AV1 영상이 실제로 안 나오는지(T3, 곡 점검은 "안 나올 수 있습니다"로만 적음) ⑦ 같은 쪽 플릭 둘이 같은 시각에 있을 때 둘 다 판정되는지(T2의 남은 것) ⑧ 커스텀 곡 미리듣기가 원곡 미리듣기와 비슷한 크기이고 옵션의 BGM·마스터 음량을 따르는지(D4, v0.9.95).
+  ⑤ 깨진 이미지 곡을 두 번 골라도 `이미지를 해석하지 못했습니다` 경고가 한 번뿐인지(R36) ⑥ H.265·AV1 영상이 실제로 안 나오는지(T3, 곡 점검은 "안 나올 수 있습니다"로만 적음) ⑦ 같은 쪽 플릭 둘이 같은 시각에 있을 때 둘 다 판정되는지(T2의 남은 것) ⑧ 커스텀 곡 미리듣기가 원곡 미리듣기와 비슷한 크기이고 옵션의 BGM·마스터 음량을 따르는지(D4, v0.9.95)
+  ⑨ macOS zip에서 푼 자소 분리 이름의 곡 폴더(info.txt·BMS 제목 없음)가 곡 목록에 합쳐진 글자로 나오는지(G5, v0.9.106), `곡\곡\…` 폴더와 .flac만 있는 곡을 넣고 켜면 MelonLoader 콘솔에 경고가 한 번씩 뜨는지(G6·G7, v0.9.107~108).
   확인한 항목은 7.2의 해당 회차에 "인게임 확인함"을 적고 이 목록에서 지운다.
 - **새 테스트 클래스에는 정적 생성자가 필요 없다**(64차, R40): 게임 어셈블리 해석기·MelonLogger 대리자는 `TestModuleInitializer`가 등록한다. 비공개 메서드 시그니처를 바꾸면 리플렉션으로 부르는 옛 테스트를 `GetMethod("이름"`으로 찾는다(57차).
 - **새 `GameCompatibility.RecordRuntimeIssue` 키를 만들면** 업데이트 가이드의 "보고서 `[실행 중]` 항목 표"에 한 줄 넣는다(`AuditRound63Tests`가 양쪽 대조, 63차 R39). 훅을 더하거나 지우면 `GameCompatibility.ExpectedPatchedMethods`·`GameMethodResolver.TestedParameters`·`HookedMethodBodies.Tested`와 HOOK_MAP을 같이 고친다(빠뜨리면 테스트가 이름을 알려 준다).
@@ -32,6 +33,7 @@
 
 ### 7.2 회차별 기록 (최신이 위)
 
+- **2026-12-12 v0.9.109(130차 감사): 전역 상태 테스트 경합 전수 점검과 인수인계 문서 최신화.** 116~130차(v0.9.95~v0.9.109)의 마지막. 125차의 테스트 경합을 모든 전역 상태(곡 표·설정·상세 로그 강제·호환성 기록·깨진 아트워크 기록)로 넓혀 전수 검사했고, 컬렉션 밖에서 전역 기록을 바꾸던 `GameCompatibilityTests`·`AuditRound60Tests`를 고쳤다(R50, `AuditRound130Tests`). 인수인계 문서를 이번 묶음 기준으로 맞췄다: 7.1 기준 빌드 확인 범위·인게임 확인 목록(⑨ 추가), environment-and-hooks의 릴리스 날짜, AGENTS.md 상시 규칙 7(테스트 컬렉션), rationale(G6·G7·문화권), dead-ends(5개). 빌드(경고 0)·테스트(955개, 게임 Mono 포함)·게시·배포, 인게임 실행은 안 했다.
 - **2026-12-12 v0.9.108(129차 감사): 읽지 않는 형식의 곡 파일을 알림.** 128차의 "곡이 안 나오거나 원곡 것이 나오는데 이유를 모름"을 이어 갔다. .bmson·.flac·.webm·.bmp 등만 넣으면 그 종류가 없는 것으로 처리돼 템플릿 곡의 것이 나오는데 아무 말이 없었다. `AlbumManager.UnsupportedSongFileKinds`(16종)로 따로 모아, 읽을 수 있는 같은 종류가 없을 때만 권하는 형식과 함께 경고한다(BGM은 `ChooseBgmFile` 기준). 곡이 아닌 폴더도 알리고, 지문 캐시로 한 번만. check_songs.ps1도 같은 규칙(G7). 실제 hwa 5곡은 문제 0. 빌드(경고 0)·테스트(950개)·게시·배포, 인게임 실행은 안 했다.
 - **2026-12-12 v0.9.107(128차 감사): zip을 풀어 한 겹 더 들어간 곡 폴더를 알림.** 글자 입력(디코딩·info.txt·config.txt·NFC·숫자·BMS 헤더)을 2만 번 무작위로 찔러 예외가 없음을 확인한 뒤, "곡이 안 나온다"의 흔한 원인을 찾았다: zip을 풀어 `hwa\곡\곡\…`가 되면 모드와 check_songs.ps1이 모두 조용히 건너뛴다. 자동으로 한 겹 들어가 읽는 대신(지문·곡 키·MusicID가 한 단계 구조를 전제) 경고만 하기로 했다 — `AlbumManager.FindNestedSongFolder`, 빈 곡 폴더일 때만 살펴 비용 0, 지문 캐시로 한 번만 경고(G6). 빌드(경고 0)·테스트(944개)·게시·배포, 인게임 실행은 안 했다.
 - **2026-12-12 v0.9.106(127차 감사): macOS에서 압축한 곡 폴더 이름의 자소 분리.** 125·126차의 "사용자 환경에 따라 달라지는 글자" 점검을 이어 갔다. info.txt·BMS 헤더는 G2에서 NFC로 합치지만, 둘 다 제목이 없을 때 쓰는 폴더 이름은 그대로였다. NTFS는 NFD 이름을 그대로 두므로 macOS zip을 푼 곡은 "ㅎㅏㄴㄱㅡㄹ"로 나온다. `AlbumName`만 합치고 경로(키)는 그대로 뒀다(G5). 테스트로 NFD 폴더를 실제로 만들어, 고치기 전 코드에서 실패하는 것을 먼저 확인했다. 빌드(경고 0)·테스트(940개)·게시·배포, 인게임 실행은 안 했다.
