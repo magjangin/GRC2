@@ -167,6 +167,9 @@ function Format-Time([double]$seconds) {
     return "$([int][Math]::Floor($whole / 60)):$(($whole % 60).ToString('00'))"
 }
 
+# 모드가 곡 파일로 치는 확장자(AlbumManager의 BMS·이미지·BGA·오디오 확장자와 .txt).
+$songExtensions = @('.bms', '.bme', '.bml', '.png', '.jpg', '.jpeg', '.mp4', '.ogg', '.mp3', '.wav', '.txt')
+
 $songCount = 0
 $problemCount = 0
 foreach ($album in $albums) {
@@ -178,7 +181,21 @@ foreach ($album in $albums) {
     $bgm = Select-Bgm $files
     $rate = 0
     $audio = First-ByName $files @('.ogg', '.mp3', '.wav')
-    if (-not ($bms -or $bga -or $image -or $txt -or $audio)) { continue }   # 모드도 곡으로 치지 않음(HasAlbumContent: 키음 wav만 있어도 곡)
+    if (-not ($bms -or $bga -or $image -or $txt -or $audio)) {
+        # 모드도 곡으로 치지 않음(HasAlbumContent: 키음 wav만 있어도 곡). 곡 파일이 한 겹 아래 폴더에 있으면 알립니다
+        # (zip을 풀 때 폴더가 한 겹 더 생긴 "곡\곡\hwa2.bms", 모드의 AlbumManager.FindNestedSongFolder와 같은 규칙, 128차 G6).
+        if ($album.Label -ne '(hwa 루트)') {
+            $inner = Get-FirstByName @(Get-ChildItem $album.Dir.FullName -Directory | Where-Object {
+                @(Get-ChildItem $_.FullName -File | Where-Object { $songExtensions -contains $_.Extension.ToLowerInvariant() }).Count -gt 0 })
+            if ($inner) {
+                $songCount++
+                $problemCount++
+                Write-Host "[문제] $($album.Label): 곡 파일이 없고 그 안의 '$($inner.Name)' 폴더에 있어 모드가 이 곡을 읽지 않습니다"
+                Write-Host "       - '$($inner.Name)' 안의 파일을 '$($album.Label)'(으)로 한 단계 올려 주세요(zip을 풀 때 폴더가 한 겹 더 생긴 경우, G6)."
+            }
+        }
+        continue
+    }
     $songCount++
 
     $problems = New-Object System.Collections.Generic.List[string]
