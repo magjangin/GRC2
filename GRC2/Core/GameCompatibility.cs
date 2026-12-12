@@ -573,6 +573,7 @@ namespace GRC2.Core
         public static int? PatchedMethodCount { get; private set; }
 
         private static readonly List<string> _patchedMethodNames = new List<string>();
+        private static readonly List<System.Reflection.MethodBase> _patchedMethods = new List<System.Reflection.MethodBase>();
 
         /// <summary>실제로 패치된 게임 메서드의 <c>형식.메서드</c> 이름(서수 정렬). <see cref="RecordPatchedMethods"/> 전에는 비어 있습니다.</summary>
         public static IReadOnlyList<string> PatchedMethodNames => _patchedMethodNames;
@@ -585,8 +586,12 @@ namespace GRC2.Core
             if (methods == null)
                 return;
             _patchedMethodNames.Clear();
+            _patchedMethods.Clear();
             foreach (var method in methods)
+            {
+                _patchedMethods.Add(method);
                 _patchedMethodNames.Add(FormatPatchedMethod(method));
+            }
             _patchedMethodNames.Sort(StringComparer.Ordinal);
             PatchedMethodCount = _patchedMethodNames.Count;
         }
@@ -797,8 +802,22 @@ namespace GRC2.Core
 
                 var mvid = gameAsm.ManifestModule.ModuleVersionId.ToString();
                 report.Mvid = mvid;
-                if (!string.Equals(mvid, TestedAssemblyMvid, StringComparison.OrdinalIgnoreCase))
-                    Problem(false, $"[호환성] Assembly-CSharp가 검증본과 다릅니다: MVID {mvid} (검증 {TestedAssemblyMvid}).");
+                if (string.Equals(mvid, TestedAssemblyMvid, StringComparison.OrdinalIgnoreCase))
+                    return;
+                Problem(false, $"[호환성] Assembly-CSharp가 검증본과 다릅니다: MVID {mvid} (검증 {TestedAssemblyMvid}).");
+
+                // 훅은 걸렸는데 게임 쪽 내용이 바뀐 메서드(R47). 검증 빌드에서는 비교하지 않으므로 평소 시작 시간에는 영향이 없습니다.
+                var changed = Helpers.MethodFingerprint.FindChanged(_patchedMethods, Helpers.HookedMethodBodies.Tested);
+                if (changed.Count > 0)
+                {
+                    Problem(false, $"[호환성] 훅은 걸렸지만 게임 쪽 내용이 바뀐 메서드 {changed.Count}개: {string.Join(", ", changed)}. 이 훅의 기능부터 확인하세요(HOOK_MAP.md).");
+                }
+                else if (_patchedMethods.Count > 0)
+                {
+                    string same = $"훅을 건 게임 메서드 {_patchedMethods.Count}개의 내용은 검증 빌드와 같습니다";
+                    MelonLogger.Msg($"[호환성] {same}.");
+                    report.AddNote(same);
+                }
             });
 
             RunStep("필드 계약", () =>

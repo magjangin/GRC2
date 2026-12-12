@@ -81,23 +81,6 @@ namespace GRC2.Helpers
         private const int TypeRefTable = 0x01, TypeDefTable = 0x02, FieldDefTable = 0x04, MethodDefTable = 0x06,
             MemberRefTable = 0x0A, TypeSpecTable = 0x1B, MethodSpecTable = 0x2B;
 
-        private static readonly OpCode[] OneByteOpCodes = new OpCode[0x100];
-        private static readonly OpCode[] TwoByteOpCodes = new OpCode[0x100];
-
-        static ModReferenceScanner()
-        {
-            foreach (var field in typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static))
-            {
-                if (!(field.GetValue(null) is OpCode op))
-                    continue;
-                ushort value = unchecked((ushort)op.Value);
-                if (op.Size == 1)
-                    OneByteOpCodes[value] = op;
-                else
-                    TwoByteOpCodes[value & 0xFF] = op;
-            }
-        }
-
         private struct CacheEntry
         {
             public MemberInfo Member;
@@ -328,74 +311,16 @@ namespace GRC2.Helpers
         private static void WalkInstructions(Context ctx, MethodBase method, byte[] il, Type[] typeArgs, Type[] methodArgs)
         {
             int pos = 0;
-            while (pos < il.Length)
+            bool unknown;
+            while (IlReader.TryRead(il, ref pos, out OpCode op, out int operand, out unknown))
             {
-                OpCode op;
-                byte code = il[pos++];
-                if (code == 0xFE)
-                {
-                    if (pos >= il.Length)
-                        return;
-                    op = TwoByteOpCodes[il[pos++]];
-                }
-                else
-                {
-                    op = OneByteOpCodes[code];
-                }
-
-                if (op.Size == 0)
-                {
-                    // 모르는 명령: 이 메서드의 나머지는 읽지 않습니다(위치를 잃으면 엉뚱한 바이트를 토큰으로 읽음).
-                    ctx.Result.UnknownErrors++;
-                    return;
-                }
-
-                switch (op.OperandType)
-                {
-                    case OperandType.InlineNone:
-                        break;
-                    case OperandType.ShortInlineBrTarget:
-                    case OperandType.ShortInlineI:
-                    case OperandType.ShortInlineVar:
-                        pos += 1;
-                        break;
-                    case OperandType.InlineVar:
-                        pos += 2;
-                        break;
-                    case OperandType.InlineI8:
-                    case OperandType.InlineR:
-                        pos += 8;
-                        break;
-                    case OperandType.InlineSwitch:
-                        if (pos + 4 > il.Length)
-                            return;
-                        uint targets = BitConverter.ToUInt32(il, pos);
-                        long nextPos = (long)pos + 4L + 4L * targets;
-                        if (nextPos > il.Length)
-                            return;
-                        pos = (int)nextPos;
-                        break;
-                    case OperandType.InlineField:
-                    case OperandType.InlineMethod:
-                    case OperandType.InlineType:
-                    case OperandType.InlineTok:
-                        if (pos + 4 > il.Length)
-                            return;
-                        HandleToken(ctx, method, BitConverter.ToInt32(il, pos), op.OperandType, typeArgs, methodArgs);
-                        pos += 4;
-                        break;
-                    case OperandType.InlineBrTarget:
-                    case OperandType.InlineI:
-                    case OperandType.InlineSig:
-                    case OperandType.InlineString:
-                    case OperandType.ShortInlineR:
-                        pos += 4;
-                        break;
-                    default:
-                        ctx.Result.UnknownErrors++;
-                        return;
-                }
+                if (IlReader.IsMemberToken(op.OperandType))
+                    HandleToken(ctx, method, BitConverter.ToInt32(il, operand), op.OperandType, typeArgs, methodArgs);
             }
+
+            // 모르는 명령: 이 메서드의 나머지는 읽지 않습니다(위치를 잃으면 엉뚱한 바이트를 토큰으로 읽음).
+            if (unknown)
+                ctx.Result.UnknownErrors++;
         }
 
         private static void HandleToken(Context ctx, MethodBase method, int token, OperandType operandType, Type[] typeArgs, Type[] methodArgs)
