@@ -40,6 +40,8 @@
   - `<GamePath>\hwa`의 곡마다 모드가 고를 BMS·BGM·BGA·이미지·정보 파일과 BGM 샘플레이트를 보여 주고, 48000Hz가 아닌 BGM(노트가 밀림, B1)이나 글자가 깨진 info.txt(G2)를 `[문제]`로 알린다.
   - 종료 코드 0 = 문제 없음, 1 = 문제 있음, 2 = hwa 없음. 게임을 켜지 않고 돌리며 파일을 바꾸지 않는다. 곡을 새로 넣었을 때 먼저 돌린다.
   - 2026-12-09(v0.9.41, R38)부터 모드가 고를 이미지의 머리 8바이트가 PNG·JPG가 아니면 참고(·) 줄로 알린다(아트워크만 빠지고 곡은 플레이되므로 종료 코드는 그대로). 고르는 BMS·이미지 확장자는 `AuditRound62Tests`가 모드(`AlbumManager`)와 대조한다.
+  - 2026-12-12(v0.9.91, T2)부터 `Mods\GRC2.dll`이 있으면 차트도 읽는다. `tools/ChartCheck.cs`(Add-Type으로 컴파일, 리플렉션만 사용)가 모드의 `BmsParser`·`BmsNoteConverter`를 그대로 불러 노트 수·마지막 노트 시각을 보여 주고,
+    주입이 취소되는 차트(끝 노트 없음)와 노트 0개는 `[문제]`, 모드가 로그에 남길 경고는 참고(·) 줄로 적는다. 아직 배포하지 않은 빌드로 보려면 `-ModDll GRC2\bin\Release\net472\GRC2.dll`, 게임·MelonLoader DLL을 다른 설치본에서 읽으려면 `-LibraryPath`.
 - **배포 처리 및 위치:**
   - 배포는 `build_debug.bat`, `build_release.bat` 스크립트가 처리한다(내용에 `Mods\` 경로 복사 포함).
   - 기본 배포 위치: `H:\GUNVOLT RECORDS Cychronicle hwa\Mods\`(스크립트 기본값, 바탕화면 바로가기가 실행하는 독립 사본).
