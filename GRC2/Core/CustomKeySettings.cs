@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Text;
 using GRC2.Helpers;
 using MelonLoader;
 
@@ -131,7 +132,8 @@ namespace GRC2.Core
                 _filePath = filePath;
 
                 bool changedWhileReading = false;
-                if (!Load(filePath, out changedWhileReading))
+                // 게임을 켤 때만 빠진 키를 파일 끝에 덧붙입니다(118차, H16). 플레이 중 다시 읽기(Reload)는 파일을 건드리지 않습니다.
+                if (!LoadCore(filePath, out changedWhileReading, appendMissingKeys: true))
                 {
                     SafeWarn(changedWhileReading
                         ? "[CustomKeySettings] 설정 파일을 읽는 도중 파일이 바뀌어 기본값으로 진행합니다. 다음 씬에서 다시 읽습니다."
@@ -317,7 +319,11 @@ namespace GRC2.Core
         /// 설정 파일을 읽어 프로퍼티에 반영합니다. 유효한 "키=값" 항목을 하나도 찾지 못하면
         /// (파일이 비었거나 저장 도중이라 반쯤 읽힌 경우) 아무것도 대입하지 않고 false를 돌려줍니다.
         /// </summary>
-        private static bool Load(string filePath, out bool changedWhileReading)
+        private static bool Load(string filePath, out bool changedWhileReading) =>
+            LoadCore(filePath, out changedWhileReading, appendMissingKeys: false);
+
+        /// <summary><see cref="Load"/>와 같고, <paramref name="appendMissingKeys"/>면 빠진 키를 파일 끝에 덧붙입니다(게임을 켤 때만, H16).</summary>
+        private static bool LoadCore(string filePath, out bool changedWhileReading, bool appendMissingKeys)
         {
             // 에디터가 저장하는 도중(파일을 비운 뒤 다시 쓰는 사이)에 읽으면 키 일부만 잡혀 나머지가 기본값으로 돌아갈 수 있습니다.
             // 예전 방어(항목이 하나도 없을 때만 무시)는 반쯤 쓴 파일을 막지 못했습니다. 읽기 전후 수정 시각이 다르면 반영하지 않습니다(R33).
@@ -345,8 +351,17 @@ namespace GRC2.Core
 
             var missing = FindMissingKeys(values);
             if (missing.Count > 0)
-                SafeMsg($"[CustomKeySettings] 설정 파일에 없는 키 {missing.Count}개({string.Join(", ", missing)})는 기본값을 씁니다. " +
-                    "이전 버전이 만든 파일이면 정상입니다. 파일을 지우고 게임을 켜면 모든 키와 설명이 든 새 파일이 만들어집니다.");
+            {
+                List<string> appended = null;
+                if (appendMissingKeys)
+                    TryAppendMissingKeys(filePath, text, encodingName, values, out appended);
+                if (appended != null && appended.Count > 0)
+                    SafeMsg($"[CustomKeySettings] 설정 파일에 없던 키 {appended.Count}개({string.Join(", ", appended)})를 설명과 기본값으로 파일 끝에 덧붙였습니다. " +
+                        "지금 쓰는 값은 그대로이고, 다른 줄은 건드리지 않았습니다(이전 버전이 만든 파일이면 정상).");
+                else
+                    SafeMsg($"[CustomKeySettings] 설정 파일에 없는 키 {missing.Count}개({string.Join(", ", missing)})는 기본값을 씁니다. " +
+                        "이전 버전이 만든 파일이면 정상입니다. 파일을 지우고 게임을 켜면 모든 키와 설명이 든 새 파일이 만들어집니다.");
+            }
 
             AutoPlay = ParseBool(values, "AutoPlay", DefaultAutoPlay);
             AllPerfect = ParseBool(values, "AllPerfect", DefaultAllPerfect);
@@ -369,6 +384,109 @@ namespace GRC2.Core
             if (NoteSpeedChaosMin > NoteSpeedChaosMax)
                 SafeWarn($"[CustomKeySettings] NoteSpeedChaosMin({Num(NoteSpeedChaosMin)})이 NoteSpeedChaosMax({Num(NoteSpeedChaosMax)})보다 커서 둘을 바꿔 씁니다.");
             return true;
+        }
+
+        /// <summary>
+        /// 덧붙일 키: 파일에 없는 아는 키 가운데, 파일의 알 수 없는 키(오타)가 가리키는 키는 뺍니다(118차, H16).
+        /// <c>AutoPaly=1</c>이 있을 때 <c>AutoPlay=0</c>을 덧붙이면, 나중에 오타를 고친 줄보다 파일 끝의 덧붙인 줄이 뒤에 있어 이깁니다(같은 키는 마지막 값).
+        /// </summary>
+        internal static List<string> KeysToAppend(Dictionary<string, string> values)
+        {
+            var keys = FindMissingKeys(values);
+            if (values == null || keys.Count == 0)
+                return keys;
+            foreach (var key in values.Keys)
+            {
+                if (KnownKeys.Contains(key))
+                    continue;
+                string suggested = SuggestKnownKey(key);
+                if (suggested != null)
+                    keys.Remove(suggested);
+            }
+            return keys;
+        }
+
+        /// <summary>
+        /// 덧붙일 글: 새 설정 파일과 같은 설명 주석과 기본값 줄입니다. 줄바꿈은 파일이 쓰던 것(CRLF/LF)을 따르고,
+        /// 파일이 줄바꿈 없이 끝났으면 먼저 줄을 바꿉니다.
+        /// </summary>
+        internal static string BuildMissingKeysBlock(IList<string> keys, string existingText)
+        {
+            if (keys == null || keys.Count == 0)
+                return string.Empty;
+            string text = existingText ?? string.Empty;
+            string newline = text.IndexOf("\r\n", StringComparison.Ordinal) >= 0 ? "\r\n"
+                : text.IndexOf('\n') >= 0 ? "\n" : Environment.NewLine;
+
+            var sb = new StringBuilder();
+            if (text.Length > 0 && !text.EndsWith("\n", StringComparison.Ordinal))
+                sb.Append(newline);
+            sb.Append(newline);
+            sb.Append("# --- 모드가 새 버전에서 생긴 설정을 덧붙였습니다(파일에 없던 키, 기본값이라 동작은 그대로) ---").Append(newline);
+            foreach (var key in KnownKeyOrder)
+            {
+                if (!keys.Contains(key))
+                    continue;
+                int line = FindDefaultLine(key);
+                if (line < 0)
+                    continue;
+                foreach (var comment in DefaultCommentsFor(line))
+                    sb.Append(comment).Append(newline);
+                sb.Append(DefaultLines[line]).Append(newline);
+            }
+            return sb.ToString();
+        }
+
+        private static int FindDefaultLine(string key)
+        {
+            string prefix = key + "=";
+            for (int i = 0; i < DefaultLines.Length; i++)
+            {
+                if (DefaultLines[i].StartsWith(prefix, StringComparison.Ordinal))
+                    return i;
+            }
+            return -1;
+        }
+
+        /// <summary>키 줄 바로 위의 설명 주석. 바로 위가 다른 키 줄이면(예: NoteSpeedChaosMax) 그 위의 주석을 씁니다.</summary>
+        private static List<string> DefaultCommentsFor(int keyLine)
+        {
+            int i = keyLine - 1;
+            while (i >= 0 && DefaultLines[i].Length > 0 && !DefaultLines[i].StartsWith("#", StringComparison.Ordinal))
+                i--;
+            var comments = new List<string>();
+            for (; i >= 0 && DefaultLines[i].StartsWith("#", StringComparison.Ordinal); i--)
+                comments.Insert(0, DefaultLines[i]);
+            return comments;
+        }
+
+        /// <summary>
+        /// 빠진 키를 파일 끝에 덧붙입니다(118차, H16). UTF-8(또는 ASCII)로 읽힌 파일만 고칩니다. CP949·Shift-JIS·UTF-16 파일에 UTF-8 글을 붙이면 깨지기 때문입니다.
+        /// 읽은 뒤 파일이 바뀌었으면(에디터가 저장 중) 붙이지 않습니다. 실패해도 설정 값에는 영향이 없습니다.
+        /// </summary>
+        internal static bool TryAppendMissingKeys(string filePath, string existingText, string encodingName,
+            Dictionary<string, string> values, out List<string> appended)
+        {
+            appended = null;
+            try
+            {
+                var keys = KeysToAppend(values);
+                if (keys.Count == 0 || encodingName != Helpers.TextFileDecoder.Utf8Name)
+                    return false;
+
+                string current = Helpers.TextFileDecoder.DecodeWithName(File.ReadAllBytes(filePath), out string currentEncoding);
+                if (currentEncoding != encodingName || !string.Equals(current, existingText, StringComparison.Ordinal))
+                    return false;
+
+                File.AppendAllText(filePath, BuildMissingKeysBlock(keys, existingText), new UTF8Encoding(false));
+                appended = keys;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                ErrorLogger.LogWarning(ex, "[CustomKeySettings]", "빠진 키 덧붙이기 실패(설정 값은 그대로)");
+                return false;
+            }
         }
 
         /// <summary>
