@@ -101,6 +101,11 @@ namespace GRC2.Core
 
         #region 아티스트 첫 곡 매핑
 
+        /// <summary>
+        /// 아티스트(게임 <c>PCD.MainCharactor</c> 이름)의 첫 원본 곡을 기억합니다. 키는 <see cref="CharacterNames.Normalize"/>한 이름 하나입니다(121차, H10).
+        /// 예전에는 정규화한 키와 원래 키를 둘 다 넣었는데, 게임이 주는 값은 enum 이름이라 정규화해도 같은 키(사전은 대소문자 무시)였고,
+        /// 조회도 "원래 키 → 정규화 키" 두 번을 찾았습니다. 정규화는 공백을 지우고 별칭(룩시아·ルクシア → Luxair)만 바꾸므로 한 키로 같은 결과입니다.
+        /// </summary>
         public static void RegisterArtistFirstSong(string artistId, MusicID musicId, string title)
         {
             if (string.IsNullOrWhiteSpace(artistId) || string.IsNullOrWhiteSpace(title))
@@ -108,29 +113,27 @@ namespace GRC2.Core
                 return;
             }
 
-            string normalizedKey = CharacterNames.Normalize(artistId);
-            _artistIdToFirstSong[normalizedKey] = (musicId, title);
-            _artistIdToFirstSong[artistId] = (musicId, title);
-            ModLog.Verbose($"[AlbumManager] 아티스트 첫 곡 등록: {artistId} (정규화: {normalizedKey}) -> MusicID: {musicId}, 제목: '{title}'");
+            string key = CharacterNames.Normalize(artistId);
+            _artistIdToFirstSong[key] = (musicId, title);
+            ModLog.Verbose($"[AlbumManager] 아티스트 첫 곡 등록: {artistId} (키: {key}) -> MusicID: {musicId}, 제목: '{title}'");
         }
 
+        /// <summary>info.txt의 캐릭터·아티스트 표기(별칭·앞뒤 공백·대소문자 무관)로 그 아티스트의 첫 원본 곡을 찾습니다. 없으면 null.</summary>
         public static (MusicID musicId, string title)? GetArtistFirstSong(string artistId)
         {
             if (string.IsNullOrWhiteSpace(artistId))
                 return null;
 
-            if (_artistIdToFirstSong.TryGetValue(artistId, out var songInfo))
-                return songInfo;
-
-            string normalizedId = CharacterNames.Normalize(artistId);
-            if (!string.IsNullOrWhiteSpace(normalizedId) &&
-                _artistIdToFirstSong.TryGetValue(normalizedId, out songInfo))
-            {
-                return songInfo;
-            }
-
-            return null;
+            return _artistIdToFirstSong.TryGetValue(CharacterNames.Normalize(artistId), out var songInfo)
+                ? songInfo
+                : ((MusicID musicId, string title)?)null;
         }
+
+        /// <summary>테스트용: 기억한 아티스트 수(키 하나에 한 아티스트).</summary>
+        internal static int ArtistFirstSongCount => _artistIdToFirstSong.Count;
+
+        /// <summary>테스트용: 아티스트 첫 곡 기억을 비웁니다.</summary>
+        internal static void ClearArtistFirstSongsForTests() => _artistIdToFirstSong.Clear();
 
         #endregion
 
