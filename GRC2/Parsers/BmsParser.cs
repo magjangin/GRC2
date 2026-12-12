@@ -21,9 +21,6 @@ namespace GRC2.Parsers
         // #BPMxx 뒤의 콜론은 있어도 되고 없어도 됩니다(표준은 공백 구분, E1).
         // 인덱스 xx는 표준대로 36진수(01~ZZ)입니다. 예전에는 16진수만 받아 #BPM0G~#BPMZZ 정의가 조용히 버려졌습니다(E6).
         private static readonly Regex BpmIndexRegex = new Regex(@"^#BPM([0-9A-Za-z]{2})(?>\s*:\s*|\s+)(\S+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-        // [0-9]인 이유: .NET의 \d는 전각·아랍 숫자 같은 유니코드 숫자도 잡아 int.Parse가 던지고, 그러면 파일의 노트를
-        // 전부 버립니다(2026-11-25, SourceRulesTests가 \d를 막음).
-        private static readonly Regex MeasureRegex = new Regex(@"^#([0-9]{3})([0-9]{2}):", RegexOptions.Compiled);
         private static readonly Regex WavKeyRegex = new Regex(@"^#WAV([0-9A-Fa-f]{2,3})(?:\s|:)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         // 36진 3자리 키(#WAV0GZ)도 3자리로 봅니다(2026-12-06, 30차 감사, E6b). #WAVCMD처럼 같은 모양의 다른 명령과 구분하려고
         // 값이 오디오 파일 이름(.wav/.ogg/.mp3/.flac)일 때만 셉니다. 16진 3자리 키는 위 정규식이 값과 상관없이 잡습니다(예전 동작 그대로).
@@ -167,6 +164,33 @@ namespace GRC2.Parsers
             }
 
             return (title, artist);
+        }
+
+        /// <summary>마디 줄 머리 <c>#mmmcc:</c>의 길이(<see cref="TryReadMeasureHeader"/>).</summary>
+        internal const int MeasureHeaderLength = 7;
+
+        /// <summary>
+        /// 마디 줄 머리 <c>#mmmcc:</c>(마디 3자리·채널 2자리, ASCII 숫자)를 읽습니다. 맞으면 데이터는 <see cref="MeasureHeaderLength"/>부터입니다.
+        /// 117차 감사(P46): 예전에는 줄마다 정규식(<c>^#([0-9]{3})([0-9]{2}):</c>)을 돌리고 그룹 문자열을 <c>int.Parse</c>해, 큰 차트에서
+        /// 파싱 시간의 큰 몫이 이 머리 읽기였습니다. 받는 모양은 정규식과 같습니다(전각·아랍 숫자는 아님, R5).
+        /// </summary>
+        internal static bool TryReadMeasureHeader(string trimmed, out int measure, out int channel)
+        {
+            measure = 0;
+            channel = 0;
+            if (trimmed == null || trimmed.Length < MeasureHeaderLength || trimmed[0] != '#' || trimmed[6] != ':')
+                return false;
+            int value = 0;
+            for (int i = 1; i <= 5; i++)
+            {
+                char c = trimmed[i];
+                if (c < '0' || c > '9')
+                    return false;
+                value = value * 10 + (c - '0');
+            }
+            measure = value / 100;
+            channel = value % 100;
+            return true;
         }
 
         private static bool IsMeasureDataLine(string trimmed)
@@ -543,14 +567,11 @@ namespace GRC2.Parsers
                 if (trimmed.Length < 7 || trimmed[0] != '#' || trimmed[4] != '0' || trimmed[5] != '2' || trimmed[6] != ':')
                     continue;
 
-                var measureMatch = MeasureRegex.Match(trimmed);
-                if (measureMatch.Success)
+                if (TryReadMeasureHeader(trimmed, out int measure, out int channel))
                 {
-                    int measure = int.Parse(measureMatch.Groups[1].Value);
-                    int channel = int.Parse(measureMatch.Groups[2].Value);
                     if (channel == 0x02)
                     {
-                        var data = trimmed.Substring(measureMatch.Length).Trim();
+                        var data = trimmed.Substring(MeasureHeaderLength).Trim();
                         if (float.TryParse(data, NumberStyles.Float, CultureInfo.InvariantCulture, out float length) &&
                             length > 0f && !float.IsInfinity(length) && !float.IsNaN(length))
                         {
@@ -611,11 +632,9 @@ namespace GRC2.Parsers
                     continue;
 
                 // Measure 정의 (#XXXYY: ...)
-                var measureMatch = MeasureRegex.Match(trimmed);
-                if (measureMatch.Success)
+                if (TryReadMeasureHeader(trimmed, out int lineMeasure, out int channel))
                 {
-                    currentMeasure = int.Parse(measureMatch.Groups[1].Value);
-                    var channel = int.Parse(measureMatch.Groups[2].Value);
+                    currentMeasure = lineMeasure;
                     bool isBpmChannel = channel == 0x03 || channel == 0x08;
                     bool isNoteChannel = BmsNoteDataParser.ChannelToLaneMap.ContainsKey(channel);
                     if (!isBpmChannel && !isNoteChannel)
@@ -624,16 +643,16 @@ namespace GRC2.Parsers
                         {
                             float lnStartTick = TickOf(currentMeasure, 0f, measureLengths, measureStartTicks);
                             float lnLength = measureLengths != null && measureLengths.TryGetValue(currentMeasure, out float lnLen) ? lnLen : 1.0f;
-                            longNotes.AddLine(channel, trimmed.Substring(measureMatch.Length).Trim(), noteValueWidth, lnStartTick, lnLength);
+                            longNotes.AddLine(channel, trimmed.Substring(MeasureHeaderLength).Trim(), noteValueWidth, lnStartTick, lnLength);
                         }
                         else if (ignoredChannelNotes != null && BmsNoteDataParser.IsIgnoredPlayableChannel(channel))
                         {
-                            ignoredChannelNotes.AddLine(channel, trimmed.Substring(measureMatch.Length), noteValueWidth);
+                            ignoredChannelNotes.AddLine(channel, trimmed.Substring(MeasureHeaderLength), noteValueWidth);
                         }
                         continue;
                     }
 
-                    var data = trimmed.Substring(measureMatch.Length).Trim();
+                    var data = trimmed.Substring(MeasureHeaderLength).Trim();
 
                     float startTick = (measureStartTicks != null && currentMeasure >= 0 && currentMeasure < measureStartTicks.Length)
                         ? measureStartTicks[currentMeasure]
