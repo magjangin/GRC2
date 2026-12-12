@@ -4,7 +4,7 @@
 
 GRC2는 게임의 `Assembly-CSharp.dll`을 컴파일 타임에 직접 참조하고,
 Harmony 특성으로 패치 대상을 선언합니다. 모드 시작 시
-`SceneDetector.InitializeHarmony()`가 `PatchAll()`을 한 번 호출하며, 이후 별도
+`SceneDetector.InitializeHarmony()`가 패치 클래스를 하나씩 적용하며, 이후 별도
 Patcher 초기화나 지연 등록 코루틴은 사용하지 않습니다.
 
 **MelonLoader 자동 패치는 꺼 둡니다** (`AssemblyInfo.cs`의 `[assembly: MelonLoader.HarmonyDontPatchAll]`). 이 특성이 없으면
@@ -37,7 +37,8 @@ MelonLoader가 모드 어셈블리의 `[HarmonyPatch]`를 먼저 자동 적용�
 SceneDetector.OnInitializeMelon()
   -> SceneDetector.InitializeHarmony()
      -> new Harmony("GRC2.MusicInjector")
-     -> PatchAll(typeof(SceneDetector).Assembly)
+     -> ScanModReferences()                 (깨진 게임 참조를 쓰는 패치 클래스 찾기, R12)
+     -> PatchTypesOneByOne(건너뛸 클래스)   (클래스마다 따로 적용, H4·R46)
   -> hwa 폴더 준비, CustomKeySettings.Initialize (savecustomkey/config.txt)
   -> 앨범과 BMS 데이터 로드
   -> NoteArrayHooks.UpdateBmsNotes(...)
@@ -89,7 +90,7 @@ private static class BackToPreScreenPatch
 ```
 
 이 구조는 대상 하나와 Prefix/Postfix 하나의 관계를 명시하며,
-`PatchAll()`이 자동으로 검색할 수 있습니다.
+모드 시작 코드가 특성만 보고 자동으로 찾아 적용할 수 있습니다.
 
 ## 현재 패치 그룹
 
@@ -142,10 +143,8 @@ dotnet test GRC2.Tests\GRC2.Tests.csproj --no-restore --configuration Debug
 새 `.cs` 파일은 `GRC2.csproj`에 따로 등록하지 않아도 됩니다. csproj는 `EnableDefaultCompileItems`를 설정하지 않고 `<Compile Include>` 목록도 없으므로 SDK 기본 규칙으로 `GRC2/` 아래 모든 `.cs`를 포함합니다(2026-10-08, [알려진_문제.md](../maintenance/알려진_문제.md) H11).
 
 게임 업데이트로 타입이나 메서드가 바뀌면 컴파일 오류 또는 시작 시
-`PatchAll()` 오류로 드러납니다. `SceneDetector.InitializeHarmony()`는 예외
-메시지와 스택 트레이스를 MelonLoader 로그에 남깁니다.
+`패치 클래스 적용 실패`(또는 `적용 안 함`) 로그로 드러납니다.
 
-주의: `PatchAll()`은 패치 클래스를 순서대로 처리하다 실패하면 거기서 멈춥니다. 2026-10-08부터는 실패하면 적용된 패치를
-되돌리고 패치 클래스를 하나씩 다시 적용하며, 실패한 클래스 이름을 `Error` 로그로 남깁니다(H4). 게임 업데이트 뒤에는 로그에서
-`PatchAll 실패`와 `패치 클래스 적용 실패`를 가장 먼저 확인하세요. 이 수정은 실패 경로만 바꿨고, 게임에서 실제로 실패시켜
-확인하지는 않았습니다([알려진_문제.md](../maintenance/알려진_문제.md) H4).
+주의: Harmony의 `PatchAll()`은 쓰지 않습니다. 첫 실패에서 멈춰 뒤의 훅이 빠지고(H4), 실패 뒤 되돌리는 `UnpatchSelf()`가 같은 메서드에서
+다시 던져 모드 시작이 멈출 수 있습니다(v0.9.88까지, [알려진_문제.md](../maintenance/알려진_문제.md) R46). 클래스마다 따로 적용하고 실패한 클래스 이름을
+`Error` 로그와 호환성 보고서에 남깁니다. 실패하는 경우는 가상 업데이트 시험(`AuditRound104Tests`, `AuditRound110Tests`)이 게임의 Mono에서 확인합니다.

@@ -30,11 +30,11 @@ using MelonLoader;
 //      빌드 번호
 //      수정 버전
 //
-[assembly: AssemblyVersion("0.9.88.0")]
-[assembly: AssemblyFileVersion("0.9.88.0")]
+[assembly: AssemblyVersion("0.9.89.0")]
+[assembly: AssemblyFileVersion("0.9.89.0")]
 
 // MelonLoader 모드 정보
-[assembly: MelonInfo(typeof(GRC2.Core.SceneDetector), "GUNVOLT RECORDS Cychronicle", "0.9.88", "화영왕")]
+[assembly: MelonInfo(typeof(GRC2.Core.SceneDetector), "GUNVOLT RECORDS Cychronicle", "0.9.89", "화영왕")]
 [assembly: MelonGame("INTI CREATES", "GUNVOLT RECORDS Cychronicle")]
 [assembly: MelonColor(255, 0, 255, 255)] // Cyan (A, R, G, B)
 
