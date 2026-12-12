@@ -26,6 +26,10 @@
     <Reference Include="0Harmony">
       <HintPath>$(GamePath)\MelonLoader\net35\0Harmony.dll</HintPath>
     </Reference>
+    <!-- 게임 DLL 사본을 고쳐 "가상 업데이트"를 만드는 데 씁니다(VirtualGameUpdate). -->
+    <Reference Include="Mono.Cecil">
+      <HintPath>$(GamePath)\MelonLoader\net35\Mono.Cecil.dll</HintPath>
+    </Reference>
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\GRC2\GRC2.csproj" />

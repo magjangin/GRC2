@@ -44,12 +44,14 @@ internal static class Program
         Console.OutputEncoding = new UTF8Encoding(false);
         if (args.Length != 6)
         {
-            Console.Error.WriteLine("사용: GameMonoHost <게임 폴더> <Managed 폴더> <어셈블리.dll> <네임스페이스.형식> <메서드> <문자열 인자>");
+            Console.Error.WriteLine("사용: GameMonoHost <게임 폴더> <[먼저 찾을 폴더;]Managed 폴더> <어셈블리.dll> <네임스페이스.형식> <메서드> <문자열 인자>");
             return 2;
         }
 
         string gamePath = Path.GetFullPath(args[0]);
-        string managed = Path.GetFullPath(args[1]);
+        // "고친 DLL 폴더;Managed 폴더"처럼 여러 개를 주면 앞 폴더의 DLL이 이깁니다(가상 업데이트 시험, R45). 마지막이 게임의 Managed 폴더입니다.
+        string[] searchFolders = Array.ConvertAll(args[1].Split(';'), Path.GetFullPath);
+        string managed = searchFolders[^1];
         string assemblyPath = Path.GetFullPath(args[2]);
         string typeName = args[3], methodName = args[4], argument = args[5];
 
@@ -63,7 +65,7 @@ internal static class Program
             (name, _, _) => name == Mono ? NativeLibrary.Load(monoDll) : IntPtr.Zero);
 
         mono_set_dirs(Utf8(managed), Utf8(Path.Combine(gamePath, "MonoBleedingEdge", "etc")));
-        mono_set_assemblies_path(Utf8(managed));
+        mono_set_assemblies_path(Utf8(string.Join(";", searchFolders)));
         IntPtr domain = mono_jit_init_version(Utf8("GRC2 GameMonoHost"), Utf8("v4.0.30319"));
         if (domain == IntPtr.Zero)
             return Fail("Mono 도메인을 만들지 못했습니다.");

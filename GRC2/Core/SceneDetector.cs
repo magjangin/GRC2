@@ -316,7 +316,7 @@ namespace GRC2.Core
                         continue;
                     }
 
-                    _harmonyInstance.CreateClassProcessor(type).Patch();
+                    GameMethodResolver.Apply(_harmonyInstance, type);
                     applied++;
                 }
                 catch (Exception ex)
