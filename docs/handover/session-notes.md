@@ -11,7 +11,7 @@
 ### 7.1 상시 메모 (작업 전에 읽을 것)
 
 - 작업 전 `tools\check_game_version.ps1`로(또는 [environment-and-hooks.md](environment-and-hooks.md) 1절의 Build ID와 현재 설치본 `.acf`의 `buildid`를 직접) 비교한다. 2026-11-24 기준 Build ID·MVID·MelonLoader 0.7.3·Unity 2021.3.31f1 모두 같음(이후 `release.ps1`이 릴리스마다 다시 확인 — 2026-12-10 v0.9.64까지 "기준 빌드와 같습니다", 다르면 `-Publish`가 멈춤). 다르면 **[업데이트_대응_가이드.md](../../GRC%20리드미/maintenance/업데이트_대응_가이드.md)** 순서를 따른다(테스트 → 훅 시그니처 확인 → 기준 빌드 갱신).
-- `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-12 104차 감사 후 게임 PC 기준 749개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
+- `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-12 105차 감사 후 게임 PC 기준 758개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
 - 릴리즈: `GRC2/Properties/AssemblyInfo.cs`(AssemblyVersion·AssemblyFileVersion·MelonInfo)와 `CHANGELOG.md` 최상단 `## [버전]`을 같이 올리고 main에 머지한 뒤 `.\tools\release.ps1 -Publish -Deploy`(게시 + `hwa` 사본 `Mods\` 배포·해시 확인, 게임이 꺼져 있어야 함, [build-and-release.md](build-and-release.md)). 첨부는 `GRC2.dll` 하나. **`gh release create`를 직접 부르지 않는다** — 86~100차(v0.9.65~v0.9.79)는 직접 게시해 노트에 SHA256·검증 빌드가 빠지고 `hwa` 사본에는 v0.9.64가 남았다(101차에서 발견·배포, `check_game_version.ps1`이 이제 `[주의]`로 알림). 버전 표기(AGENTS.md·README.md·environment-and-hooks.md 타임라인·CHANGELOG·아래 7.2 맨 위 항목)는 `AuditRound40Tests`가 AssemblyInfo와 같은지 검사한다.
 - **다음 인게임 확인 목록(2026-12-06~10 연속 감사 32~85차, v0.9.11~v0.9.64 — 모두 빌드·테스트·게시·`hwa` 사본 배포까지만 했고 게임은 켜지 않았다):**
   ① 시작 로그 `[호환성] 점검 통과 (필드 51개, 상수 37개, 씬 7개, …)`와 `패치된 게임 메서드 47개`(숫자는 위 테스트 줄이 최신) ② 커스텀 곡을 결과 화면까지 —
@@ -31,6 +31,7 @@
 
 ### 7.2 회차별 기록 (최신이 위)
 
+- **2026-12-12 v0.9.84(105차 감사): 메모장 ANSI·Shift-JIS로 저장한 곡 정보 읽기** "게임에 I18N.CJK가 없어 고칠 수 없다"던 G2를 kernel32 `MultiByteToWideChar` 직접 호출로 해결했다(`Helpers/TextFileDecoder`). `check_songs.ps1`이 이 파일을 `Add-Type`으로 그대로 컴파일하므로 C# 5 문법·독립 파일을 유지할 것. P/Invoke 선언에서 `CharSet.Unicode`를 빠뜨려 글자가 모두 깨지는 실수를 테스트가 잡았다. 사용자 곡 5개는 모두 UTF-8이라 달라지는 것이 없다. 빌드(경고 0)·테스트(게임 Mono 포함)·게시·배포, **인게임 실행은 안 했다.**
 - **2026-12-12 v0.9.83(104차 감사): 게임 업데이트 내성: 꺼지던 훅 보호 수정과 가상 업데이트 시험** 게임 DLL 사본을 Mono.Cecil로 고친 "가상 업데이트"(`GRC2.Tests/GameMono/VirtualGameUpdate.cs`)를 103차의 게임 Mono 검사로 돌렸다. 여기서 R12 참조 점검이 실제 Mono에서는 스스로 멈춘다는 것(시그니처의 형식이 사라진 메서드는 `DeclaringType`만 읽어도 TypeLoadException)이 드러나 고쳤다. 형식·메서드·필드 149개를 하나씩 없앤 전체 시험(`GRC2_UPDATE_SWEEP=full`, 약 30초)을 통과했고 평소 테스트는 대표 8개만 돈다. 오버로드가 생겨도 인자 표로 원래 메서드를 고른다(`Helpers/GameMethodResolver`). 훅을 넣거나 빼면 `TestedParameters` 표도 같이 고친다. 빌드(경고 0)·테스트·게시·배포, **인게임 실행은 안 했다.**
 - **2026-12-12 v0.9.82(103차 감사): 게임을 켜지 않고 게임의 Mono에서 JIT·패치 적용·전체 테스트 확인** 게임 폴더의 `mono-2.0-bdwgc.dll`을 net8.0 프로세스(`tools/GameMonoHost`)에 올려 `GRC2.Tests`의 `GameMonoGuest.Run`을 부른다. JIT 1,275개·패치 47개(실제 `SceneDetector.InitializeHarmony` 경로)·무작위 차트 600개와 hwa 차트 변환·단위 테스트 전체가 게임 Mono에서 통과하고 .NET Framework 결과와 같았다(개발 중 2만 차트로도 비교해 같음). DEFLATE(게임 안 .NET 6)에서 나온 "정규화가 아무 일도 안 함" 문제는 GRC2에 없다는 것도 이것으로 확인했다. Unity 네이티브 함수는 빈 함수라 화면·소리·씬 동작은 확인하지 못한다. 빌드(경고 0)·테스트·게시·배포, **인게임 실행은 안 했다.**
 - **2026-12-12 v0.9.81(102차 감사): 곡 폴더 스캔 확장자 판정 할당 제거.** `AlbumManager.AddAlbumFile`·`BgmLoader.GetAudioType`의 확장자 판정이 파일마다 `ToLowerInvariant()` 복사본을 만들던 것을 대소문자 무시 집합·비교로 바꿨다(알려진_문제 P44). `AuditRound102Tests`(7개)가 대문자·섞인 확장자 폴더의 분류를 고정한다. 빌드(경고 0)·테스트(731개)·게시·배포, **인게임 실행은 안 했다.**

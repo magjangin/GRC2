@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.84] - 2026-12-12
+
+### 메모장 ANSI·Shift-JIS로 저장한 곡 정보 읽기 (105차 감사)
+- **고침 — 깨지던 제목:** 메모장 "ANSI"(CP949)나 Shift-JIS로 저장한 `info.txt`의 제목·작곡가가 `�`로 깨지던 것을 알아서 읽습니다. 게임의 Mono에는 이 문자표가 없어 "UTF-8로 다시 저장하세요"만 알리던 것을, Windows의 변환 함수를 직접 불러 해결했습니다(알려진_문제 G2).
+- **고침 — BMS 헤더 제목:** `info.txt`가 없어 BMS의 `#TITLE`/`#ARTIST`를 쓸 때도 Shift-JIS 일본어 BMS의 제목이 제대로 나옵니다.
+- 한국어·일본어 구분은 글자 통계로 하고, 몇 글자만 깨진 UTF-8 파일은 예전처럼 나머지 글자를 지킵니다. UTF-8 파일은 예전과 똑같이 읽습니다.
+- **`check_songs.ps1`:** 모드와 같은 코드로 읽어 "CP949로 읽습니다(첫 줄: …)"처럼 실제로 읽힌 글자를 보여 줍니다. 문제로 세지 않습니다.
+- **테스트:** `AuditRound105Tests` 9개(무작위 제목 8,000개 포함). 게임의 Mono에서도 통과합니다.
+
 ## [0.9.83] - 2026-12-12
 
 ### 게임 업데이트 내성: 실제로 고친 게임 DLL로 시험하고, 꺼지던 보호 장치 수정 (104차 감사)

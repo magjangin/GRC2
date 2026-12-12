@@ -129,9 +129,10 @@ namespace GRC2.Tests
             Assert.Contains("music.ogg이(가) 44100Hz - 노트가 약 " + Pct(44100) + "% 늦게", result.Output);
             Assert.Contains("bgm.wav이(가) 96000Hz - 노트가 약 " + Pct(96000) + "% 일찍", result.Output);
             Assert.Contains("song.mp3이(가) 22050Hz - 노트가 약 " + Pct(22050) + "% 늦게", result.Output);
-            Assert.Contains("[문제] Ansi:", result.Output);
-            Assert.Contains("info.txt이(가) UTF-8이 아닙니다", result.Output);
-            Assert.Contains("곡 4개, 문제 4건", result.Output);
+            // 105차부터 모드가 CP949를 읽습니다. 문제가 아니라 참고로, 모드가 읽은 첫 줄을 보여 줍니다.
+            Assert.Contains("[정상] Ansi:", result.Output);
+            Assert.Contains("info.txt은(는) UTF-8이 아니라 CP949로 읽습니다(첫 줄: 한글)", result.Output);
+            Assert.Contains("곡 4개, 문제 3건", result.Output);
         }
 
         private static string Pct(int rate) =>

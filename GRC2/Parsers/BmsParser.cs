@@ -193,11 +193,10 @@ namespace GRC2.Parsers
                 ModLog.Verbose($"[BmsParser] BMS 파일 파싱 시작: {filePath}");
 
                 byte[] bytes = File.ReadAllBytes(filePath);
-                string text = TextFileDecoder.Decode(bytes, out bool isValidUtf8);
-                if (!isValidUtf8)
-                {
-                    MelonLogger.Warning($"[BmsParser] {Path.GetFileName(filePath)}이(가) UTF-8이 아닙니다. 특수문자나 주석이 손상될 수 있습니다.");
-                }
+                // 노트 줄은 ASCII라 인코딩과 무관합니다. Shift-JIS BMS는 흔하므로 제대로 읽었으면 알리지 않습니다(G2).
+                string text = TextFileDecoder.DecodeWithName(bytes, out string encodingName);
+                if (!TextFileDecoder.IsReadable(encodingName))
+                    MelonLogger.Warning($"[BmsParser] {Path.GetFileName(filePath)}의 글자가 깨져 있습니다(UTF-8·CP949·Shift-JIS 모두 아님). 노트에는 영향이 없습니다.");
 
                 return ParseBmsText(text, filePath, printSummary);
             }
