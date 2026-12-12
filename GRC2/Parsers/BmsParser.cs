@@ -172,6 +172,13 @@ namespace GRC2.Parsers
         /// </summary>
         internal const int BpmChannelValueWidth = 2;
 
+        /// <summary>
+        /// 마디 길이 배율(채널 02)의 상한(123차 감사, 알려진_문제 E13). 표준에는 상한이 없지만, <c>#00102:1e38</c>처럼 큰 값은
+        /// 그 뒤 마디의 시작 위치·시각이 무한대로 넘쳐 노트가 게임에 <c>int.MaxValue</c> 샘플로 들어갔습니다. 1000(4/4박자 마디 1000개)을 넘는 값은
+        /// 실수로 보고 다른 잘못된 값처럼 1로 읽고 경고합니다.
+        /// </summary>
+        internal const float MaxMeasureLength = 1000f;
+
         /// <summary>마디 줄 머리 <c>#mmmcc:</c>의 길이(<see cref="TryReadMeasureHeader"/>).</summary>
         internal const int MeasureHeaderLength = 7;
 
@@ -267,7 +274,7 @@ namespace GRC2.Parsers
                 var rejectedLengths = new List<string>();
                 var measureLengths = CollectMeasureLengths(lines, rejectedLengths);
                 if (rejectedLengths.Count > 0)
-                    SafeLogWarning($"[BmsParser] {sourceName}: 마디 길이 {rejectedLengths.Count}개를 읽지 못해 1로 봅니다. 그 뒤 노트가 밀릴 수 있습니다(첫 줄 {rejectedLengths[0]}). 0보다 큰 소수로 적으세요(예: #00102:0.75).");
+                    SafeLogWarning($"[BmsParser] {sourceName}: 마디 길이 {rejectedLengths.Count}개를 읽지 못해 1로 봅니다. 그 뒤 노트가 밀릴 수 있습니다(첫 줄 {rejectedLengths[0]}). 0보다 크고 1000 이하인 소수로 적으세요(예: #00102:0.75).");
                 var measureStartTicks = measureLengths.Count > 0 ? BuildMeasureStartTicks(measureLengths, 1000) : null;
 
                 // 2단계: 노트 데이터 파싱
@@ -592,7 +599,7 @@ namespace GRC2.Parsers
                     {
                         var data = trimmed.Substring(MeasureHeaderLength).Trim();
                         if (float.TryParse(data, NumberStyles.Float, CultureInfo.InvariantCulture, out float length) &&
-                            length > 0f && !float.IsInfinity(length) && !float.IsNaN(length))
+                            length > 0f && length <= MaxMeasureLength && !float.IsNaN(length))
                         {
                             lengths[measure] = length;
                         }
@@ -804,7 +811,15 @@ namespace GRC2.Parsers
                     note.Duration = endTime - startTime;
                 }
             }
+
+            // 극단적인 BPM·정지 값이 겹치면 시각이 무한대로 넘칠 수 있습니다. 그런 노트는 게임에 int.MaxValue 샘플로 들어가 끝나지 않는
+            // 노트가 되므로 빼고 알립니다(123차, E13). 시각은 Tick 순이라 넘친 노트는 뒤쪽에 모입니다.
+            int removed = notes.RemoveAll(n => !IsFiniteTime(n.Time) || !IsFiniteTime(n.Duration));
+            if (removed > 0)
+                SafeLogWarning($"[BmsParser] {sourceName}: 시각을 계산할 수 없는(무한대로 넘친) 노트 {removed}개를 뺐습니다. 마디 길이(02)·BPM·#STOP 값이 너무 크거나 작지 않은지 보세요.");
         }
+
+        private static bool IsFiniteTime(float seconds) => !float.IsNaN(seconds) && !float.IsInfinity(seconds);
 
         /// <summary>
         /// Tick을 시간(초)으로 변환합니다. 노트마다 변화 목록을 처음부터 훑는 기준 구현입니다.
