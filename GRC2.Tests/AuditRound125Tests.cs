@@ -68,6 +68,22 @@ namespace GRC2.Tests
             Assert.True(offenders.Count == 0, string.Join(", ", offenders));
         }
 
+        /// <summary>
+        /// AlbumManager의 정적 상태(곡 표·아티스트 첫 곡)를 바꾸는 테스트는 병렬로 돌지 않는 컬렉션에 있어야 합니다.
+        /// 125차 릴리스에서 122차의 곡 스캔이 121차 테스트가 등록한 아티스트 첫 곡을 지워, 실행 순서에 따라 실패했습니다.
+        /// </summary>
+        [Fact]
+        public void TestsThatChangeAlbumManagerState_DoNotRunInParallel()
+        {
+            string tests = Path.Combine(TestSourceHelper.FindRepoRoot(), "GRC2.Tests");
+            string[] mutators = new[] { "ScanAlbums(", "RegisterArtistFirstSong(", "ClearArtistFirstSongsForTests(" }.Select(m => "AlbumManager." + m).ToArray();   // 이 파일 자신이 걸리지 않게 이어 붙임
+            var offenders = Directory.GetFiles(tests, "*.cs", SearchOption.TopDirectoryOnly)
+                .Where(f => { string text = File.ReadAllText(f); return mutators.Any(m => text.Contains(m)) && !text.Contains("[Collection(\"ModLog 전역 상태\")]"); })
+                .Select(Path.GetFileName)
+                .ToList();
+            Assert.True(offenders.Count == 0, string.Join(", ", offenders));
+        }
+
         /// <summary>CultureInvariant가 실제로 차이를 만드는 환경인지 확인합니다(이 런타임이 터키어 I 규칙을 따르지 않으면 위 테스트는 아무것도 증명하지 않음).</summary>
         [Fact]
         public void TurkishCulture_ReallyBreaksCultureSensitiveRegex()

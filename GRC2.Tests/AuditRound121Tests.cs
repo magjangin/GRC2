@@ -9,6 +9,7 @@ namespace GRC2.Tests
     /// 121차 감사(2026-12-12, v0.9.100): 아티스트 첫 곡을 같은 값으로 두 번 등록·두 번 찾던 것(알려진_문제 H10 남은 항목)을 키 하나로 줄였습니다.
     /// 예전과 같은 표기에서 같은 곡을 찾는지 고정합니다. 테스트 프로젝트는 게임 형식을 컴파일 때 참조하지 않아 리플렉션으로 부릅니다.
     /// </summary>
+    [Collection("ModLog 전역 상태")]   // AlbumManager 정적 상태를 바꿈: 병렬로 돌면 서로의 등록을 지움(125차)
     public class AuditRound121Tests : IDisposable
     {
         private static readonly Type MusicIdType = Assembly.Load("Assembly-CSharp").GetType("IntiCreates.soRythmGameMusicDataMap+MusicID", true);
