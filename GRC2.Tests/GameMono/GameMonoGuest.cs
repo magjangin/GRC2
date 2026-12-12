@@ -7,6 +7,9 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
 using GRC2.Converters;
+using GRC2.Parsers;
+using GRC2.Helpers;
+using GRC2.Core;
 
 namespace GRC2.Tests.GameMono
 {
@@ -26,11 +29,11 @@ namespace GRC2.Tests.GameMono
         internal static readonly string[] ProcessSpawningTestClasses =
         {
             "AuditRound21Tests", "AuditRound25Tests", "AuditRound38Tests", "AuditRound41Tests", "AuditRound42Tests", "AuditRound50Tests",
-            "AuditRound103Tests", "AuditRound104Tests",
+            "AuditRound103Tests", "AuditRound104Tests", "AuditRound107Tests",
         };
 
         /// <summary>인자 형식: <c>모드|출력 파일|입력 파일</c>. 모드는 <c>runtime</c>(런타임 사실·JIT·Harmony·차트 변환), <c>start</c>(모드 시작 경로의 Harmony 적용만),
-        /// <c>tests</c>(단위 테스트 전체).</summary>
+        /// <c>tests</c>(단위 테스트 전체), <c>perf</c>(시간 재기).</summary>
         public static string Run(string argument)
         {
             // xunit은 .NET Standard 1.x용이라 System.Runtime 같은 형식 전달 어셈블리가 필요한데 게임 Managed 폴더에는 없습니다.
@@ -57,6 +60,8 @@ namespace GRC2.Tests.GameMono
             {
                 if (parts[0] == "tests")
                     RunTests(report);
+                else if (parts[0] == "perf")
+                    RunPerf(report, File.ReadAllText(parts[2], Encoding.UTF8).Split('\f'));
                 else if (parts[0] == "start")
                 {
                     ApplyPatches(report, typeof(ChartConversionProbe).Assembly);
@@ -203,6 +208,56 @@ namespace GRC2.Tests.GameMono
                 names.Add(patch.PatchMethod.DeclaringType.FullName + ":" + patch.priority.ToString(CultureInfo.InvariantCulture));
             names.Sort(StringComparer.Ordinal);
             return names.Count == 0 ? "" : label + string.Join("|", names.ToArray());
+        }
+
+        // ── perf 모드 ──
+
+        /// <summary>
+        /// 시작·스캔·차트 변환에 걸리는 시간을 게임의 Mono에서 잽니다(2026-12-12, 107차 감사, P45). .NET Framework에서 잰 시간은 게임과 많이 다릅니다
+        /// (예: 한글이 든 경로의 대소문자 무시 비교). 첫 입력은 hwa 폴더, 나머지는 차트 본문입니다. "처음"에는 JIT 시간이 들어갑니다.
+        /// </summary>
+        private static void RunPerf(StringBuilder report, string[] inputs)
+        {
+            string hwa = inputs[0];
+            Assembly mod = typeof(ChartConversionProbe).Assembly;
+            Measure(report, "SongInfoParser 준비", 1, () => RuntimeHelpers.RunClassConstructor(typeof(SongInfoParser).TypeHandle));
+            Measure(report, "BmsParser 준비", 1, () => RuntimeHelpers.RunClassConstructor(typeof(BmsParser).TypeHandle));
+            Measure(report, "게임 참조 점검", 3, () => ModReferenceScanner.Scan(mod, HarmonyPatchClasses.IsPatchClass));
+
+            var signatures = new Dictionary<string, ulong>(StringComparer.OrdinalIgnoreCase);
+            var names = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+            Measure(report, "폴더 지문", 3, () => { signatures.Clear(); names.Clear(); AlbumManager.ComputeFolderSignature(hwa, signatures, names); });
+            AlbumManager.ResetForTest();
+            Measure(report, "곡 스캔(모두 새로)", 4, () => AlbumManager.ScanAlbums(hwa));
+            Line(report, "songs", AlbumManager.LastScanCounts.Rescanned.ToString(CultureInfo.InvariantCulture));
+            AlbumManager.ScanAlbums(hwa, signatures, names);
+            Measure(report, "곡 스캔(바뀐 것 없음)", 3, () => AlbumManager.ScanAlbums(hwa, signatures, names));
+
+            for (int i = 1; i < inputs.Length; i++)
+            {
+                string chart = inputs[i];
+                List<BmsNote> notes = null;
+                Measure(report, "차트 " + i + " 파싱", 4, () => notes = BmsParser.ParseBmsText(chart));
+                Measure(report, "차트 " + i + " 변환(노트 " + notes.Count + "개)", 4, () => ChartConversionProbe.RunNotes(notes));
+            }
+        }
+
+        /// <summary><c>perf 이름 | 처음 ms | 그 뒤 가장 빠른 ms</c> 한 줄.</summary>
+        private static void Measure(StringBuilder report, string name, int repeat, Action action)
+        {
+            double first = 0, best = double.MaxValue;
+            for (int i = 0; i < repeat; i++)
+            {
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                action();
+                double ms = watch.Elapsed.TotalMilliseconds;
+                if (i == 0)
+                    first = ms;
+                else
+                    best = Math.Min(best, ms);
+            }
+            Line(report, "perf", string.Format(CultureInfo.InvariantCulture, "{0} | 처음 {1:0.00} ms{2}", name, first,
+                repeat > 1 ? string.Format(CultureInfo.InvariantCulture, " | 다음 {0:0.00} ms", best) : ""));
         }
 
         // ── tests 모드 ──
