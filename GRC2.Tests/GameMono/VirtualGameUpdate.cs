@@ -98,6 +98,40 @@ namespace GRC2.Tests.GameMono
             throw new InvalidOperationException("게임 DLL에 없는 참조: " + reference);
         }
 
+        private FieldDefinition FindField(Type owner, string name)
+        {
+            TypeDefinition type = _assembly.MainModule.GetType(owner.FullName.Replace('+', '/'));
+            for (; type != null; type = type.BaseType?.Resolve())
+            {
+                FieldDefinition field = type.Fields.SingleOrDefault(f => f.Name == name);
+                if (field != null)
+                    return field;
+            }
+            return null;
+        }
+
+        /// <summary>이름으로 찾는 필드(<c>GameCompatibility.FieldContracts</c>)의 이름을 바꿉니다.</summary>
+        public VirtualGameUpdate RenameField(Type owner, string name)
+        {
+            FindField(owner, name).Name += "V2";
+            return this;
+        }
+
+        /// <summary>필드의 형식을 바꿉니다(int·bool·클래스 → long, long → int).</summary>
+        public VirtualGameUpdate ChangeFieldType(Type owner, string name)
+        {
+            FindField(owner, name).FieldType = _assembly.MainModule.TypeSystem.Int64;
+            return this;
+        }
+
+        /// <summary>enum 값이나 const 값을 옮깁니다(예: 원본 곡이 늘어 <c>MusicID</c> 번호가 밀림).</summary>
+        public VirtualGameUpdate ShiftConstant(string ownerFullName, string name)
+        {
+            FieldDefinition field = _assembly.MainModule.GetType(ownerFullName.Replace('+', '/')).Fields.Single(f => f.Name == name && f.HasConstant);
+            field.Constant = Convert.ChangeType(Convert.ToInt32(field.Constant) + 1, field.Constant.GetType());
+            return this;
+        }
+
         /// <summary>이 DLL에 그 메서드가 있는지(SteamAPI·TMP_Text처럼 다른 DLL의 대상은 false).</summary>
         public bool Contains(string typeName, string methodName) =>
             _assembly.MainModule.GetTypes().Any(t => t.Name == typeName && t.Methods.Any(m => m.Name == methodName));
