@@ -4,6 +4,17 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.80] - 2026-12-12
+
+### 배포 누락 바로잡기 & 배포 확인 강화 (101차 감사)
+- **`hwa` 사본 배포 누락 발견·해소:** 86~100차(`v0.9.65`~`v0.9.79`)는 GitHub에 게시만 되고 배포 대상 `Mods\GRC2.dll`은 `v0.9.64`에 머물러 있었습니다(2026-12-11 게임 실행도 0.9.64). 이번 릴리스부터 다시 `release.ps1 -Publish -Deploy`로 게시·배포합니다.
+- **`check_game_version.ps1`:** 배포 대상 DLL이 이미 게시된 최신 태그보다 옛 버전이면 `[참고]` 대신 `[주의]`로 알리고 `-Deploy` 명령을 안내합니다(스팀 설치본은 일부러 v0.7.1에 두므로 제외).
+- **`release.ps1`:** `-Publish`만 하고 `-Deploy`를 빼면 게시 끝에 배포 대상에 남은 DLL 버전을 경고합니다.
+- **문서:** `gh release create` 직접 호출 금지와 배포 누락 이력을 build-and-release·session-notes·environment-and-hooks에 적었습니다.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 724개 통과, `check_game_version.ps1`이 `[주의] 대상 Mods\GRC2.dll 0.9.64 - 이미 게시된 v0.9.79 보다 옛 버전`을 보여 주는 것을 확인. **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.79] - 2026-12-10
 
 ### 오프라인 언어 매핑 최적화 & 86~100차 연속 감사 총괄 (100차 감사)
