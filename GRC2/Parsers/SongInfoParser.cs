@@ -34,21 +34,21 @@ namespace GRC2.Parsers
         private static readonly char[] KeyValueSeparators = { ':', '=', '：' };
 
         private static readonly Regex TitleRegex =
-            new Regex(@"^#?(곡\s*제목|곡명|제목|title|name)(?>\s*[:=：]\s*|\s+)(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+            new Regex(@"^#?(곡\s*제목|곡명|제목|title|name)(?>\s*[:=：]\s*|\s+)(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         private static readonly Regex DifficultyRegex =
-            new Regex(@"^#?(난이도|difficulty|level)(?>\s*[:=：]\s*|\s+)(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+            new Regex(@"^#?(난이도|difficulty|level)(?>\s*[:=：]\s*|\s+)(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         private static readonly Regex CharacterRegex =
-            new Regex(@"^#?(캐릭터|character|artistid)(?>\s*[:=：]\s*|\s+)(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+            new Regex(@"^#?(캐릭터|character|artistid)(?>\s*[:=：]\s*|\s+)(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         private static readonly Regex DifficultyNumberRegex =
-            new Regex(@"^#?(easy|normal|hard|expert)(?>\s*[:=：]\s*|\s+)([0-9]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+            new Regex(@"^#?(easy|normal|hard|expert)(?>\s*[:=：]\s*|\s+)([0-9]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         /// <summary>구분자 없이 난이도 이름으로 시작하는 줄(<c>expert 하</c>). 숫자가 아니어서 쓰지 못한 것을 알리는 데만 씁니다.</summary>
         private static readonly Regex DifficultyKeyRegex =
-            new Regex(@"^#?(easy|normal|hard|expert)\s+\S+$", RegexOptions.IgnoreCase);
+            new Regex(@"^#?(easy|normal|hard|expert)\s+\S+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         private static Regex CreditPattern(string keys)
         {
-            return new Regex(@"^#?(" + keys + @")(?>\s*[:=：]\s*|\s+)(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+            return new Regex(@"^#?(" + keys + @")(?>\s*[:=：]\s*|\s+)(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         }
 
         /// <summary>

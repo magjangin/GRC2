@@ -17,16 +17,16 @@ namespace GRC2.Parsers
         // 정규식 캐싱 (성능 최적화)
         // 헤더 명령(#BPM, #WAV)은 대소문자를 구분하지 않습니다(#wav001도 같은 키로 봅니다).
         // #BPM: 140 및 #BPM : 140 콜론 표기를 허용하고, 원자 그룹으로 구분자 백트래킹을 막습니다.
-        private static readonly Regex BpmRegex = new Regex(@"^#BPM(?>\s*:\s*|\s+)(\S+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex BpmRegex = new Regex(@"^#BPM(?>\s*:\s*|\s+)(\S+)", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         // #BPMxx 뒤의 콜론은 있어도 되고 없어도 됩니다(표준은 공백 구분, E1).
         // 인덱스 xx는 표준대로 36진수(01~ZZ)입니다. 예전에는 16진수만 받아 #BPM0G~#BPMZZ 정의가 조용히 버려졌습니다(E6).
-        private static readonly Regex BpmIndexRegex = new Regex(@"^#BPM([0-9A-Za-z]{2})(?>\s*:\s*|\s+)(\S+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-        private static readonly Regex WavKeyRegex = new Regex(@"^#WAV([0-9A-Fa-f]{2,3})(?:\s|:)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex BpmIndexRegex = new Regex(@"^#BPM([0-9A-Za-z]{2})(?>\s*:\s*|\s+)(\S+)", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        private static readonly Regex WavKeyRegex = new Regex(@"^#WAV([0-9A-Fa-f]{2,3})(?:\s|:)", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         // 36진 3자리 키(#WAV0GZ)도 3자리로 봅니다(2026-12-06, 30차 감사, E6b). #WAVCMD처럼 같은 모양의 다른 명령과 구분하려고
         // 값이 오디오 파일 이름(.wav/.ogg/.mp3/.flac)일 때만 셉니다. 16진 3자리 키는 위 정규식이 값과 상관없이 잡습니다(예전 동작 그대로).
-        private static readonly Regex WavKey3Base36Regex = new Regex(@"^#WAV[0-9A-Za-z]{3}(?>\s*:\s*|\s+)\S.*\.(?:wav|ogg|mp3|flac)\s*$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-        private static readonly Regex TitleHeaderRegex = new Regex(@"^#TITLE(?>\s*:\s*|\s+)(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-        private static readonly Regex ArtistHeaderRegex = new Regex(@"^#ARTIST(?>\s*:\s*|\s+)(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex WavKey3Base36Regex = new Regex(@"^#WAV[0-9A-Za-z]{3}(?>\s*:\s*|\s+)\S.*\.(?:wav|ogg|mp3|flac)\s*$", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        private static readonly Regex TitleHeaderRegex = new Regex(@"^#TITLE(?>\s*:\s*|\s+)(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        private static readonly Regex ArtistHeaderRegex = new Regex(@"^#ARTIST(?>\s*:\s*|\s+)(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         private static readonly Comparison<BmsNote> CompareByTick = (a, b) => a.Tick.CompareTo(b.Tick);
         private static readonly string[] LineSeparators = { "\r\n", "\r", "\n" };
