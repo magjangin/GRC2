@@ -111,7 +111,20 @@ if (Test-Path $unityPlayer) {
 # Mods 폴더 상태(2026-12-06, 25차 감사): 참고 정보라 종료 코드에는 넣지 않습니다.
 # - 배포된 GRC2.dll 버전이 저장소 AssemblyInfo와 다르면 빌드·배포를 빠뜨린 것일 수 있습니다(스팀 설치본은 v0.7.1에 멈춰 있음).
 # - 인게임 UI 조사용 UnityInfoBridge 같은 DLL은 확인이 끝나면 빼야 하는데(docs/handover/session-notes.md), 남아 있어도 알려 주는 곳이 없었습니다.
-function Show-ModsState([string]$label, [string]$installPath, [string]$repoVersion) {
+# - (2026-12-12, 101차 감사) 배포 대상의 DLL이 이미 게시된 최신 태그보다 옛 버전이면 [주의]로 올립니다. 86~100차(v0.9.65~v0.9.79)는
+#   GitHub에 게시만 되고 hwa 사본 Mods에는 v0.9.64가 남아 있었는데, 이 스크립트가 "[참고] 빌드·배포 전이면 정상"으로만 보여 아무도 몰랐습니다.
+function Get-LatestReleasedVersion {
+    $saved = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try { $tag = ((git -C $repoRoot describe --tags --abbrev=0 2>$null) | Out-String).Trim() }
+    catch { $tag = '' }
+    finally { $ErrorActionPreference = $saved }
+    $m = [regex]::Match($tag, '^v([0-9]+\.[0-9]+\.[0-9]+)$')
+    if ($m.Success) { return $m.Groups[1].Value }
+    return ''
+}
+
+function Show-ModsState([string]$label, [string]$installPath, [string]$repoVersion, [string]$releasedVersion = '') {
     $mods = Join-Path $installPath 'Mods'
     if (-not (Test-Path $mods)) { Write-Host "[건너뜀] $label Mods 폴더 없음: $mods"; return }
     $dll = Join-Path $mods 'GRC2.dll'
@@ -119,6 +132,8 @@ function Show-ModsState([string]$label, [string]$installPath, [string]$repoVersi
         $deployed = ((Get-Item $dll).VersionInfo.FileVersion -split '\.')[0..2] -join '.'
         if ($repoVersion -and $deployed -eq $repoVersion) {
             Write-Host "[같음] $label Mods\GRC2.dll $deployed (저장소 $repoVersion)"
+        } elseif ($releasedVersion -and ([version]$deployed -lt [version]$releasedVersion)) {
+            Write-Host "[주의] $label Mods\GRC2.dll $deployed - 이미 게시된 v$releasedVersion 보다 옛 버전입니다(저장소 $repoVersion). 게시만 하고 배포를 빠뜨렸을 수 있습니다: 게임을 끄고 .\tools\release.ps1 -Deploy"
         } else {
             Write-Host "[참고] $label Mods\GRC2.dll $deployed (저장소 $repoVersion). 빌드·배포 전이면 정상입니다."
         }
@@ -132,7 +147,8 @@ function Show-ModsState([string]$label, [string]$installPath, [string]$repoVersi
 }
 $asmInfo = Join-Path $repoRoot 'GRC2\Properties\AssemblyInfo.cs'
 $repoVersion = if (Test-Path $asmInfo) { [regex]::Match((Get-Content -Raw -Encoding UTF8 $asmInfo), 'AssemblyVersion\("([0-9]+\.[0-9]+\.[0-9]+)').Groups[1].Value } else { '' }
-Show-ModsState '대상' $GamePath $repoVersion
+# 스팀 설치본은 일부러 v0.7.1에 두므로(배포 대상이 아님) 게시 태그와 비교하는 것은 배포 대상뿐입니다.
+Show-ModsState '대상' $GamePath $repoVersion (Get-LatestReleasedVersion)
 if ($SteamPath -and ($SteamPath -ine $GamePath) -and (Test-Path $SteamPath)) {
     Show-ModsState '스팀 설치본' $SteamPath $repoVersion
 }

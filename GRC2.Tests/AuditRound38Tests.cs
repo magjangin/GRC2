@@ -30,7 +30,10 @@ namespace GRC2.Tests
             string script = File.ReadAllText(ReleaseScriptPath).Replace("\r\n", "\n");
 
             int published = script.IndexOf("Write-Host \"게시 완료: $tag\"", System.StringComparison.Ordinal);
-            int deployAfterPublish = script.IndexOf("if ($Deploy) { Invoke-Deploy }", published, System.StringComparison.Ordinal);
+            int deployAfterPublish = script.IndexOf("if ($Deploy) {\n    Invoke-Deploy\n}", published, System.StringComparison.Ordinal);
+            // 101차: -Deploy 없이 게시하면 배포 대상에 남은 버전을 경고합니다(86~100차 배포 누락 재발 방지).
+            int warnWithoutDeploy = script.IndexOf("게시만 했습니다.", published, System.StringComparison.Ordinal);
+            Assert.True(warnWithoutDeploy > deployAfterPublish, "-Deploy 없이 게시할 때의 경고가 없습니다.");
             int noPublishBranch = script.IndexOf("if (-not $Publish) {\n    if ($Deploy) { Invoke-Deploy }\n    return\n}", System.StringComparison.Ordinal);
 
             Assert.True(published > 0, "게시 완료 줄이 없습니다.");
