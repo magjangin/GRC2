@@ -4,6 +4,17 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.104] - 2026-12-12
+
+### 터키어·아제르바이잔어 Windows에서 곡 정보 키를 못 읽던 문제 (125차 감사)
+- **문제:** 대소문자를 무시하는 정규식 14개가 PC 문화권을 따랐습니다. 터키어·아제르바이잔어에서는 대문자 I가 점 없는 ı로 접혀 info.txt의 `TITLE:`·`ARTIST:`·`DIFFICULTY:`가 키로 읽히지 않았습니다. 제목이 "custom chart"로 나왔고, BMS의 소문자 `#title`·`#artist`도 무시됐습니다(알려진_문제 R49). 한국어·일본어 PC에서는 증상이 없습니다.
+- **수정:** 모든 대소문자 무시 정규식에 `CultureInvariant`를 붙였습니다. 새로 넣는 정규식도 테스트가 막습니다(AGENTS.md 상시 규칙 3).
+- **확인:** I7의 "`isLast`가 홀드 끝보다 앞에 붙음"을 게임 코드로 봤습니다. 게임은 이 표시로 일시정지 버튼만 끄고, 원본 로더도 같은 자리에 붙입니다. 영향은 원곡과 같습니다.
+- **테스트:** `AuditRound125Tests` 7개(tr-TR·az-Latn-AZ로 재현, 소스 전수 검사).
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 924개 통과(게임 Mono 전체 실행 포함). **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.103] - 2026-12-12
 
 ### 차트 변환기 무작위 점검 (124차 감사)
