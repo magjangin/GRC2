@@ -37,9 +37,11 @@ namespace GRC2.Core
     /// </summary>
     public static class AlbumManager
     {
-        private static readonly HashSet<string> BmsExtensions = new HashSet<string> { ".bms", ".bme", ".bml" };
-        private static readonly HashSet<string> ImageExtensions = new HashSet<string> { ".jpg", ".png", ".jpeg" };
-        private static readonly HashSet<string> AudioExtensions = new HashSet<string> { ".mp3", ".wav", ".ogg" };
+        // 대소문자 무시 비교자로 두어 파일마다 확장자를 소문자로 복사하지 않습니다(102차 감사). 키음 wav가 수백~수천 개인 BMS 폴더에서
+        // 예전 Path.GetExtension(...).ToLowerInvariant()는 파일당 문자열을 하나 더 만들었습니다.
+        private static readonly HashSet<string> BmsExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".bms", ".bme", ".bml" };
+        private static readonly HashSet<string> ImageExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".jpg", ".png", ".jpeg" };
+        private static readonly HashSet<string> AudioExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".mp3", ".wav", ".ogg" };
 
         /// <summary>hwa 루트 앨범의 키입니다. Windows 폴더명으로 나올 수 없는 값(":root")을 써서 hwa/root 하위 폴더와 겹치지 않게 합니다.</summary>
         private const string RootAlbumKey = ":root";
@@ -839,7 +841,7 @@ namespace GRC2.Core
 
         private static void AddAlbumFile(AlbumInfo albumInfo, string filePath)
         {
-            var ext = Path.GetExtension(filePath).ToLowerInvariant();
+            var ext = Path.GetExtension(filePath);
 
             if (BmsExtensions.Contains(ext))
             {
@@ -849,7 +851,7 @@ namespace GRC2.Core
             {
                 albumInfo.ImageFiles.Add(filePath);
             }
-            else if (ext == ".mp4")
+            else if (string.Equals(ext, ".mp4", StringComparison.OrdinalIgnoreCase))
             {
                 albumInfo.BgaFiles.Add(filePath);
             }
@@ -857,7 +859,7 @@ namespace GRC2.Core
             {
                 albumInfo.BgmFiles.Add(filePath);
             }
-            else if (ext == ".txt")
+            else if (string.Equals(ext, ".txt", StringComparison.OrdinalIgnoreCase))
             {
                 // 열거 순서에 기대지 않고 이름순으로 가장 앞선 txt를 씁니다(I4).
                 if (string.IsNullOrEmpty(albumInfo.TxtFile) ||
