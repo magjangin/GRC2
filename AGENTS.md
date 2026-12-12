@@ -1,10 +1,10 @@
 # GRC2 — 인수인계 허브 (AGENTS.md)
 
-> **GUNVOLT RECORDS Cychronicle** 커스텀 차트 모드 (v0.9.93, 2026-12-12). BMS·BGM·BGA·아트워크 주입 및 스팀/DLC 우회 (`GRC2.sln`).
+> **GUNVOLT RECORDS Cychronicle** 커스텀 차트 모드 (v0.9.94, 2026-12-12). BMS·BGM·BGA·아트워크 주입 및 스팀/DLC 우회 (`GRC2.sln`).
 
 ## 핵심 환경 & 기준 버전
 
-- **런타임:** Unity `2021.3.31f1` / **Mono** / x64 · MelonLoader `0.7.3.0 (net6)` · 프로젝트 `net472` (`LangVersion` 10.0)
+- **런타임:** Unity `2021.3.31f1` / **Mono** / x64 · MelonLoader `0.7.3` (Mono 게임이라 `MelonLoader\net35` 쪽이 로드됨) · 프로젝트 `net472` (`LangVersion` 10.0)
 - **Steam:** AppID `2585040` · Build **`13530823`** (스팀판 `AutoUpdateBehavior=0`, `.acf` 미고정)
 - **기본 경로:** 독립 사본 `H:\GUNVOLT RECORDS Cychronicle hwa` (Build `13530823` 고정, `Mods\` 기본 배포; 세이브 `persistentDataPath`는 스팀판과 공유)
 
