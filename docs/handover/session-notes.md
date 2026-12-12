@@ -11,7 +11,7 @@
 ### 7.1 상시 메모 (작업 전에 읽을 것)
 
 - 작업 전 `tools\check_game_version.ps1`로(또는 [environment-and-hooks.md](environment-and-hooks.md) 1절의 Build ID와 현재 설치본 `.acf`의 `buildid`를 직접) 비교한다. 2026-11-24 기준 Build ID·MVID·MelonLoader 0.7.3·Unity 2021.3.31f1 모두 같음(이후 `release.ps1`이 릴리스마다 다시 확인 — 2026-12-10 v0.9.64까지 "기준 빌드와 같습니다", 다르면 `-Publish`가 멈춤). 다르면 **[업데이트_대응_가이드.md](../../GRC%20리드미/maintenance/업데이트_대응_가이드.md)** 순서를 따른다(테스트 → 훅 시그니처 확인 → 기준 빌드 갱신).
-- `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-12 101차 감사 후 게임 PC 기준 724개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
+- `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-12 102차 감사 후 게임 PC 기준 731개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
 - 릴리즈: `GRC2/Properties/AssemblyInfo.cs`(AssemblyVersion·AssemblyFileVersion·MelonInfo)와 `CHANGELOG.md` 최상단 `## [버전]`을 같이 올리고 main에 머지한 뒤 `.\tools\release.ps1 -Publish -Deploy`(게시 + `hwa` 사본 `Mods\` 배포·해시 확인, 게임이 꺼져 있어야 함, [build-and-release.md](build-and-release.md)). 첨부는 `GRC2.dll` 하나. **`gh release create`를 직접 부르지 않는다** — 86~100차(v0.9.65~v0.9.79)는 직접 게시해 노트에 SHA256·검증 빌드가 빠지고 `hwa` 사본에는 v0.9.64가 남았다(101차에서 발견·배포, `check_game_version.ps1`이 이제 `[주의]`로 알림). 버전 표기(AGENTS.md·README.md·environment-and-hooks.md 타임라인·CHANGELOG·아래 7.2 맨 위 항목)는 `AuditRound40Tests`가 AssemblyInfo와 같은지 검사한다.
 - **다음 인게임 확인 목록(2026-12-06~10 연속 감사 32~85차, v0.9.11~v0.9.64 — 모두 빌드·테스트·게시·`hwa` 사본 배포까지만 했고 게임은 켜지 않았다):**
   ① 시작 로그 `[호환성] 점검 통과 (필드 51개, 상수 37개, 씬 7개, …)`와 `패치된 게임 메서드 47개`(숫자는 위 테스트 줄이 최신) ② 커스텀 곡을 결과 화면까지 —
@@ -31,6 +31,7 @@
 
 ### 7.2 회차별 기록 (최신이 위)
 
+- **2026-12-12 v0.9.81(102차 감사): 곡 폴더 스캔 확장자 판정 할당 제거.** `AlbumManager.AddAlbumFile`·`BgmLoader.GetAudioType`의 확장자 판정이 파일마다 `ToLowerInvariant()` 복사본을 만들던 것을 대소문자 무시 집합·비교로 바꿨다(알려진_문제 P44). `AuditRound102Tests`(7개)가 대문자·섞인 확장자 폴더의 분류를 고정한다. 빌드(경고 0)·테스트(731개)·게시·배포, **인게임 실행은 안 했다.**
 - **2026-12-12 v0.9.80(101차 감사): 배포 누락 바로잡기와 배포 확인 강화.** 86~100차(v0.9.65~v0.9.79)는 `release.ps1` 없이 `gh release create`로 게시만 해 `hwa` 사본 `Mods\`에 v0.9.64가 남아 있었다(앞 15개 항목의 "배포"는 사실과 다름, 2026-12-11 게임 실행 보고서도 `mod=0.9.64`). `check_game_version.ps1`이 배포 대상 DLL이 최신 게시 태그보다 옛 버전이면 `[주의]`, `release.ps1`이 `-Deploy` 없이 게시하면 남은 버전을 경고하게 했다. 빌드(경고 0)·테스트(724개)·게시·배포(0.9.64 → 0.9.80), **인게임 실행은 안 했다.**
 - **2026-12-10 v0.9.79(100차 감사): `SteamLanguage` 할당 제거 및 86~100차 연속 감사(15회) 마무리.** `SteamLanguage.FromCulture`의 `ToLowerInvariant()` 문자열 할당을 정적 `IsoToSteamLanguage` 사전 조회로 대체하고 단위 테스트를 보강했으며, `v0.9.65`~`v0.9.79` 동안의 `GRC2` 본체 `System.Linq` 완전 제거·파서/델리게이트 캐싱·Unity 생존/비유한 수치/경로/예외 격리 내역을 총괄해 인수인계 문서를 최신화했다. 빌드(경고 0)·테스트(724개)·게시·배포, **인게임 실행은 안 했다.**
 - **2026-12-10 v0.9.78(99차 감사): `ErrorLogger` 메시지 빌더 중복 제거 및 `PathHelper` 경로 예외 방어.** `LogException`·`LogWarning`의 중복 문자열 포매팅을 `BuildExceptionMessage` 단일 헬퍼로 통합하고, `PathHelper.ResolveUserDataFolder`의 `Path.Combine`을 `try-catch`로 감싸 잘못된 경로 문자 예외를 방어했으며 단위 테스트 2건을 추가했다. 빌드(경고 0)·테스트(723개)·게시·배포, **인게임 실행은 안 했다.**
