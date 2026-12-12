@@ -1,11 +1,15 @@
 ﻿# 커스텀 곡 폴더(hwa)를 게임을 켜지 않고 점검합니다(2026-12-07, 45차 감사, T1).
 # 곡을 넣고 게임을 켰다가 "노트가 점점 밀림"(BGM이 48kHz가 아님, 알려진_문제 B1)이나 "제목이 깨짐"(info.txt 인코딩, G2)을
 # 플레이 중에야 알던 것을 미리 잡습니다. 모드가 고르는 파일(BGM은 C3 규칙, BMS·BGA·이미지는 이름순 첫 파일)을 같은 규칙으로 보여 줍니다.
+# 설치된 모드 DLL이 있으면 차트도 모드의 파서·변환기로 읽어 노트 수와 모드가 로그에 남길 경고를 보여 줍니다(2026-12-12, 112차 감사, T2).
 #
-# 사용: powershell -NoProfile -ExecutionPolicy Bypass -File tools\check_songs.ps1 [-GamePath "다른 설치 경로"]
+# 사용: powershell -NoProfile -ExecutionPolicy Bypass -File tools\check_songs.ps1 [-GamePath "다른 설치 경로"] [-ModDll "다른 GRC2.dll"]
+#       -LibraryPath는 게임·MelonLoader DLL을 다른 설치본에서 읽을 때 씁니다(기본은 GamePath).
 # 종료 코드: 0 = 문제 없음, 1 = 문제 있음(곡별 [문제] 줄), 2 = hwa 폴더 없음
 param(
-    [string]$GamePath = $(if ($env:GRC2_GAME_PATH) { $env:GRC2_GAME_PATH } else { 'H:\GUNVOLT RECORDS Cychronicle hwa' })
+    [string]$GamePath = $(if ($env:GRC2_GAME_PATH) { $env:GRC2_GAME_PATH } else { 'H:\GUNVOLT RECORDS Cychronicle hwa' }),
+    [string]$ModDll = '',
+    [string]$LibraryPath = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -125,13 +129,32 @@ function Test-Utf8Text([byte[]]$bytes) {
 # UTF-8이 아닌 txt를 모드가 어떻게 읽는지(CP949·Shift-JIS 자동 판별, 2026-12-12 105차 감사, G2). 판정을 옮겨 적지 않고 모드 소스를 그대로 컴파일해 씁니다.
 # 컴파일에 1초쯤 걸려 그런 파일이 있을 때만 합니다.
 function Read-LegacyText([byte[]]$bytes) {
-    if (-not ('GRC2.Helpers.TextFileDecoder' -as [type])) {
-        Add-Type -Path (Join-Path $PSScriptRoot '..\GRC2\Helpers\TextFileDecoder.cs')
+    # 차트 점검이 불러온 모드 DLL에도 같은 이름의 형식이 있어(버전이 다를 수 있음) 여기서 컴파일한 것을 변수로 잡아 둡니다.
+    if (-not $script:textDecoder) {
+        $script:textDecoder = @(Add-Type -Path (Join-Path $PSScriptRoot '..\GRC2\Helpers\TextFileDecoder.cs') -PassThru | Where-Object { $_.Name -eq 'TextFileDecoder' })[0]
     }
     $encodingName = ''
-    $text = [GRC2.Helpers.TextFileDecoder]::DecodeWithName($bytes, [ref]$encodingName)
+    $text = $script:textDecoder::DecodeWithName($bytes, [ref]$encodingName)
     $firstLine = @($text -split "\r\n|\r|\n" | Where-Object { $_.Trim() })[0]
-    return @{ Readable = [GRC2.Helpers.TextFileDecoder]::IsReadable($encodingName); Encoding = $encodingName; FirstLine = "$firstLine".Trim() }
+    return @{ Readable = $script:textDecoder::IsReadable($encodingName); Encoding = $encodingName; FirstLine = "$firstLine".Trim() }
+}
+
+# 차트를 모드 DLL로 읽는 점검기. 못 만들면 이유만 남기고 나머지 점검은 그대로 합니다.
+$chartCheck = $null
+$chartSkip = ''
+if (-not $ModDll) { $ModDll = Join-Path $GamePath 'Mods\GRC2.dll' }
+if (-not $LibraryPath) { $LibraryPath = $GamePath }
+$libraries = @((Join-Path $LibraryPath 'MelonLoader\net35'), (Join-Path $LibraryPath 'GUNVOLT_RECORDS_Cychronicle_Data\Managed'))
+$missing = @(@($ModDll) + $libraries | Where-Object { -not (Test-Path $_) })
+if ($missing.Count -gt 0) {
+    $chartSkip = "없음: $($missing[0])"
+} else {
+    try {
+        Add-Type -TypeDefinition ([System.IO.File]::ReadAllText((Join-Path $PSScriptRoot 'ChartCheck.cs'), [System.Text.Encoding]::UTF8))
+        $chartCheck = New-Object GRC2.Tools.ChartCheck -ArgumentList $ModDll, ([string[]]$libraries)
+    } catch {
+        $chartSkip = $_.Exception.GetBaseException().Message
+    }
 }
 
 $folders = @(Get-ChildItem $hwa -Directory | Where-Object { $_.Name -ine 'fonts' })
@@ -155,7 +178,26 @@ foreach ($album in $albums) {
 
     $problems = New-Object System.Collections.Generic.List[string]
     $notes = New-Object System.Collections.Generic.List[string]
-    if (-not $bms) { $notes.Add('BMS 없음 - 템플릿 곡의 원본 차트가 나옵니다') }
+    $chartText = ''
+    if (-not $bms) {
+        $notes.Add('BMS 없음 - 템플릿 곡의 원본 차트가 나옵니다')
+    } elseif ($chartCheck) {
+        try {
+            $chartCheck.Run($bms.FullName)
+            if ($chartCheck.NoteCount -lt 0) {
+                $detail = @($chartCheck.Errors | Select-Object -First 8) -join ' / '
+                $problems.Add("차트 $($bms.Name)을(를) 게임에 넣을 수 없어 템플릿 곡의 차트가 나옵니다: $detail")
+            } elseif ($chartCheck.NoteCount -eq 0) {
+                $problems.Add("차트 $($bms.Name)에 노트가 없습니다 - 노트는 채널 16·11·12(왼쪽)와 14·15·18(오른쪽)에 찍습니다.")
+            } else {
+                $last = [TimeSpan]::FromSeconds([Math]::Floor($chartCheck.LastSeconds))
+                $chartText = " 노트 $($chartCheck.NoteCount)개(마지막 $([int][Math]::Floor($last.TotalMinutes)):$($last.Seconds.ToString('00')))"
+            }
+            foreach ($w in $chartCheck.Warnings) { $notes.Add("차트: $w") }
+        } catch {
+            $notes.Add("차트 $($bms.Name)을(를) 점검하지 못함: $($_.Exception.GetBaseException().Message)")
+        }
+    }
     if ($bgm) {
         $rate = Get-AudioSampleRate $bgm.FullName
         if ($rate -eq 0) {
@@ -190,7 +232,7 @@ foreach ($album in $albums) {
     }
 
     $chosen = @()
-    if ($bms) { $chosen += "BMS $($bms.Name)" }
+    if ($bms) { $chosen += "BMS $($bms.Name)$chartText" }
     if ($bgm) { $chosen += "BGM $($bgm.Name)$(if ($rate) { " ${rate}Hz" })" }
     if ($bga) { $chosen += "BGA $($bga.Name)" }
     if ($image) { $chosen += "이미지 $($image.Name)" }
@@ -202,6 +244,7 @@ foreach ($album in $albums) {
     $problemCount += $problems.Count
 }
 
+if ($chartSkip) { Write-Host "차트 내용은 점검하지 않았습니다($chartSkip)" }
 Write-Host "곡 ${songCount}개, 문제 ${problemCount}건 ($hwa)"
 if ($problemCount -gt 0) { exit 1 }
 exit 0
