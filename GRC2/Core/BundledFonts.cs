@@ -84,9 +84,7 @@ namespace GRC2.Core
                     // 다른 프로세스가 읽는 중에 반쯤 쓴 파일이 남지 않게 임시 파일에 쓰고 바꿉니다.
                     using (var file = File.Create(temp))
                         stream.CopyTo(file);
-                    if (File.Exists(path))
-                        File.Delete(path);
-                    File.Move(temp, path);
+                    Helpers.AtomicFile.ReplaceWith(temp, path);
                     ModLog.Verbose($"{LogPrefix} 내장 파일을 꺼냈습니다: {path}");
                     return path;
                 }

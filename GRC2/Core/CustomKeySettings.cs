@@ -125,7 +125,7 @@ namespace GRC2.Core
                 var filePath = Path.Combine(folder, FileName);
                 if (!File.Exists(filePath))
                 {
-                    File.WriteAllLines(filePath, DefaultLines);
+                    AtomicFile.WriteAllLines(filePath, DefaultLines, new UTF8Encoding(false));
                     SafeMsg($"[CustomKeySettings] 기본 설정 파일 생성: {filePath}");
                 }
 
