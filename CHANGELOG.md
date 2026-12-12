@@ -4,6 +4,17 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.9.107] - 2026-12-12
+
+### zip을 풀어 한 겹 더 들어간 곡 폴더를 알림 (128차 감사)
+- **문제:** "곡.zip"을 "곡" 폴더에 풀면 흔히 `hwa\곡\곡\hwa2.bms`가 됩니다. 모드는 hwa 바로 아래 폴더만 곡으로 읽어 그 곡을 건너뛰었는데, 모드 로그와 `check_songs.ps1` 모두 아무것도 알리지 않았습니다(알려진_문제 G6).
+- **수정:** 곡 파일이 없는 곡 폴더 안에 곡 파일이 든 하위 폴더가 있으면 "안쪽 폴더의 파일을 한 단계 올려 주세요"라고 경고합니다. 폴더가 그대로면 다시 경고하지 않고, 평소 스캔 비용은 같습니다. `check_songs.ps1`도 `[문제]`로 알립니다.
+- **점검:** 글자 입력(바이트 디코딩·info.txt·config.txt·NFC·숫자·BMS 헤더) 무작위 점검 2만 번에서 예외는 없었습니다.
+- **테스트:** `AuditRound128Tests` 4개(`check_songs.ps1` 종단 포함).
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 944개 통과(게임 Mono 전체 실행 포함). **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.106] - 2026-12-12
 
 ### macOS에서 압축한 곡 폴더 이름의 자소 분리 (127차 감사)

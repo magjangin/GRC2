@@ -58,6 +58,10 @@ namespace GRC2.Core
 
         /// <summary>마지막 스캔에서 이전 결과를 그대로 쓴 앨범 폴더(끝 구분자 없는 전체 경로). BMS 캐시를 폴더 단위로 남길 때 씁니다.</summary>
         private static readonly HashSet<string> _lastReusedFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private static readonly List<string> _lastNestedSongFolders = new List<string>();
+
+        /// <summary>마지막 스캔에서 "곡 파일이 한 겹 아래 폴더에 있다"고 경고한 곡 폴더(<c>바깥\안쪽</c>, 128차 G6). 바뀌지 않은 폴더는 다시 경고하지 않습니다.</summary>
+        internal static IReadOnlyList<string> LastNestedSongFolders => _lastNestedSongFolders;
 
         /// <summary>마지막 스캔에서 다시 읽은 폴더 수와 이전 결과를 쓴 폴더 수(로그·테스트용).</summary>
         internal static (int Rescanned, int Reused) LastScanCounts { get; private set; }
@@ -456,6 +460,7 @@ namespace GRC2.Core
 
                 _hwaRootPath = hwaFolderPath;
                 _lastReusedFolders.Clear();
+                _lastNestedSongFolders.Clear();
                 LastScanCounts = (0, 0);
                 if (!sameRoot)
                     _scanCache.Clear();
@@ -487,6 +492,8 @@ namespace GRC2.Core
                         string[] knownFileNames = null;
                         folderFileNames?.TryGetValue(albumKey, out knownFileNames);
                         albumInfo = ScanAlbumFolder(albumFolder, knownFileNames);
+                        if (albumInfo == null && !string.Equals(albumKey, RootAlbumKey, StringComparison.Ordinal))
+                            WarnIfSongFilesAreNested(albumFolder);
                         if (hasSignature)
                             _scanCache[albumKey] = (signature, albumInfo);
                         else
@@ -664,6 +671,42 @@ namespace GRC2.Core
                 hash *= FnvPrime;
                 u >>= 8;
             }
+        }
+
+        /// <summary>
+        /// 곡 파일이 없는 곡 폴더 안에서 곡 파일이 든 하위 폴더 이름(이름순 첫 번째)을 찾습니다. 없으면 null(2026-12-12, 128차 감사, 알려진_문제 G6).
+        /// zip을 풀 때 폴더가 한 겹 더 생겨 <c>hwa\곡\곡\hwa2.bms</c>가 되면, 모드는 hwa 바로 아래 폴더만 곡으로 읽으므로 그 곡을 아무 말 없이 건너뛰었습니다.
+        /// 곡 폴더가 비었을 때만 불리므로(드묾) 평소 스캔 비용은 그대로입니다. <c>tools/check_songs.ps1</c>도 같은 규칙으로 알립니다.
+        /// </summary>
+        internal static string FindNestedSongFolder(string albumFolderPath)
+        {
+            try
+            {
+                var dirs = new List<string>(Directory.GetDirectories(albumFolderPath, "*", SearchOption.TopDirectoryOnly));
+                SortByFileName(dirs);
+                for (int i = 0; i < dirs.Count; i++)
+                {
+                    var probe = new AlbumInfo { AlbumFolderPath = dirs[i] };
+                    if (TryPopulateAlbumFiles(probe, null) && HasAlbumContent(probe))
+                        return Path.GetFileName(dirs[i]);
+                }
+            }
+            catch (Exception ex)
+            {
+                ModLog.Warning($"[AlbumManager] 곡 폴더 안을 살피지 못했습니다 ({albumFolderPath}): {ex.Message}", ex);
+            }
+            return null;
+        }
+
+        private static void WarnIfSongFilesAreNested(string albumFolder)
+        {
+            string inner = FindNestedSongFolder(albumFolder);
+            if (inner == null)
+                return;
+            string outer = Path.GetFileName(albumFolder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            _lastNestedSongFolders.Add(outer + Path.DirectorySeparatorChar + inner);
+            SafeLogWarning($"[AlbumManager] '{outer}' 폴더에는 곡 파일이 없고 그 안의 '{inner}' 폴더에 있어 이 곡을 읽지 않았습니다. " +
+                $"모드는 hwa 바로 아래 폴더만 곡으로 읽습니다. '{inner}' 안의 파일을 '{outer}'로 한 단계 올려 주세요(zip을 풀 때 폴더가 한 겹 더 생긴 경우).");
         }
 
         private static List<string> EnumerateAlbumFolders(string hwaFolderPath)
