@@ -29,6 +29,7 @@ GRC2는 GUNVOLT RECORDS Cychronicle에 커스텀 차트, BGM, BGA, 아트워크,
 - **설정 파일 쓰는 법:** 한 줄에 `키=값`이고 `#`·`//`로 시작하는 줄은 주석입니다. 값 뒤에 공백을 두고 줄 끝 주석을 달 수 있습니다(`AutoPlay=1 # 연습용`, v0.9.15, H3b).
   같은 키가 여러 번 있으면 마지막 값을 쓰고 경고합니다. 이전 버전이 만든 파일이라 새 키가 빠져 있으면 게임을 켤 때 그 키를 설명·기본값과 함께 파일 끝에 덧붙입니다(v0.9.97, H16. 다른 줄은 건드리지 않음).
   UTF-8이 아닌 파일(메모장의 ANSI 등)은 고치지 않고 로그로만 알립니다. 모든 키와 설명이 든 새 파일이 필요하면 `config.txt`를 지우고 게임을 켜세요.
+  소수는 `0.8`처럼 마침표로 적습니다. 쉼표 소수점(`0,8`)과 전각 숫자(`０．８`)도 읽지만 로그에 "0.8로 읽었습니다"라고 알립니다(v0.9.105, H17).
 - **곡 점검:** 곡을 넣은 뒤 `powershell -NoProfile -ExecutionPolicy Bypass -File tools\check_songs.ps1`을 돌리면 게임을 켜지 않고 곡마다 쓰일 파일과
   BGM 샘플레이트를 보여 주고, 48kHz가 아닌 BGM(노트가 점점 밀림)이나 글자가 깨진 `info.txt`를 알려 줍니다(v0.9.24).
   차트도 설치된 모드로 읽어 노트 수와 마지막 노트 시각, 끝 노트가 빠져 게임에 넣지 못하는 차트, 겹친 노트 같은 경고를 보여 줍니다(v0.9.91). `info.txt`에서 쓰지 못한 줄(키 오타, 숫자가 아닌 난이도)과 모르는 캐릭터 이름도 알려 줍니다(v0.9.92).
@@ -44,7 +45,7 @@ GRC2는 GUNVOLT RECORDS Cychronicle에 커스텀 차트, BGM, BGA, 아트워크,
 
 - 메인 모드 소스: `GRC2/`
 - 테스트: `GRC2.Tests/`
-- `bin/obj`를 제외한 현재 관리 C# 소스: `GRC2` 89개, `GRC2.Tests` 113개
+- `bin/obj`를 제외한 현재 관리 C# 소스: `GRC2` 89개, `GRC2.Tests` 114개
 - SDK 스타일 프로젝트 규칙에 따라 `GRC2/` 및 `GRC2.Tests/` 하위의 `.cs` 소스는 자동으로 컴파일에 포함됩니다.
 - 현재 훅 소유 구조는 [GRC 리드미/maintenance/HOOK_MAP.md](GRC%20리드미/maintenance/HOOK_MAP.md)에 정리되어 있습니다.
 
@@ -56,7 +57,7 @@ GRC2는 GUNVOLT RECORDS Cychronicle에 커스텀 차트, BGM, BGA, 아트워크,
 dotnet test GRC2.sln --logger "console;verbosity=normal"
 ```
 
-또는 `test_debug.bat`을 실행하거나 아래처럼 테스트 프로젝트를 직접 지정하세요(2026-12-12 v0.9.104 기준, 실제 차트·곡 폴더 골든 테스트 포함). 설치된 게임이 검증 빌드와 같은지는 `tools\check_game_version.ps1`로 게임을 켜지 않고 확인합니다.
+또는 `test_debug.bat`을 실행하거나 아래처럼 테스트 프로젝트를 직접 지정하세요(2026-12-12 v0.9.105 기준, 실제 차트·곡 폴더 골든 테스트 포함). 설치된 게임이 검증 빌드와 같은지는 `tools\check_game_version.ps1`로 게임을 켜지 않고 확인합니다.
 
 ```powershell
 dotnet test GRC2.Tests\GRC2.Tests.csproj --no-restore --logger "console;verbosity=normal"
