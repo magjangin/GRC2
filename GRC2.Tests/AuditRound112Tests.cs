@@ -64,13 +64,13 @@ namespace GRC2.Tests
             Assert.Contains(notes, l => l.StartsWith("       · 차트: 게임 레인이 없는 채널(13)", StringComparison.Ordinal));
             Assert.Contains(notes, l => l.StartsWith("       · 차트: 같은 칸·같은 시각에 겹친 노트가 1개", StringComparison.Ordinal));
             Assert.Contains("곡 4개, 문제 2건", all);
-            Assert.DoesNotContain("차트 내용은 점검하지 않았습니다", all);
+            Assert.DoesNotContain("차트·곡 정보의 내용은 점검하지 않았습니다", all);
         }
 
         /// <summary>모드 DLL을 쓸 수 없으면 이유를 적고 나머지 점검은 그대로 합니다.</summary>
         [Theory]
-        [InlineData(false, "차트 내용은 점검하지 않았습니다(없음: ")]
-        [InlineData(true, "차트 내용은 점검하지 않았습니다(")]
+        [InlineData(false, "차트·곡 정보의 내용은 점검하지 않았습니다(없음: ")]
+        [InlineData(true, "차트·곡 정보의 내용은 점검하지 않았습니다(")]
         public void CheckSongs_WithoutUsableModDll_StillChecksTheRest(bool brokenFile, string expected)
         {
             Song("Song", "#TITLE x");
