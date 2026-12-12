@@ -23,7 +23,7 @@ namespace GRC2.Tests
         private static string HostExe => Path.Combine(TestSourceHelper.FindRepoRoot(), "tools", "GameMonoHost", "bin", "GameMonoHost.exe");
 
         /// <summary>게임 Mono에서 <see cref="GameMonoGuest.Run"/>을 돌리고 보고서를 (키, 값) 줄로 돌려줍니다.</summary>
-        internal static ILookup<string, string> RunInGameMono(string mode, string[] charts = null, string managed = null)
+        internal static ILookup<string, string> RunInGameMono(string mode, string[] charts = null, string overrideFolder = null)
         {
             Assert.True(File.Exists(HostExe), "GameMonoHost가 빌드되지 않았습니다: " + HostExe);
             string gamePath = TestAssemblyResolver.GamePath;
@@ -36,7 +36,7 @@ namespace GRC2.Tests
 
                 var arguments = new[]
                 {
-                    gamePath, managed ?? Path.Combine(gamePath, "GUNVOLT_RECORDS_Cychronicle_Data", "Managed"),
+                    gamePath, (overrideFolder == null ? "" : overrideFolder + ";") + Path.Combine(gamePath, "GUNVOLT_RECORDS_Cychronicle_Data", "Managed"),
                     // Assembly.Location은 쓰지 않습니다. xUnit은 .NET Framework에서 테스트 DLL을 임시 폴더로 복사해 돌려 옆에 GRC2.dll이 없습니다.
                     Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "GRC2.Tests.dll"), typeof(GameMonoGuest).FullName, nameof(GameMonoGuest.Run),
                     mode + "|" + output + "|" + input,
@@ -126,7 +126,7 @@ namespace GRC2.Tests
         {
             string folder = Path.Combine(TestSourceHelper.FindRepoRoot(), "GRC2.Tests");
             var spawning = Directory.GetFiles(folder, "*.cs")
-                .Where(file => Regex.IsMatch(TestSourceHelper.StripComments(File.ReadAllText(file)), @"\bnew\s+(System\.Diagnostics\.)?ProcessStartInfo\b"))
+                .Where(file => Regex.IsMatch(TestSourceHelper.StripComments(File.ReadAllText(file)), @"\bnew\s+(System\.Diagnostics\.)?ProcessStartInfo\b|\bRunInGameMono\(|\bnew\s+VirtualGameUpdate\("))
                 .Select(Path.GetFileNameWithoutExtension)
                 .OrderBy(n => n, StringComparer.Ordinal);
             Assert.Equal(GameMonoGuest.ProcessSpawningTestClasses.OrderBy(n => n, StringComparer.Ordinal), spawning);

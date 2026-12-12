@@ -25,7 +25,11 @@ Main startup path. It:
   → `GameFlowHooks.CoOpenPreMusicStartWindowPrefix`), that patch class is **not applied** and is recorded as a hook
   failure: applying it would throw into the original game method (a JIT failure happens before the patch's own `try`).
   If failures + unknowns exceed 10 % of resolved references the scan is treated as unreliable and nothing is skipped.
-  The result is kept in `GameCompatibility.ModReferenceScan` for the startup report;
+  The result is kept in `GameCompatibility.ModReferenceScan` for the startup report. The scanner records each method's declaring
+  type itself: on the game's Mono, reading `MethodBase.DeclaringType` throws when a game type in that method's signature is gone
+  (2026-12-12, v0.9.83, 알려진_문제 R45 — until then the scan stopped there and nothing was blocked);
+- when a hooked name has become overloaded, `GameMethodResolver` picks the overload whose parameters match the tested build
+  (`GameMethodResolver.TestedParameters`); with a single method of that name the parameters are ignored (R45);
 - applies every `[HarmonyPatch]` in the mod assembly through `SceneDetector.InitializeHarmony()`
   (MelonLoader's own auto-patch is disabled by `[assembly: HarmonyDontPatchAll]`; without it every hook ran twice
   until 2026-11-23 — see 알려진_문제 P4). With nothing to skip it is one `PatchAll`; otherwise (or when `PatchAll`
