@@ -107,6 +107,7 @@ namespace GRC2.Tests
         {
             var report = RunInGameMono("runtime");
             Assert.Equal("\ud55c\uae00 \u304c \u00e9", report["nfc"].Single());           // 정규화 동작(SongInfoParser·BmsParser가 씀)
+            Assert.Equal("ok", report["nfc_invalid"].Single());                              // .NET Framework는 예외(TextFileDecoder.Compose)
             Assert.Equal("throws", report["strict_utf8"].Single());                          // TextFileDecoder의 UTF-8 판별
             Assert.StartsWith("exception NotSupportedException", report["cp949"].Single());  // I18N.CJK 없음(G2)
             Assert.StartsWith("exception NotSupportedException", report["cp932"].Single());

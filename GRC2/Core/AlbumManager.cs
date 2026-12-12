@@ -861,14 +861,26 @@ namespace GRC2.Core
             }
             else if (string.Equals(ext, ".txt", StringComparison.OrdinalIgnoreCase))
             {
-                // 열거 순서에 기대지 않고 이름순으로 가장 앞선 txt를 씁니다(I4).
-                if (string.IsNullOrEmpty(albumInfo.TxtFile) ||
-                    string.Compare(filePath, albumInfo.TxtFile, StringComparison.OrdinalIgnoreCase) < 0)
-                {
+                if (string.IsNullOrEmpty(albumInfo.TxtFile) || IsBetterInfoFile(filePath, albumInfo.TxtFile))
                     albumInfo.TxtFile = filePath;
-                }
             }
         }
+
+        /// <summary>
+        /// 곡 정보로 쓸 txt: <c>info.txt</c>가 있으면 그것, 없으면 열거 순서에 기대지 않고 이름순으로 가장 앞선 것(I4).
+        /// 예전에는 이름순만 봐서 <c>credits.txt</c>·<c>comment.txt</c> 같은 파일이 <c>info.txt</c>를 가렸습니다(2026-12-12, 106차 감사, G3).
+        /// <c>tools/check_songs.ps1</c>의 <c>Select-InfoText</c>와 같은 규칙입니다.
+        /// </summary>
+        internal static bool IsBetterInfoFile(string candidate, string current)
+        {
+            bool candidateIsInfo = IsInfoFileName(candidate);
+            if (candidateIsInfo != IsInfoFileName(current))
+                return candidateIsInfo;
+            return string.Compare(candidate, current, StringComparison.OrdinalIgnoreCase) < 0;
+        }
+
+        private static bool IsInfoFileName(string path) =>
+            string.Equals(Path.GetFileName(path), "info.txt", StringComparison.OrdinalIgnoreCase);
 
         private static bool HasAlbumContent(AlbumInfo albumInfo)
         {

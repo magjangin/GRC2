@@ -142,7 +142,7 @@ namespace GRC2.Parsers
 
         private static void ApplyMetadataLine(string trimmedLine, SongInfo songInfo)
         {
-            trimmedLine = trimmedLine.Normalize(System.Text.NormalizationForm.FormC);
+            trimmedLine = Helpers.TextFileDecoder.Compose(trimmedLine);
 
             var titleMatch = TitleRegex.Match(trimmedLine);
             if (titleMatch.Success)
@@ -240,7 +240,7 @@ namespace GRC2.Parsers
                     continue;
 
                 label = field.Label;
-                value = match.Groups[2].Value.Trim().Normalize(System.Text.NormalizationForm.FormC);
+                value = Helpers.TextFileDecoder.Compose(match.Groups[2].Value.Trim());
                 field.Assign(songInfo, value);
                 return true;
             }

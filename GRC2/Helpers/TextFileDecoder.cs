@@ -48,6 +48,22 @@ namespace GRC2.Helpers
             return encodingName != DamagedName;
         }
 
+        /// <summary>
+        /// 맥에서 만든 글의 자모 분리(NFD)를 합칩니다(NFC). 짝이 안 맞는 서로게이트 같은 잘못된 글자가 있으면 .NET Framework의 <c>Normalize</c>는
+        /// ArgumentException을 던지고 게임의 Mono는 던지지 않습니다(<c>AuditRound103Tests</c>). 두 런타임이 같게 움직이도록 원문을 돌려줍니다.
+        /// </summary>
+        public static string Compose(string text)
+        {
+            try
+            {
+                return text == null ? null : text.Normalize(NormalizationForm.FormC);
+            }
+            catch (ArgumentException)
+            {
+                return text;
+            }
+        }
+
         public static string DecodeWithName(byte[] bytes, out string encodingName)
         {
             encodingName = Utf8Name;

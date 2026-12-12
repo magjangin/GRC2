@@ -133,7 +133,7 @@ namespace GRC2.Parsers
                         var m = TitleHeaderRegex.Match(trimmed);
                         if (m.Success)
                         {
-                            string val = m.Groups[1].Value.Trim().Normalize(System.Text.NormalizationForm.FormC);
+                            string val = TextFileDecoder.Compose(m.Groups[1].Value.Trim());
                             if (!string.IsNullOrEmpty(val))
                             {
                                 title = val;
@@ -148,7 +148,7 @@ namespace GRC2.Parsers
                         var m = ArtistHeaderRegex.Match(trimmed);
                         if (m.Success)
                         {
-                            string val = m.Groups[1].Value.Trim().Normalize(System.Text.NormalizationForm.FormC);
+                            string val = TextFileDecoder.Compose(m.Groups[1].Value.Trim());
                             if (!string.IsNullOrEmpty(val))
                             {
                                 artist = val;
