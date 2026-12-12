@@ -42,6 +42,10 @@ namespace GRC2.Parsers
         private static readonly Regex DifficultyNumberRegex =
             new Regex(@"^#?(easy|normal|hard|expert)(?>\s*[:=：]\s*|\s+)([0-9]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
+        /// <summary>구분자 없이 난이도 이름으로 시작하는 줄(<c>expert 하</c>). 숫자가 아니어서 쓰지 못한 것을 알리는 데만 씁니다.</summary>
+        private static readonly Regex DifficultyKeyRegex =
+            new Regex(@"^#?(easy|normal|hard|expert)\s+\S+$", RegexOptions.IgnoreCase);
+
         private static Regex CreditPattern(string keys)
         {
             return new Regex(@"^#?(" + keys + @")(?>\s*[:=：]\s*|\s+)(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -63,6 +67,7 @@ namespace GRC2.Parsers
                 string text = ReadFileText(filePath);
                 var songInfo = ParseText(text);
 
+                LogIgnoredLines(filePath, songInfo.IgnoredLines);
                 LogParsedSummary(songInfo);
                 return songInfo;
             }
@@ -172,6 +177,9 @@ namespace GRC2.Parsers
                 }
                 songInfo.Difficulties = difficulties;
                 ModLog.Verbose($"[SongInfoParser] 난이도 목록: {string.Join(", ", songInfo.Difficulties)}");
+                // "난이도 : 10"은 레벨을 적은 것으로 보이지만 이 칸은 난이도 이름 목록이라 화면에 나오지 않습니다.
+                if (difficulties.Exists(CharacterNames.IsNumericToken))
+                    AddIgnoredLine(songInfo, trimmedLine);
                 return;
             }
 
@@ -183,16 +191,67 @@ namespace GRC2.Parsers
                 return;
             }
 
-            var difficultyNumberMatch = DifficultyNumberRegex.Match(trimmedLine);
-            if (difficultyNumberMatch.Success)
+            var difficultyNumberMatch = DifficultyNumberRegex.Match(ToAsciiDigits(trimmedLine));
+            if (difficultyNumberMatch.Success &&
+                int.TryParse(difficultyNumberMatch.Groups[2].Value, out int difficultyNumber))
             {
-                var difficultyName = difficultyNumberMatch.Groups[1].Value.Trim().ToLowerInvariant();
-                if (int.TryParse(difficultyNumberMatch.Groups[2].Value.Trim(), out int difficultyNumber))
-                {
-                    songInfo.DifficultyNumbers[difficultyName] = difficultyNumber;
-                    ModLog.Verbose($"[SongInfoParser] 난이도 숫자 매핑: {difficultyName} = {difficultyNumber}");
-                }
+                var difficultyName = difficultyNumberMatch.Groups[1].Value.ToLowerInvariant();
+                songInfo.DifficultyNumbers[difficultyName] = difficultyNumber;
+                ModLog.Verbose($"[SongInfoParser] 난이도 숫자 매핑: {difficultyName} = {difficultyNumber}");
+                return;
             }
+
+            if (LooksLikeSetting(trimmedLine))
+                AddIgnoredLine(songInfo, trimmedLine);
+        }
+
+        private static void AddIgnoredLine(SongInfo songInfo, string line)
+        {
+            if (songInfo.IgnoredLines == null)
+                songInfo.IgnoredLines = new List<string>();
+            songInfo.IgnoredLines.Add(line);
+        }
+
+        /// <summary>일본어 입력기로 친 전각 숫자(０~９)를 보통 숫자로 바꿉니다. 없으면 같은 문자열을 돌려줍니다.</summary>
+        private static string ToAsciiDigits(string line)
+        {
+            int at = 0;
+            while (at < line.Length && (line[at] < '０' || line[at] > '９'))
+                at++;
+            if (at == line.Length)
+                return line;
+
+            var chars = line.ToCharArray();
+            for (int i = at; i < chars.Length; i++)
+            {
+                if (chars[i] >= '０' && chars[i] <= '９')
+                    chars[i] = (char)(chars[i] - '０' + '0');
+            }
+            return new string(chars);
+        }
+
+        /// <summary>
+        /// 어떤 규칙에도 걸리지 않은 줄이 "키 = 값"으로 적은 것인지 봅니다(G4). 값이 빈 줄(양식에서 비워 둔 칸), 구분자가 없는 문장,
+        /// 주소(<c>https://…</c>)는 일부러 적은 것이 아니므로 알리지 않습니다.
+        /// </summary>
+        private static bool LooksLikeSetting(string line)
+        {
+            int separator = line.IndexOfAny(KeyValueSeparators);
+            if (separator < 0)
+                return DifficultyKeyRegex.IsMatch(line);
+            return separator > 0 &&
+                   separator < line.Length - 1 &&
+                   string.CompareOrdinal(line, separator, "://", 0, 3) != 0;
+        }
+
+        private static void LogIgnoredLines(string filePath, List<string> ignored)
+        {
+            if (ignored == null)
+                return;
+            string name = Path.GetFileName(Path.GetDirectoryName(filePath)) + "/" + Path.GetFileName(filePath);
+            string examples = string.Join(" | ", ignored.GetRange(0, Math.Min(3, ignored.Count)).ToArray());
+            MelonLogger.Warning($"[SongInfoParser] {name}에서 쓰지 못한 줄 {ignored.Count}개: {examples}. " +
+                "키 이름이 맞는지, 난이도가 숫자인지(예: expert = 10) 확인하세요. 메모라면 줄 앞에 //를 붙이면 됩니다.");
         }
 
         private static void LogParsedSummary(SongInfo songInfo)

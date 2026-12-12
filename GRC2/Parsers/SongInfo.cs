@@ -42,5 +42,8 @@ namespace GRC2.Parsers
 
         public List<string> Difficulties { get; set; } = new List<string>();
         public Dictionary<string, int> DifficultyNumbers { get; set; } = new Dictionary<string, int>();
+
+        /// <summary>키와 값이 있는데 쓰지 못한 줄(모르는 키, 숫자가 아닌 난이도, 알려진_문제 G4). 없으면 null입니다.</summary>
+        public List<string> IgnoredLines { get; internal set; }
     }
 }
