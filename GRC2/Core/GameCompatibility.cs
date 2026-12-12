@@ -665,6 +665,17 @@ namespace GRC2.Core
                 _hookFailures.Add(description);
         }
 
+        private static readonly List<string> _hookNotes = new List<string>();
+
+        /// <summary>훅은 걸렸지만 검증 빌드와 다른 점(예: 오버로드가 생겨 인자로 골라 건 훅, R45). 시작 점검이 참고로 남깁니다.</summary>
+        public static IReadOnlyList<string> HookNotes => _hookNotes;
+
+        public static void RecordHookNote(string description)
+        {
+            if (!string.IsNullOrEmpty(description) && !_hookNotes.Contains(description))
+                _hookNotes.Add(description);
+        }
+
         /// <summary>빌드 설정(Build Settings)에 들어 있는 씬 이름 목록. 읽지 못하면 빈 목록.</summary>
         private static List<string> ReadBuildSceneNames()
         {
@@ -715,6 +726,11 @@ namespace GRC2.Core
             {
                 foreach (var failure in _hookFailures)
                     Problem(true, $"[호환성] 훅 적용 실패: {failure} - 이 기능이 꺼졌습니다(대상 메서드 이름·시그니처 변경 의심, HOOK_MAP.md).");
+                foreach (var note in _hookNotes)
+                {
+                    MelonLogger.Warning($"[호환성] {note}.");
+                    report.AddNote(note);
+                }
             });
 
             RunStep("패치된 메서드 수", () =>

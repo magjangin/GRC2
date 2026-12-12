@@ -117,7 +117,7 @@ namespace GRC2.Harmony
                 var methods = new List<MethodBase>();
                 foreach (var name in CreditByGetter.Keys)
                 {
-                    var method = AccessTools.Method(typeof(MusicData), name);
+                    var method = Helpers.GameMethodResolver.Resolve(typeof(MusicData), name);
                     if (method == null)
                     {
                         // 게임 업데이트로 이름이 바뀌면 크레딧이 원본 값으로 돌아갑니다. 조용히 빠지지 않게 알립니다(I3).

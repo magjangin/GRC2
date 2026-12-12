@@ -20,7 +20,7 @@
   ```
   - `GamePath` 덮어쓰기는 `-p:GamePath=…` 또는 `$env:GRC2_GAME_PATH`로 지정한다.
 - **게임 Mono 확인(2026-12-12 v0.9.82, R44):** `dotnet test`가 `tools\GameMonoHost`(net8.0)를 같이 빌드해 게임 폴더의 Mono 엔진에서 JIT·Harmony 패치 적용·차트 변환·단위 테스트 전체를 돌린다
-  (`AuditRound103Tests`, 약 15초, 게임을 켜지 않음·소리 없음). 게임이 켜져 있어도 된다. 이것만 돌리려면 `dotnet test "GRC2.Tests\GRC2.Tests.csproj" --filter AuditRound103Tests`.
+  (`AuditRound103Tests`·`AuditRound104Tests`, 약 20초, 게임을 켜지 않음·소리 없음). 104차부터는 게임 DLL 사본을 고친 "가상 업데이트"로 업데이트 내성도 시험한다(`GRC2_UPDATE_SWEEP=full`이면 참조 전부). 게임이 켜져 있어도 된다. 이것만 돌리려면 `dotnet test "GRC2.Tests\GRC2.Tests.csproj" --filter AuditRound103Tests`.
 - **빌드/배포 스크립트:** `build_debug.bat`, `build_release.bat`, `test_debug.bat`(테스트 전에 `tools\check_game_version.ps1`로 설치본 버전을 먼저 비교, 다르면 경고만)
 - **게임 버전 점검만:**
   ```powershell
