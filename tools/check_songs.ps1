@@ -1,5 +1,5 @@
 ﻿# 커스텀 곡 폴더(hwa)를 게임을 켜지 않고 점검합니다(2026-12-07, 45차 감사, T1).
-# 곡을 넣고 게임을 켰다가 "노트가 점점 밀림"(BGM이 48kHz가 아님, 알려진_문제 B1)이나 "제목이 깨짐"(info.txt가 UTF-8이 아님, G2)을
+# 곡을 넣고 게임을 켰다가 "노트가 점점 밀림"(BGM이 48kHz가 아님, 알려진_문제 B1)이나 "제목이 깨짐"(info.txt 인코딩, G2)을
 # 플레이 중에야 알던 것을 미리 잡습니다. 모드가 고르는 파일(BGM은 C3 규칙, BMS·BGA·이미지는 이름순 첫 파일)을 같은 규칙으로 보여 줍니다.
 #
 # 사용: powershell -NoProfile -ExecutionPolicy Bypass -File tools\check_songs.ps1 [-GamePath "다른 설치 경로"]
@@ -108,11 +108,22 @@ function Test-ImageSignature([string]$path) {
 }
 
 $strictUtf8 = New-Object System.Text.UTF8Encoding($false, $true)
-function Test-Utf8Text([string]$path) {
-    $bytes = [System.IO.File]::ReadAllBytes($path)
+function Test-Utf8Text([byte[]]$bytes) {
     if ($bytes.Length -ge 2 -and (($bytes[0] -eq 0xFF -and $bytes[1] -eq 0xFE) -or ($bytes[0] -eq 0xFE -and $bytes[1] -eq 0xFF))) { return $true }
     $offset = if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) { 3 } else { 0 }
     try { [void]$strictUtf8.GetString($bytes, $offset, $bytes.Length - $offset); return $true } catch { return $false }
+}
+
+# UTF-8이 아닌 txt를 모드가 어떻게 읽는지(CP949·Shift-JIS 자동 판별, 2026-12-12 105차 감사, G2). 판정을 옮겨 적지 않고 모드 소스를 그대로 컴파일해 씁니다.
+# 컴파일에 1초쯤 걸려 그런 파일이 있을 때만 합니다.
+function Read-LegacyText([byte[]]$bytes) {
+    if (-not ('GRC2.Helpers.TextFileDecoder' -as [type])) {
+        Add-Type -Path (Join-Path $PSScriptRoot '..\GRC2\Helpers\TextFileDecoder.cs')
+    }
+    $encodingName = ''
+    $text = [GRC2.Helpers.TextFileDecoder]::DecodeWithName($bytes, [ref]$encodingName)
+    $firstLine = @($text -split "\r\n|\r|\n" | Where-Object { $_.Trim() })[0]
+    return @{ Readable = [GRC2.Helpers.TextFileDecoder]::IsReadable($encodingName); Encoding = $encodingName; FirstLine = "$firstLine".Trim() }
 }
 
 $folders = @(Get-ChildItem $hwa -Directory | Where-Object { $_.Name -ine 'fonts' })
@@ -154,8 +165,16 @@ foreach ($album in $albums) {
     if ($image -and -not (Test-ImageSignature $image.FullName)) {
         $notes.Add("이미지 $($image.Name)이(가) PNG/JPG가 아닙니다(깨졌거나 다른 형식) - 커스텀 아트워크 대신 템플릿 곡의 그림이 나옵니다(R36)")
     }
-    if ($txt -and -not (Test-Utf8Text $txt.FullName)) {
-        $problems.Add("$($txt.Name)이(가) UTF-8이 아닙니다(ANSI/CP949·Shift-JIS로 저장된 듯) - 제목·작곡가가 깨집니다. 메모장에서 인코딩 UTF-8로 다시 저장하세요(G2).")
+    if ($txt) {
+        $textBytes = [System.IO.File]::ReadAllBytes($txt.FullName)
+        if (-not (Test-Utf8Text $textBytes)) {
+            $legacy = Read-LegacyText $textBytes
+            if ($legacy.Readable) {
+                $notes.Add("$($txt.Name)은(는) UTF-8이 아니라 $($legacy.Encoding)로 읽습니다(첫 줄: $($legacy.FirstLine)). 글자가 이상하면 메모장에서 인코딩 UTF-8로 다시 저장하세요(G2)")
+            } else {
+                $problems.Add("$($txt.Name)의 글자가 깨져 있습니다(UTF-8·CP949·Shift-JIS 모두 아님) - 제목·작곡가가 깨집니다. 메모장에서 인코딩 UTF-8로 다시 저장하세요(G2).")
+            }
+        }
     }
 
     $chosen = @()

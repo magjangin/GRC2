@@ -10,7 +10,7 @@ GRC2는 GUNVOLT RECORDS Cychronicle에 커스텀 차트, BGM, BGA, 아트워크,
 - [현재 훅 맵](GRC%20리드미/maintenance/HOOK_MAP.md)
 - [게임 업데이트 대응 가이드](GRC%20리드미/maintenance/업데이트_대응_가이드.md): 스팀 업데이트 뒤 무엇이 깨졌는지 찾는 절차
 - [알려진 문제](GRC%20리드미/maintenance/알려진_문제.md): 아직 고치지 않은 문제. 게임을 새로 설치하거나 PC를 옮기기 전에 A절을 먼저 확인하세요.
-- [차트 작성 규칙](GRC%20리드미/bms/BMS_파싱_및_변환_로직_가이드.md): BMS 채널·노트 값, BGM은 48kHz, `info.txt`는 UTF-8
+- [차트 작성 규칙](GRC%20리드미/bms/BMS_파싱_및_변환_로직_가이드.md): BMS 채널·노트 값, BGM은 48kHz, `info.txt`는 UTF-8 권장
 - [Harmony 레이어 README](GRC2/Harmony/README.md)
 
 정리 전 문서나 이전에 생성된 메모는 [GRC 리드미/archive](GRC%20리드미/archive)에 보관되어 있습니다. 이 문서들은 현재 기준 문서가 아니라 과거 맥락을 확인하는 용도로 참고하세요.
@@ -22,7 +22,7 @@ GRC2는 GUNVOLT RECORDS Cychronicle에 커스텀 차트, BGM, BGA, 아트워크,
 | 위치 | 용도 |
 | --- | --- |
 | `Mods\GRC2.dll` | 모드 본체 |
-| `hwa\<곡 폴더>\` | 곡 하나: `*.bms`, `info.txt`(UTF-8), BGM(`.ogg/.mp3/.wav`, 48kHz), 아트워크(`.png/.jpg`), BGA(`.mp4`) |
+| `hwa\<곡 폴더>\` | 곡 하나: `*.bms`, `info.txt`(UTF-8 권장, 메모장 ANSI·Shift-JIS도 읽음), BGM(`.ogg/.mp3/.wav`, 48kHz), 아트워크(`.png/.jpg`), BGA(`.mp4`) |
 | `hwa\fonts\` | (선택) 게임 폰트에 없는 글자를 그릴 폰트(`.ttf/.otf/.ttc`). 이 폴더 → 모드 내장 해바라기체 Light → 윈도우 폰트(YaHei·JhengHei·Yu Gothic·맑은 고딕) 순으로 씁니다. 곡 폴더로 스캔하지 않습니다. |
 | `savecustomkey\config.txt` | AutoPlay·판정바·BlockSave 등 설정. 고치면 다음 플레이부터 적용. `VerboseLog=1`이면 곡·노트별 상세 로그를 남깁니다(기본 0). |
 
@@ -30,7 +30,7 @@ GRC2는 GUNVOLT RECORDS Cychronicle에 커스텀 차트, BGM, BGA, 아트워크,
   같은 키가 여러 번 있으면 마지막 값을 쓰고 경고합니다. 이전 버전이 만든 파일이라 새 키가 빠져 있으면 그 키는 기본값을 쓰고 로그로 알려 줍니다.
   모든 키와 설명이 든 새 파일이 필요하면 `config.txt`를 지우고 게임을 켜세요.
 - **곡 점검:** 곡을 넣은 뒤 `powershell -NoProfile -ExecutionPolicy Bypass -File tools\check_songs.ps1`을 돌리면 게임을 켜지 않고 곡마다 쓰일 파일과
-  BGM 샘플레이트를 보여 주고, 48kHz가 아닌 BGM(노트가 점점 밀림)이나 UTF-8이 아닌 `info.txt`(제목이 깨짐)를 알려 줍니다(v0.9.24). 플레이 중에도 48kHz가 아니면 화면 위쪽에 경고가 뜹니다.
+  BGM 샘플레이트를 보여 주고, 48kHz가 아닌 BGM(노트가 점점 밀림)이나 글자가 깨진 `info.txt`를 알려 줍니다(v0.9.24). 플레이 중에도 48kHz가 아니면 화면 위쪽에 경고가 뜹니다.
 - **곡 수:** 약 7,900곡까지(MusicID 54~7999, 게임 예약 값 제외, 외부 맵 파일 없이 메모리에서 자동 배정). 예전 상한은 458곡이었습니다.
 - **곡 추가·수정:** 게임을 켠 채 `hwa`에 곡을 넣거나 `info.txt`·BMS·아트워크를 고치면, 곡 선택 화면에 다시 들어올 때 반영됩니다.
 - **긴 곡 제목:** 곡 선택 화면에서 선택한 곡의 제목이 칸보다 길면 옆으로 흘러가며 끝까지 보여 줍니다.
@@ -42,7 +42,7 @@ GRC2는 GUNVOLT RECORDS Cychronicle에 커스텀 차트, BGM, BGA, 아트워크,
 
 - 메인 모드 소스: `GRC2/`
 - 테스트: `GRC2.Tests/`
-- `bin/obj`를 제외한 현재 관리 C# 소스: `GRC2` 84개, `GRC2.Tests` 92개
+- `bin/obj`를 제외한 현재 관리 C# 소스: `GRC2` 84개, `GRC2.Tests` 93개
 - SDK 스타일 프로젝트 규칙에 따라 `GRC2/` 및 `GRC2.Tests/` 하위의 `.cs` 소스는 자동으로 컴파일에 포함됩니다.
 - 현재 훅 소유 구조는 [GRC 리드미/maintenance/HOOK_MAP.md](GRC%20리드미/maintenance/HOOK_MAP.md)에 정리되어 있습니다.
 
@@ -54,7 +54,7 @@ GRC2는 GUNVOLT RECORDS Cychronicle에 커스텀 차트, BGM, BGA, 아트워크,
 dotnet test GRC2.sln --logger "console;verbosity=normal"
 ```
 
-또는 `test_debug.bat`을 실행하거나 아래처럼 테스트 프로젝트를 직접 지정하세요(2026-12-12 v0.9.83 기준, 실제 차트·곡 폴더 골든 테스트 포함). 설치된 게임이 검증 빌드와 같은지는 `tools\check_game_version.ps1`로 게임을 켜지 않고 확인합니다.
+또는 `test_debug.bat`을 실행하거나 아래처럼 테스트 프로젝트를 직접 지정하세요(2026-12-12 v0.9.84 기준, 실제 차트·곡 폴더 골든 테스트 포함). 설치된 게임이 검증 빌드와 같은지는 `tools\check_game_version.ps1`로 게임을 켜지 않고 확인합니다.
 
 ```powershell
 dotnet test GRC2.Tests\GRC2.Tests.csproj --no-restore --logger "console;verbosity=normal"

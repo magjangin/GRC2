@@ -107,14 +107,16 @@ namespace GRC2.Parsers
 
         private static string ReadFileText(string filePath)
         {
-            // BOM이 있으면 그 인코딩을 따르고, 없으면 UTF-8로 읽습니다.
-            // 예전 주석은 CP949라고 했지만 Unity Mono에서 Encoding.Default는 UTF-8입니다(알려진 문제 G). 그래서 명시합니다.
-            string text = Helpers.TextFileDecoder.Decode(File.ReadAllBytes(filePath), out bool isValidUtf8);
-            if (!isValidUtf8)
+            // BOM이 있으면 그 인코딩을, 없으면 UTF-8·CP949·Shift-JIS 중 맞는 것을 씁니다(TextFileDecoder, G2).
+            string text = Helpers.TextFileDecoder.DecodeWithName(File.ReadAllBytes(filePath), out string encodingName);
+            if (encodingName != Helpers.TextFileDecoder.Utf8Name && encodingName != Helpers.TextFileDecoder.Utf16Name)
             {
-                // 게임에는 CP949·Shift-JIS 디코더(I18N.CJK)가 없어 고쳐 읽을 수 없습니다. 원인을 알 수 있게 알립니다(G2).
-                MelonLogger.Warning($"[SongInfoParser] {Path.GetFileName(Path.GetDirectoryName(filePath))}/{Path.GetFileName(filePath)}이(가) UTF-8이 아닙니다(ANSI/CP949·Shift-JIS로 저장된 듯). " +
-                    "제목·작곡가가 깨져 보이면 메모장에서 '다른 이름으로 저장 → 인코딩 UTF-8'로 다시 저장하세요.");
+                string name = Path.GetFileName(Path.GetDirectoryName(filePath)) + "/" + Path.GetFileName(filePath);
+                const string advice = "메모장에서 '다른 이름으로 저장 → 인코딩 UTF-8'로 다시 저장하세요.";
+                if (Helpers.TextFileDecoder.IsReadable(encodingName))
+                    MelonLogger.Msg($"[SongInfoParser] {name}은(는) UTF-8이 아니라 {encodingName}로 읽었습니다. 제목이 이상하면 {advice}");
+                else
+                    MelonLogger.Warning($"[SongInfoParser] {name}의 글자가 깨져 있습니다(UTF-8·CP949·Shift-JIS 모두 아님). {advice}");
             }
             return text;
         }
