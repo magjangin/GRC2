@@ -26,10 +26,11 @@ namespace GRC2.Tests.GameMono
         internal static readonly string[] ProcessSpawningTestClasses =
         {
             "AuditRound21Tests", "AuditRound25Tests", "AuditRound38Tests", "AuditRound41Tests", "AuditRound42Tests", "AuditRound50Tests",
-            "AuditRound103Tests",
+            "AuditRound103Tests", "AuditRound104Tests",
         };
 
-        /// <summary>인자 형식: <c>모드|출력 파일|입력 파일</c>. 모드는 <c>runtime</c>(런타임 사실·JIT·Harmony·차트 변환) 또는 <c>tests</c>(단위 테스트 전체).</summary>
+        /// <summary>인자 형식: <c>모드|출력 파일|입력 파일</c>. 모드는 <c>runtime</c>(런타임 사실·JIT·Harmony·차트 변환), <c>start</c>(모드 시작 경로의 Harmony 적용만),
+        /// <c>tests</c>(단위 테스트 전체).</summary>
         public static string Run(string argument)
         {
             // xunit은 .NET Standard 1.x용이라 System.Runtime 같은 형식 전달 어셈블리가 필요한데 게임 Managed 폴더에는 없습니다.
@@ -56,6 +57,11 @@ namespace GRC2.Tests.GameMono
             {
                 if (parts[0] == "tests")
                     RunTests(report);
+                else if (parts[0] == "start")
+                {
+                    ApplyPatches(report, typeof(ChartConversionProbe).Assembly);
+                    WriteStartupReport(report, Path.GetDirectoryName(parts[1]));
+                }
                 else
                     RunRuntimeChecks(report, File.ReadAllText(parts[2], Encoding.UTF8).Split('\f'));
             }
@@ -73,6 +79,7 @@ namespace GRC2.Tests.GameMono
         {
             Line(report, "mono", IsGameMono.ToString());
             Line(report, "corlib", typeof(object).Assembly.Location);
+
 
             // 모드가 기대는 런타임 성질. DEFLATE(게임 안 .NET 6)에서는 Normalize가 아무 일도 하지 않는 설정이었습니다.
             Line(report, "nfc", Fact(() => "\u1112\u1161\u11ab\u1100\u1173\u11af \u304b\u3099 e\u0301".Normalize(NormalizationForm.FormC)));
@@ -95,6 +102,26 @@ namespace GRC2.Tests.GameMono
         /// <summary>모드의 모든 메서드를 컴파일해 봅니다. 게임 멤버가 사라졌으면 여기서 MissingMethod/MissingField/TypeLoadException이 납니다.</summary>
         private static void JitEverything(StringBuilder report, Assembly mod)
         {
+            // 시그니처의 게임 형식이 사라진 메서드를 컴파일하면 예외 대신 Mono가 통째로 죽습니다(접근 위반, 104차). 사라진 형식이 있으면 그 이름과
+            // 모드 자신의 참조 점검(R12) 결과만 알리고 컴파일은 하지 않습니다. 형식부터 고치고 다시 돌리면 됩니다.
+            int missingTypes = 0;
+            for (int token = 0x01000001; ; token++)
+            {
+                try { mod.ManifestModule.ResolveType(token); }
+                catch (ArgumentOutOfRangeException) { break; }
+                catch (Exception ex)
+                {
+                    missingTypes++;
+                    Line(report, "jit_fail", "형식 참조 " + token.ToString("x8", CultureInfo.InvariantCulture) + ": " + ex.Message);
+                }
+            }
+            if (missingTypes > 0)
+            {
+                foreach (var failure in GRC2.Helpers.ModReferenceScanner.Scan(mod, GRC2.Helpers.HarmonyPatchClasses.IsPatchClass).Failures)
+                    Line(report, "jit_fail", failure.ToString());
+                return;
+            }
+
             int compiled = 0;
             foreach (Type type in mod.GetTypes())
             {
@@ -124,15 +151,57 @@ namespace GRC2.Tests.GameMono
         /// <summary>모드가 시작할 때 쓰는 경로(<c>SceneDetector.InitializeHarmony</c>) 그대로 패치를 겁니다.</summary>
         private static void ApplyPatches(StringBuilder report, Assembly mod)
         {
+            Line(report, "game_mvid", Assembly.Load("Assembly-CSharp").ManifestModule.ModuleVersionId.ToString());
             Type detector = mod.GetType("GRC2.Core.SceneDetector", true);
             const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Static;
             detector.GetMethod("InitializeHarmony", hidden).Invoke(null, null);
 
             var harmony = (HarmonyLib.Harmony)detector.GetField("_harmonyInstance", hidden).GetValue(null);
             foreach (MethodBase method in harmony.GetPatchedMethods())
+            {
                 Line(report, "patched", method.DeclaringType.Name + "." + method.Name);
+                HarmonyLib.Patches patches = HarmonyLib.Harmony.GetPatchInfo(method);
+                Line(report, "patched_detail", method.DeclaringType.Name + "." + method.Name + "(" + GRC2.Helpers.GameMethodResolver.FormatParameters(method) + ")" +
+                    DescribePatches(" prefix=", patches.Prefixes) + DescribePatches(" postfix=", patches.Postfixes) +
+                    DescribePatches(" transpiler=", patches.Transpilers) + DescribePatches(" finalizer=", patches.Finalizers));
+            }
+            // 걸린 패치 메서드가 컴파일되지 않으면 게임이 그 원본 메서드를 부를 때마다 예외가 납니다. 이런 패치는 애초에 걸리지 않아야 합니다(R12).
+            foreach (MethodBase method in harmony.GetPatchedMethods())
+            {
+                HarmonyLib.Patches patches = HarmonyLib.Harmony.GetPatchInfo(method);
+                foreach (ICollection<HarmonyLib.Patch> group in new ICollection<HarmonyLib.Patch>[] { patches.Prefixes, patches.Postfixes, patches.Finalizers })
+                {
+                    foreach (HarmonyLib.Patch patch in group)
+                    {
+                        try { RuntimeHelpers.PrepareMethod(patch.PatchMethod.MethodHandle); }
+                        catch (Exception ex) { Line(report, "unsafe_patch", patch.PatchMethod.DeclaringType.FullName + ": " + ex.Message); }
+                    }
+                }
+            }
             foreach (string failure in GRC2.Core.GameCompatibility.HookFailures)
                 Line(report, "hook_failure", failure);
+            foreach (string note in GRC2.Core.GameCompatibility.HookNotes)
+                Line(report, "hook_note", note);
+        }
+
+        /// <summary>시작 점검을 돌려 사용자가 보게 될 <c>compat_report.txt</c> 본문을 그대로 옮깁니다(임시 폴더를 게임 폴더로 줌).</summary>
+        private static void WriteStartupReport(StringBuilder report, string gameFolder)
+        {
+            GRC2.Core.GameCompatibility.LogStartupReport(gameFolder);
+            foreach (string path in Directory.GetFiles(gameFolder, "compat_report.txt", SearchOption.AllDirectories))
+            {
+                foreach (string line in File.ReadAllLines(path, Encoding.UTF8))
+                    Line(report, "compat", line);
+            }
+        }
+
+        private static string DescribePatches(string label, ICollection<HarmonyLib.Patch> patches)
+        {
+            var names = new List<string>();
+            foreach (HarmonyLib.Patch patch in patches)
+                names.Add(patch.PatchMethod.DeclaringType.FullName + ":" + patch.priority.ToString(CultureInfo.InvariantCulture));
+            names.Sort(StringComparer.Ordinal);
+            return names.Count == 0 ? "" : label + string.Join("|", names.ToArray());
         }
 
         // ── tests 모드 ──

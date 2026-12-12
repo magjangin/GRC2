@@ -30,8 +30,14 @@ namespace GRC2.Helpers
             public MethodBase Method;
             public string Description;
 
+            /// <summary>
+            /// <see cref="Method"/>가 선언된 형식. <c>Method.DeclaringType</c>을 쓰지 않습니다: 시그니처의 게임 형식이 사라진 메서드는 게임의 Mono에서
+            /// <c>DeclaringType</c>을 읽는 것만으로 TypeLoadException이 납니다(.NET Framework는 안 남, 104차 감사, R45).
+            /// </summary>
+            public Type DeclaringType;
+
             public override string ToString() =>
-                (Method == null ? "(모드 타입 로드)" : $"{Method.DeclaringType?.FullName}.{Method.Name}") + " → " + Description;
+                (Method == null ? "(모드 타입 로드)" : $"{DeclaringType?.FullName ?? "?"}.{Method.Name}") + " → " + Description;
         }
 
         public sealed class Result
@@ -114,6 +120,8 @@ namespace GRC2.Helpers
             public readonly Dictionary<Type, string> BrokenTypes = new Dictionary<Type, string>();
             public readonly HashSet<(int Method, string Problem)> ReportedProblems = new HashSet<(int, string)>();
             public readonly Dictionary<int, MethodBase> MethodsByToken = new Dictionary<int, MethodBase>();
+            /// <summary>메서드 토큰 → 선언 형식. <c>MethodBase.DeclaringType</c>은 Mono에서 던질 수 있어 훑을 때 적어 둡니다(<see cref="Failure.DeclaringType"/>).</summary>
+            public readonly Dictionary<int, Type> DeclaringTypes = new Dictionary<int, Type>();
             public readonly Dictionary<Type, List<MethodBase>> MethodsByType = new Dictionary<Type, List<MethodBase>>();
             public readonly HashSet<int> CountedTokens = new HashSet<int>();
         }
@@ -141,6 +149,7 @@ namespace GRC2.Helpers
                         declared.Add(method);
                         result.ScannedMethods++;
                         ctx.MethodsByToken[method.MetadataToken] = method;
+                        ctx.DeclaringTypes[method.MetadataToken] = type;
                         ScanMethod(ctx, method);
                     }
                     ctx.MethodsByType[type] = declared;
@@ -520,7 +529,8 @@ namespace GRC2.Helpers
                 return; // 같은 메서드가 같은 멤버를 여러 번 써도 한 번만 남깁니다.
             if (method != null && !ctx.BrokenMethods.ContainsKey(key))
                 ctx.BrokenMethods[key] = problem;
-            ctx.Result.Failures.Add(new Failure { Method = method, Description = problem });
+            ctx.DeclaringTypes.TryGetValue(key, out Type declaringType);
+            ctx.Result.Failures.Add(new Failure { Method = method, DeclaringType = declaringType, Description = problem });
         }
 
         private static void AddCallee(Context ctx, MethodBase caller, int calleeToken)
@@ -648,7 +658,7 @@ namespace GRC2.Helpers
                     if (ctx.BrokenMethods.TryGetValue(token, out var problem))
                     {
                         ctx.MethodsByToken.TryGetValue(token, out var brokenMethod);
-                        reason = (brokenMethod == null ? "" : $"{brokenMethod.DeclaringType?.Name}.{brokenMethod.Name}: ") + problem;
+                        reason = (brokenMethod == null ? "" : $"{ctx.DeclaringTypes[token].Name}.{brokenMethod.Name}: ") + problem;
                         break;
                     }
 
@@ -656,7 +666,7 @@ namespace GRC2.Helpers
                         continue;
                     foreach (var callee in callees)
                     {
-                        if (!ctx.MethodsByToken.TryGetValue(callee, out var calleeMethod))
+                        if (!ctx.DeclaringTypes.TryGetValue(callee, out var calleeType))
                         {
                             string missingReason = TryGetBrokenCalleeReason(ctx, callee, outermost);
                             if (missingReason != null)
@@ -667,10 +677,10 @@ namespace GRC2.Helpers
                             continue;
                         }
 
-                        if (calleeMethod.DeclaringType == null || Outermost(calleeMethod.DeclaringType) != outermost)
+                        if (Outermost(calleeType) != outermost)
                             continue;
 
-                        if (TryGetBrokenHierarchyReason(ctx, calleeMethod.DeclaringType, outermost, out var hierarchyReason))
+                        if (TryGetBrokenHierarchyReason(ctx, calleeType, outermost, out var hierarchyReason))
                         {
                             reason = hierarchyReason;
                             break;
