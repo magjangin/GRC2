@@ -194,4 +194,172 @@ namespace GRC2.Tools
             }
         }
     }
+
+    /// <summary>BGM 길이와 BGA 코덱을 파일 구조만 보고 읽습니다(2026-12-12, 114차 감사, T3). 깨진 파일은 예외 없이 "모름"입니다.</summary>
+    public static class MediaInfo
+    {
+        /// <summary>OGG Vorbis·WAV의 길이(초). 모르면 0(MP3는 가변 비트레이트라 머리만으로 알 수 없음).</summary>
+        public static double AudioSeconds(string path)
+        {
+            try
+            {
+                using (FileStream file = File.OpenRead(path))
+                {
+                    string extension = Path.GetExtension(path).ToLowerInvariant();
+                    if (extension == ".ogg") return OggSeconds(file);
+                    if (extension == ".wav") return WavSeconds(file);
+                }
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            return 0;
+        }
+
+        /// <summary>마지막 OGG 페이지의 샘플 위치 / 샘플레이트.</summary>
+        private static double OggSeconds(FileStream file)
+        {
+            byte[] head = Read(file, 0, 4096);
+            int id = IndexOf(head, new byte[] { 0x01, 0x76, 0x6F, 0x72, 0x62, 0x69, 0x73 }, 0);
+            if (id < 0 || id + 16 > head.Length) return 0;
+            int rate = BitConverter.ToInt32(head, id + 12);
+
+            byte[] tail = Read(file, Math.Max(0, file.Length - 70000), 70000);   // 페이지 하나는 65307바이트를 넘지 않음
+            long samples = 0;
+            for (int at = IndexOf(tail, new byte[] { 0x4F, 0x67, 0x67, 0x53 }, 0); at >= 0 && at + 14 <= tail.Length;
+                 at = IndexOf(tail, new byte[] { 0x4F, 0x67, 0x67, 0x53 }, at + 4))
+                samples = Math.Max(samples, BitConverter.ToInt64(tail, at + 6));
+            return rate > 0 ? (double)samples / rate : 0;
+        }
+
+        private static double WavSeconds(FileStream file)
+        {
+            long at = 12;
+            int bytesPerSecond = 0;
+            while (at + 8 <= file.Length)
+            {
+                byte[] chunk = Read(file, at, 24);
+                string name = System.Text.Encoding.ASCII.GetString(chunk, 0, 4);
+                long size = BitConverter.ToUInt32(chunk, 4);
+                if (name == "fmt " && chunk.Length >= 20) bytesPerSecond = BitConverter.ToInt32(chunk, 16);
+                if (name == "data") return bytesPerSecond > 0 ? (double)Math.Min(size, file.Length - at - 8) / bytesPerSecond : 0;
+                at += 8 + size + (size & 1);
+            }
+            return 0;
+        }
+
+        /// <summary>
+        /// mp4의 첫 영상 트랙 코덱(<c>avc1</c> = H.264, <c>hvc1</c>·<c>hev1</c> = H.265, <c>av01</c> = AV1). H.264가 8비트 4:2:0이 아니면
+        /// <c>avc1/프로필 번호</c>. 영상 트랙을 찾지 못하면 빈 문자열입니다.
+        /// </summary>
+        public static string VideoCodec(string path)
+        {
+            try
+            {
+                using (FileStream file = File.OpenRead(path))
+                {
+                    long at = 0;
+                    while (at + 8 <= file.Length)
+                    {
+                        byte[] head = Read(file, at, 16);
+                        long size = BigEndian(head, 0, 4);
+                        int header = 8;
+                        if (size == 1 && head.Length == 16) { size = BigEndian(head, 8, 8); header = 16; }
+                        if (size == 0) size = file.Length - at;
+                        if (size < header) break;
+                        if (TypeAt(head, 4) == "moov")
+                            return size > 64 * 1024 * 1024 ? "" : CodecIn(Read(file, at + header, (int)(size - header)));
+                        at += size;
+                    }
+                }
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            return "";
+        }
+
+        private static string CodecIn(byte[] moov)
+        {
+            foreach (int[] track in Boxes(moov, 0, moov.Length, "trak"))
+            foreach (int[] media in Boxes(moov, track[0], track[1], "mdia"))
+            foreach (int[] info in Boxes(moov, media[0], media[1], "minf"))
+            {
+                if (Boxes(moov, info[0], info[1], "vmhd").Count == 0)
+                    continue;   // 소리·시간 코드 트랙
+                foreach (int[] table in Boxes(moov, info[0], info[1], "stbl"))
+                foreach (int[] description in Boxes(moov, table[0], table[1], "stsd"))
+                {
+                    int entry = description[0] + 8;   // 버전·플래그(4), 개수(4)
+                    if (entry + 8 > description[1])
+                        continue;
+                    string codec = TypeAt(moov, entry + 4);
+                    if (codec == "avc1" || codec == "avc3")
+                    {
+                        // 영상 항목의 고정 부분은 8 + 78바이트. avcC의 둘째 바이트가 프로필(66·77·88·100 = 8비트 4:2:0).
+                        foreach (int[] config in Boxes(moov, entry + 86, description[1], "avcC"))
+                        {
+                            if (config[0] + 1 < config[1] && moov[config[0] + 1] > 100)
+                                return codec + "/" + moov[config[0] + 1];
+                        }
+                    }
+                    return codec;
+                }
+            }
+            return "";
+        }
+
+        /// <summary><paramref name="from"/>~<paramref name="to"/>의 자식 상자 중 이름이 같은 것의 내용 범위.</summary>
+        private static List<int[]> Boxes(byte[] data, int from, int to, string type)
+        {
+            List<int[]> found = new List<int[]>();
+            int at = from;
+            while (at + 8 <= to)
+            {
+                long size = BigEndian(data, at, 4);
+                if (size < 8 || size > to - at)
+                    break;
+                if (TypeAt(data, at + 4) == type)
+                    found.Add(new[] { at + 8, at + (int)size });
+                at += (int)size;
+            }
+            return found;
+        }
+
+        private static string TypeAt(byte[] data, int at)
+        {
+            return at + 4 <= data.Length ? System.Text.Encoding.ASCII.GetString(data, at, 4) : "";
+        }
+
+        private static long BigEndian(byte[] data, int at, int count)
+        {
+            long value = 0;
+            for (int i = 0; i < count; i++)
+                value = (value << 8) | data[at + i];
+            return value;
+        }
+
+        private static byte[] Read(FileStream file, long at, int count)
+        {
+            file.Position = at;
+            byte[] buffer = new byte[(int)Math.Max(0, Math.Min(count, file.Length - at))];
+            int read = 0;
+            while (read < buffer.Length)
+            {
+                int n = file.Read(buffer, read, buffer.Length - read);
+                if (n <= 0) break;
+                read += n;
+            }
+            return buffer;
+        }
+
+        private static int IndexOf(byte[] data, byte[] pattern, int from)
+        {
+            for (int i = from; i <= data.Length - pattern.Length; i++)
+            {
+                int j = 0;
+                while (j < pattern.Length && data[i + j] == pattern[j]) j++;
+                if (j == pattern.Length) return i;
+            }
+            return -1;
+        }
+    }
 }
