@@ -164,7 +164,8 @@ namespace GRC2.Core
                 if (!removed)
                     return;
 
-                File.WriteAllLines(cfgPath, cleaned);
+                // 다른 모드의 설정도 든 파일이라 쓰다 끊겨도 잘리지 않게 한 번에 바꿉니다(119차, R48).
+                Helpers.AtomicFile.WriteAllLines(cfgPath, cleaned, new System.Text.UTF8Encoding(false));
                 MelonLogger.Msg($"[MusicID] MelonPreferences.cfg에서 레거시 [{LegacyPreferencesCategory}] 섹션을 정리했습니다.");
             }
             catch (Exception ex)
