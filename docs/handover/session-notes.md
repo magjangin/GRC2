@@ -11,7 +11,7 @@
 ### 7.1 상시 메모 (작업 전에 읽을 것)
 
 - 작업 전 `tools\check_game_version.ps1`로(또는 [environment-and-hooks.md](environment-and-hooks.md) 1절의 Build ID와 현재 설치본 `.acf`의 `buildid`를 직접) 비교한다. 2026-11-24 기준 Build ID·MVID·MelonLoader 0.7.3·Unity 2021.3.31f1 모두 같음(이후 `release.ps1`이 릴리스마다 다시 확인 — 2026-12-10 v0.9.64까지 "기준 빌드와 같습니다", 다르면 `-Publish`가 멈춤). 다르면 **[업데이트_대응_가이드.md](../../GRC%20리드미/maintenance/업데이트_대응_가이드.md)** 순서를 따른다(테스트 → 훅 시그니처 확인 → 기준 빌드 갱신).
-- `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-12 111차 감사 후 게임 PC 기준 817개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
+- `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-12 112차 감사 후 게임 PC 기준 821개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
 - 릴리즈: `GRC2/Properties/AssemblyInfo.cs`(AssemblyVersion·AssemblyFileVersion·MelonInfo)와 `CHANGELOG.md` 최상단 `## [버전]`을 같이 올리고 main에 머지한 뒤 `.\tools\release.ps1 -Publish -Deploy`(게시 + `hwa` 사본 `Mods\` 배포·해시 확인, 게임이 꺼져 있어야 함, [build-and-release.md](build-and-release.md)). 첨부는 `GRC2.dll` 하나. **`gh release create`를 직접 부르지 않는다** — 86~100차(v0.9.65~v0.9.79)는 직접 게시해 노트에 SHA256·검증 빌드가 빠지고 `hwa` 사본에는 v0.9.64가 남았다(101차에서 발견·배포, `check_game_version.ps1`이 이제 `[주의]`로 알림). 버전 표기(AGENTS.md·README.md·environment-and-hooks.md 타임라인·CHANGELOG·아래 7.2 맨 위 항목)는 `AuditRound40Tests`가 AssemblyInfo와 같은지 검사한다.
 - **다음 인게임 확인 목록(2026-12-06~10 연속 감사 32~85차, v0.9.11~v0.9.64 — 모두 빌드·테스트·게시·`hwa` 사본 배포까지만 했고 게임은 켜지 않았다):**
   ① 시작 로그 `[호환성] 점검 통과 (필드 51개, 상수 37개, 씬 7개, …)`와 `패치된 게임 메서드 47개`(숫자는 위 테스트 줄이 최신) ② 커스텀 곡을 결과 화면까지 —
@@ -31,6 +31,7 @@
 
 ### 7.2 회차별 기록 (최신이 위)
 
+- **2026-12-12 v0.9.91(112차 감사): 곡 점검에 차트 검사 추가** `check_songs.ps1`이 차트 내용은 전혀 보지 않아, 파서가 내는 경고(E1~E11)를 차트 만드는 사람이 게임 로그를 열어야 볼 수 있었다. `tools/ChartCheck.cs`가 모드 DLL을 바이트로 불러 `BmsParser.ParseBmsFile`과 `BmsNoteConverter`를 그대로 부르고, MelonLogger의 경고·오류 콜백으로 문장을 받는다(판정을 스크립트에 옮겨 적지 않음). 사용자 곡 5개는 경고 없음(노트 349·224·558·358·484개). 빌드(경고 0)·테스트(게임 Mono 포함)·게시·배포, **인게임 실행은 안 했다**(모드 코드 변경 없음).
 - **2026-12-12 v0.9.90(111차 감사): 게임 쪽 내용이 바뀐 훅을 이름으로 알림** 업데이트 가이드에 적혀 있던 한계("대상은 있는데 본문이 바뀐 경우는 못 잡음")를 해결했다. 훅 대상 47개의 IL을 이름 기준으로 요약한 지문(`MethodFingerprint`)을 `HookedMethodBodies.Tested`에 저장하고, MVID가 다를 때만 시작 점검이 비교한다. 코루틴은 상태 기계 `MoveNext`까지 본다. **새 게임 빌드를 검증하면** `AuditRound111Tests.Tested_MatchesTheGame`이 출력하는 표로 바꿀 것. 훅이 부르는 다른 게임 메서드의 변화는 보지 않는다. 빌드(경고 0)·테스트(게임 Mono 포함)·게시·배포, **인게임 실행은 안 했다.**
 - **2026-12-12 v0.9.89(110차 감사): 패치 하나가 실패해도 모드 시작이 멈추지 않음** 가상 업데이트(R45)를 `FieldContracts` 51개(이름·형식)와 `ConstantContracts` 37개로 넓혔더니 139가지 중 17가지(모두 필드 형식 변경)에서 모드 시작이 통째로 멈췄다. `PatchAll` 실패 → `UnpatchSelf`가 같은 메서드를 다시 컴파일하다 또 던지는 경로였다. `PatchAll`을 없애고 `PatchTypesOneByOne`만 쓴다(정상일 때 47개 훅의 대상·종류·우선순위가 같음을 게임 Mono에서 비교). 시험의 형식 변경은 게임 DLL 안의 코드까지 깨뜨리므로 실제 업데이트보다 거칠다. 실제로는 "Harmony가 다시 컴파일하지 못하는 게임 메서드"가 생겼을 때 같은 일이 난다. 빌드(경고 0)·테스트(게임 Mono 포함)·게시·배포, **인게임 실행은 안 했다.**
 - **2026-12-12 v0.9.88(109차 감사): 겹친 정지와 읽지 못한 마디 길이** 108차의 "같은 줄이 두 번 적힌 차트"를 노트 밖으로 넓혀 봤다. BPM 변화와 마디 길이는 뒤의 값이 덮어써 안전했고, 정지만 모두 더해져 그 뒤 노트가 전부 밀렸다(`BmsStops.Build`가 같은 Tick은 마지막만 씀). 읽지 못한 마디 길이는 경고한다(`CollectMeasureLengths`의 `rejected`). 사용자 곡 5개는 정지·마디 길이·변속이 없어 변환 지문이 그대로다. 빌드(경고 0)·테스트(게임 Mono 포함)·게시·배포, **인게임 실행은 안 했다.**
