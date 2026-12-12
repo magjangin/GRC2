@@ -14,6 +14,7 @@ namespace GRC2.Tests
     /// 게임 업데이트 뒤 test_debug.bat만 돌려도 "어느 훅·필드가 깨졌는지" 알 수 있게 하는 계약 테스트입니다.
     /// 참조하는 Assembly-CSharp.dll이 새 게임 버전이면 여기서 먼저 실패합니다.
     /// </summary>
+    [Collection("ModLog 전역 상태")]   // 전역 기록(깨진 아트워크·훅 실패)을 바꿈: 병렬로 돌면 다른 테스트의 개수 단언과 겹침(130차)
     public class GameCompatibilityTests
     {
         static GameCompatibilityTests()

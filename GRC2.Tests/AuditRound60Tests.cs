@@ -10,6 +10,7 @@ namespace GRC2.Tests
     /// 60차 감사(2026-12-09, v0.9.39): 커스텀 아트워크 읽기(<c>CustomAssetManager</c>)(R36).
     /// 해석하지 못한 이미지는 파일을 고칠 때까지 다시 읽지 않아, 깨진 이미지가 있는 곡을 오갈 때마다 디스크 읽기·디코딩·경고가 되풀이되지 않습니다.
     /// </summary>
+    [Collection("ModLog 전역 상태")]   // 전역 기록(깨진 아트워크·훅 실패)을 바꿈: 병렬로 돌면 다른 테스트의 개수 단언과 겹침(130차)
     public class AuditRound60Tests : IDisposable
     {
         private readonly string _temp;
