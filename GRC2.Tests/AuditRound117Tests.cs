@@ -54,7 +54,7 @@ namespace GRC2.Tests
                 {
                     Assert.Equal(int.Parse(match.Groups[1].Value), measure);
                     Assert.Equal(int.Parse(match.Groups[2].Value), channel);
-                    Assert.Equal(match.Length, BmsParser.MeasureHeaderLength);
+                    Assert.Equal(BmsParser.MeasureHeaderLength, match.Length);
                 }
             }
         }
