@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using GRC2.Core;
@@ -39,13 +40,16 @@ namespace GRC2.Tests
 
         /// <summary>
         /// 시간 재기 모드가 동작하는지 봅니다. 시간 자체는 컴퓨터마다 달라 판정하지 않습니다. 환경 변수 <c>GRC2_PERF</c>에 hwa 폴더를 넣으면
-        /// 그 폴더로 재고, 결과를 <c>dist/game-mono-perf.txt</c>에 씁니다(docs/handover/build-and-release.md).
+        /// 그 폴더로 재고, <c>GRC2_PERF_SONGS</c>에 곡 수를 넣으면 그만큼 곡을 만들어 잽니다(122차, 곡이 많을 때의 비례 확인).
+        /// 둘 중 하나가 있으면 결과를 <c>dist/game-mono-perf.txt</c>에 씁니다(docs/handover/build-and-release.md).
         /// </summary>
         [Fact]
         public void GameMono_PerfModeReportsTimings()
         {
             string requested = Environment.GetEnvironmentVariable("GRC2_PERF");
-            string temp = requested == null ? MakeSongs(6) : null;
+            int.TryParse(Environment.GetEnvironmentVariable("GRC2_PERF_SONGS"), NumberStyles.None, CultureInfo.InvariantCulture, out int songCount);
+            bool writeReport = requested != null || songCount > 0;
+            string temp = requested == null ? (songCount > 0 ? MakeRealisticSongs(songCount) : MakeSongs(6)) : null;
             try
             {
                 string hwa = requested ?? temp;
@@ -55,15 +59,17 @@ namespace GRC2.Tests
                 string[] lines = report["perf"].ToArray();
                 Assert.Contains(lines, l => l.StartsWith("곡 스캔(모두 새로) | 처음 ", StringComparison.Ordinal) && l.Contains("| 다음 "));
                 Assert.Contains(lines, l => l.StartsWith("차트 1 변환(노트 240개) | ", StringComparison.Ordinal));
-                if (requested == null)
+                if (!writeReport)
                 {
                     Assert.Equal("7", report["songs"].Single());   // 곡 6개 + hwa 폴더 자신
                 }
                 else
                 {
+                    string source = requested != null ? "폴더 " + requested : "만든 곡 " + songCount + "개";
                     string dist = Path.Combine(TestSourceHelper.FindRepoRoot(), "dist");
                     Directory.CreateDirectory(dist);
-                    File.WriteAllLines(Path.Combine(dist, "game-mono-perf.txt"), lines);
+                    File.WriteAllLines(Path.Combine(dist, "game-mono-perf.txt"),
+                        new[] { "# " + source + " (스캔한 폴더 " + report["songs"].Single() + "개, hwa 폴더 자신 포함)" }.Concat(lines));
                 }
             }
             finally
@@ -97,6 +103,28 @@ namespace GRC2.Tests
         {
             const string digits = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
             return new string(new[] { digits[value / 36], digits[value % 36] });
+        }
+
+        /// <summary>
+        /// 실제 곡과 같은 파일 구성(info.txt 여러 줄·BMS·BGM·아트워크)의 곡 <paramref name="count"/>개(122차). 만든 뒤 모든 파일을 한 번 읽어 둡니다.
+        /// 막 만든 파일은 처음 열 때 백신 검사가 붙어, 곡 400개 "곡 스캔(모두 새로)"의 처음 값이 1381 ms로 재졌습니다(다시 재면 165 ms).
+        /// 실제 게임은 오래된 파일을 읽으므로 그 값은 측정 잡음입니다.
+        /// </summary>
+        internal static string MakeRealisticSongs(int count)
+        {
+            string root = Path.Combine(Path.GetTempPath(), "grc2-perf-" + Guid.NewGuid().ToString("N"));
+            for (int i = 0; i < count; i++)
+            {
+                string song = Path.Combine(root, "곡 " + i.ToString("000", CultureInfo.InvariantCulture));
+                Directory.CreateDirectory(song);
+                File.WriteAllText(Path.Combine(song, "info.txt"), "제목: 곡 " + i + "\n아티스트: 테스트 " + (i % 7) + "\n캐릭터: 룩시아\n난이도: 노멀 " + (i % 12 + 1) + "\n");
+                File.WriteAllText(Path.Combine(song, "hwa2.bms"), "#BPM 150\n#TITLE t\n#00111:01000100\n#00212:0100\n");
+                File.WriteAllBytes(Path.Combine(song, "music.ogg"), new byte[64]);
+                File.WriteAllBytes(Path.Combine(song, "jacket.png"), new byte[64]);
+            }
+            foreach (string file in Directory.GetFiles(root, "*", SearchOption.AllDirectories))
+                File.ReadAllBytes(file);
+            return root;
         }
 
         private static string MakeSongs(int count)
