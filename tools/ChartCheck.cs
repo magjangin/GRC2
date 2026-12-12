@@ -8,7 +8,7 @@ using System.Reflection.Emit;
 namespace GRC2.Tools
 {
     /// <summary>
-    /// 게임을 켜지 않고 차트를 모드 DLL로 읽어 봅니다(2026-12-12, 112차 감사, T2). <c>check_songs.ps1</c>이 Add-Type으로 컴파일하므로
+    /// 게임을 켜지 않고 차트와 곡 정보를 모드 DLL로 읽어 봅니다(2026-12-12, 112차 감사, T2). <c>check_songs.ps1</c>이 Add-Type으로 컴파일하므로
     /// C# 5 문법만 쓰고, 모드·게임 형식은 리플렉션으로만 다룹니다.
     ///
     /// 판정을 옮겨 적지 않고 모드의 파서·변환기를 그대로 부릅니다. 결과는 모드가 로그에 남기는 경고·오류입니다.
@@ -20,6 +20,8 @@ namespace GRC2.Tools
 
         private readonly MethodInfo _parse;
         private readonly MethodInfo _convert;
+        private readonly MethodInfo _parseInfo;
+        private readonly MethodInfo _resolveCharacter;
         private readonly FieldOrProperty _time;
         private readonly FieldOrProperty _duration;
 
@@ -34,6 +36,9 @@ namespace GRC2.Tools
 
         /// <summary>마지막 노트(홀드·페어리는 끝)의 시각(초).</summary>
         public double LastSeconds { get; private set; }
+
+        /// <summary>마지막 <see cref="RunSongInfo"/>의 제목과 난이도 숫자(easy/normal/hard/expert, 없으면 -).</summary>
+        public string SongSummary { get; private set; }
 
         /// <param name="modDll">모드 DLL. 파일을 잠그지 않도록 바이트로 읽습니다.</param>
         /// <param name="libraryFolders">게임·MelonLoader DLL이 있는 폴더.</param>
@@ -58,6 +63,9 @@ namespace GRC2.Tools
 
             _parse = mod.GetType("GRC2.Parsers.BmsParser", true).GetMethod("ParseBmsFile", Any);
             _convert = mod.GetType("GRC2.Converters.BmsNoteConverter", true).GetMethod("ConvertBmsNotesToNoteCreateData", Any);
+            _parseInfo = mod.GetType("GRC2.Parsers.SongInfoParser", true).GetMethod("ParseTxtFile", Any);
+            Type scrollHooks = mod.GetType("GRC2.Harmony.MusicScrollViewHooks");
+            _resolveCharacter = scrollHooks == null ? null : scrollHooks.GetMethod("TryResolveCharacter", Any);
             Type note = _parse.ReturnType.GetGenericArguments()[0];
             _time = new FieldOrProperty(note, "Time");
             _duration = new FieldOrProperty(note, "Duration");
@@ -87,6 +95,39 @@ namespace GRC2.Tools
                 if (Errors[i].Length == 0)
                     Errors.RemoveAt(i);
             }
+        }
+
+        /// <summary>곡 정보 파일을 모드의 파서로 읽어 <see cref="SongSummary"/>와, 쓰지 못한 줄·모르는 캐릭터(<see cref="Warnings"/>)를 채웁니다.</summary>
+        public void RunSongInfo(string txtPath)
+        {
+            object info = _parseInfo.Invoke(null, new object[] { txtPath });
+            Warnings.Clear();   // 인코딩 안내는 check_songs.ps1이 따로 합니다
+            Errors.Clear();
+
+            IDictionary levels = (IDictionary)Read(info, "DifficultyNumbers");
+            string[] shown = Array.ConvertAll(new[] { "easy", "normal", "hard", "expert" },
+                delegate (string key) { return levels.Contains(key) ? levels[key].ToString() : "-"; });
+            SongSummary = "\"" + Read(info, "Title") + "\", 난이도 " + string.Join("/", shown);
+
+            IEnumerable ignored = (IEnumerable)Read(info, "IgnoredLines");   // v0.9.92 이전 DLL에는 없음
+            if (ignored != null)
+            {
+                foreach (object line in ignored)
+                    Warnings.Add("쓰지 못한 줄: " + line);
+            }
+
+            string character = Read(info, "Character") as string;
+            if (!string.IsNullOrEmpty(character) && _resolveCharacter != null &&
+                !(bool)_resolveCharacter.Invoke(null, new object[] { character, null }))
+            {
+                Warnings.Add("캐릭터 '" + character + "'을(를) 알 수 없어 템플릿 곡의 캐릭터가 나옵니다(쓸 수 있는 값: 르호, 로로, 룩시아)");
+            }
+        }
+
+        private static object Read(object target, string property)
+        {
+            PropertyInfo info = target.GetType().GetProperty(property, Any);
+            return info == null ? null : info.GetValue(target, null);
         }
 
         /// <summary>"[BmsParser] 경로: " 앞머리와 콘솔 꾸밈(═, 이모지)을 뺍니다.</summary>
