@@ -741,10 +741,12 @@ namespace GRC2.Core
                 string trimmedPath = string.IsNullOrEmpty(albumFolderPath)
                     ? albumFolderPath
                     : albumFolderPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                // 폴더 이름은 info.txt·BMS 제목이 없을 때 곡 제목이 됩니다. macOS에서 압축한 곡은 이름이 자소 분리(NFD)라
+                // "ㅎㅏㄴㄱㅡㄹ"처럼 나오므로 info.txt·BMS 헤더와 같이 합쳐 둡니다(127차 감사, 알려진_문제 G5). 경로(키)는 그대로 둡니다.
                 var albumInfo = new AlbumInfo
                 {
                     AlbumFolderPath = trimmedPath,
-                    AlbumName = Path.GetFileName(trimmedPath)
+                    AlbumName = Helpers.TextFileDecoder.Compose(Path.GetFileName(trimmedPath))
                 };
 
                 if (!TryPopulateAlbumFiles(albumInfo, knownFileNames))
