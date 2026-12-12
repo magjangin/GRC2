@@ -41,12 +41,20 @@ namespace GRC2.Harmony
         /// <summary>원본 미리듣기 소스를 음소거하기 직전의 양수 볼륨입니다. 커스텀 미리듣기가 옵션 음량과 크게 어긋나지 않게 맞추는 데 씁니다(I2).</summary>
         public static float LastPreviewVolume { get; private set; } = 1f;
 
+        /// <summary>
+        /// 원본 미리듣기 소스가 소리를 보내던 믹서 그룹(116차 감사, 알려진_문제 D3). 게임은 미리듣기를
+        /// <c>sSoundManager2D.requestLoopPlay(clip, MixerGroupID.BGM_SUB)</c>로 틀어 마스터(기본 0.23)·BGM 옵션 음량을 믹서에서 적용합니다.
+        /// 커스텀 미리듣기 소스도 같은 그룹으로 보내야 그 음량을 따릅니다. 아직 못 봤으면 null(예전처럼 믹서 없이 재생).
+        /// </summary>
+        public static UnityEngine.Audio.AudioMixerGroup LastPreviewMixerGroup { get; private set; }
+
         public static void StopPreviewAndAmbient(
             cMusicSelectSceneUIUpdater updater)
         {
             try
             {
                 GetUpdaterSources(updater, out AudioSource preview, out AudioSource ambient);
+                RememberMixerGroup(preview);
                 if (preview != null && TrySanitizePositiveVolume(preview.volume, out float previewVolume))
                 {
                     LastPreviewVolume = previewVolume;
@@ -235,6 +243,23 @@ namespace GRC2.Harmony
             // volume/clip은 정상인데 영구 무음이 됩니다. Stop() + volume=0 + clip=null
             // 만으로 우리 쪽 무음 처리는 충분합니다.
             source.clip = null;
+        }
+
+        /// <summary>미리듣기 소스의 믹서 그룹을 기억합니다. 소스·그룹이 없으면 이전 값을 둡니다(다음 곡 선택에서 다시 봄).</summary>
+        private static void RememberMixerGroup(AudioSource preview)
+        {
+            try
+            {
+                if (preview == null)
+                    return;
+                var group = preview.outputAudioMixerGroup;
+                if (group != null)
+                    LastPreviewMixerGroup = group;
+            }
+            catch (Exception ex)
+            {
+                ModLog.WarningThrottled("preview-mixer-group", $"[PreviewAudioManager] 미리듣기 믹서 그룹 읽기 실패: {ex.Message}", ex);
+            }
         }
 
         private static void GetUpdaterSources(
