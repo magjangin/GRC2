@@ -219,6 +219,16 @@ foreach ($album in $albums) {
     if ($txtCount -gt 1 -and $txt.Name -ine 'info.txt') {
         $notes.Add("txt가 ${txtCount}개인데 info.txt가 없어 이름순 첫 파일 $($txt.Name)을(를) 곡 정보로 씁니다 - 곡 정보 파일 이름을 info.txt로 바꾸세요(G3)")
     }
+    $infoText = ''
+    if ($txt -and $chartCheck) {
+        try {
+            $chartCheck.RunSongInfo($txt.FullName)
+            $infoText = "($($chartCheck.SongSummary))"
+            foreach ($w in $chartCheck.Warnings) { $notes.Add("$($txt.Name): $w") }
+        } catch {
+            $notes.Add("$($txt.Name)을(를) 점검하지 못함: $($_.Exception.GetBaseException().Message)")
+        }
+    }
     if ($txt) {
         $textBytes = [System.IO.File]::ReadAllBytes($txt.FullName)
         if (-not (Test-Utf8Text $textBytes)) {
@@ -236,7 +246,7 @@ foreach ($album in $albums) {
     if ($bgm) { $chosen += "BGM $($bgm.Name)$(if ($rate) { " ${rate}Hz" })" }
     if ($bga) { $chosen += "BGA $($bga.Name)" }
     if ($image) { $chosen += "이미지 $($image.Name)" }
-    if ($txt) { $chosen += "정보 $($txt.Name)" }
+    if ($txt) { $chosen += "정보 $($txt.Name)$infoText" }
     $tag = if ($problems.Count -gt 0) { '[문제]' } else { '[정상]' }
     Write-Host "$tag $($album.Label): $($chosen -join ', ')"
     foreach ($p in $problems) { Write-Host "       - $p" }
@@ -244,7 +254,7 @@ foreach ($album in $albums) {
     $problemCount += $problems.Count
 }
 
-if ($chartSkip) { Write-Host "차트 내용은 점검하지 않았습니다($chartSkip)" }
+if ($chartSkip) { Write-Host "차트·곡 정보의 내용은 점검하지 않았습니다($chartSkip)" }
 Write-Host "곡 ${songCount}개, 문제 ${problemCount}건 ($hwa)"
 if ($problemCount -gt 0) { exit 1 }
 exit 0
