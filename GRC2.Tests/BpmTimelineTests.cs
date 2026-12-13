@@ -34,6 +34,15 @@ namespace GRC2.Tests
         }
 
         [Fact]
+        public void RedundantSameBpmChanges_UseConstantFormulaFastPath()
+        {
+            var changes = new List<BpmChange> { Change(0f, 150f), Change(4f, 150f), Change(12.5f, 150f) };
+            var timeline = new BpmTimeline(60f / 150f, changes);
+            Assert.False(timeline.HasVariableBpm);
+            AssertSameAsReference(150f, changes, new[] { 0f, 1f, 4f, 12.5f, 30f });
+        }
+
+        [Fact]
         public void ChangesAtZero_Duplicates_AndBoundaries_MatchReference()
         {
             var changes = new List<BpmChange>

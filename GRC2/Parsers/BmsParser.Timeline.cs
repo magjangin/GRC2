@@ -406,10 +406,10 @@ namespace GRC2.Parsers
             if (float.IsNaN(tick) || tick <= 0f)
                 return 0f;
 
-            // BPM 변화가 없는 경우
-            if (sortedBpmChanges == null || sortedBpmChanges.Count == 0)
+            // 실제 BPM 변화가 없는 경우(목록이 비어 있거나 기본 BPM과 동일한 값만 반복) → 기존 고정 공식 직행
+            if (!BpmTimeline.HasEffectiveBpmChange(baseFreq, sortedBpmChanges))
             {
-                // tick은 measure 단위이므로 1 measure = 4 beats를 곱해야 함
+                // tick은 measure 단위이므로 1 measure = 4 beats를 곱해야 함 (tick * 240 / baseBpm)
                 return tick * 4f * baseFreq;
             }
 
