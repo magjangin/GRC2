@@ -19,11 +19,37 @@ namespace GRC2.Parsers
         private readonly float[] _lastTickAfter;
         private readonly float[] _freqAfter;
 
+        /// <summary>실제 BPM 변경이 감지되었는지 여부. false면 기존 고정 BPM 공식(tick * 4 * baseFreq)을 직접 사용한다.</summary>
+        public bool HasVariableBpm => _changeTicks.Length > 0;
+
+        /// <summary>변속 목록에 기본 BPM과 다른 유효 변속이 하나라도 있는지 확인한다.</summary>
+        internal static bool HasEffectiveBpmChange(float baseFreq, IReadOnlyList<BpmChange> sortedBpmChanges)
+        {
+            if (sortedBpmChanges == null || sortedBpmChanges.Count == 0)
+                return false;
+
+            for (int i = 0; i < sortedBpmChanges.Count; i++)
+            {
+                if (sortedBpmChanges[i].Freq != baseFreq)
+                    return true;
+            }
+            return false;
+        }
+
         /// <param name="sortedBpmChanges">Tick 오름차순(같은 Tick은 원래 순서 유지)으로 정렬된 변화 목록.</param>
         public BpmTimeline(float baseFreq, IReadOnlyList<BpmChange> sortedBpmChanges)
         {
             _baseFreq = baseFreq;
-            int count = sortedBpmChanges?.Count ?? 0;
+            if (!HasEffectiveBpmChange(baseFreq, sortedBpmChanges))
+            {
+                _changeTicks = System.Array.Empty<float>();
+                _timeAfter = System.Array.Empty<float>();
+                _lastTickAfter = System.Array.Empty<float>();
+                _freqAfter = System.Array.Empty<float>();
+                return;
+            }
+
+            int count = sortedBpmChanges.Count;
             _changeTicks = new float[count];
             _timeAfter = new float[count];
             _lastTickAfter = new float[count];
