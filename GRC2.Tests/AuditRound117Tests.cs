@@ -70,7 +70,9 @@ namespace GRC2.Tests
         [Fact]
         public void BmsParser_NoLongerRunsRegexPerMeasureLine()
         {
-            string source = TestSourceHelper.StripComments(File.ReadAllText(Path.Combine(TestSourceHelper.FindRepoRoot(), "GRC2", "Parsers", "BmsParser.cs")));
+            string parsersDir = Path.Combine(TestSourceHelper.FindRepoRoot(), "GRC2", "Parsers");
+            string source = TestSourceHelper.StripComments(string.Join("\n",
+                Array.ConvertAll(Directory.GetFiles(parsersDir, "BmsParser*.cs"), File.ReadAllText)));
             Assert.DoesNotContain("MeasureRegex", source);
             Assert.Equal(2, Regex.Matches(source, "TryReadMeasureHeader\\(trimmed").Count);
         }

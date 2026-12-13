@@ -221,7 +221,8 @@ namespace GRC2.Tests
             Assert.Contains("NoteSampleTime.DescribeSampleRateMismatch(audioClip.frequency)", source);
             Assert.Contains("GameHud.ShowWarning(sampleRateWarning", source);
 
-            string scene = File.ReadAllText(Path.Combine(TestSourceHelper.FindRepoRoot(), "GRC2", "Core", "SceneDetector.cs"));
+            string coreDir = Path.Combine(TestSourceHelper.FindRepoRoot(), "GRC2", "Core");
+            string scene = string.Join("\n", Directory.GetFiles(coreDir, "SceneDetector*.cs").Select(File.ReadAllText));
             int reset = scene.IndexOf("GameHud.Reset();", StringComparison.Ordinal);
             int inject = scene.IndexOf("BgmBgaInjector.StartInjection(isPlayScene: true);", StringComparison.Ordinal);
             Assert.True(reset >= 0 && inject > reset, "플레이 씬에서 HUD 초기화가 BGM 주입보다 먼저여야 경고가 남습니다.");
