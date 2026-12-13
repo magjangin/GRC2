@@ -91,7 +91,13 @@ namespace GRC2.Tests
         {
             string root = Path.Combine(TestSourceHelper.FindRepoRoot(), "GRC2");
             string[] folders = { "Harmony", "Injectors", "Core" };
-            string[] exempt = { "GameCompatibility.cs", "CompatReport.cs", "AlbumManager.cs", "ResultScreenDiagnostics.cs" };
+            string[] exempt =
+            {
+                "GameCompatibility.cs", "GameCompatibility.Contracts.cs", "GameCompatibility.Report.cs",
+                "CompatReport.cs",
+                "AlbumManager.cs", "AlbumManager.Scanning.cs", "AlbumManager.FolderReader.cs",
+                "ResultScreenDiagnostics.cs"
+            };
             var exMessage = new Regex(@"\bex\.Message\b");
             var offenders = folders
                 .SelectMany(f => Directory.GetFiles(Path.Combine(root, f), "*.cs", SearchOption.AllDirectories))
