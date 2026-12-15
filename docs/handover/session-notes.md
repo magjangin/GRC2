@@ -29,6 +29,7 @@
 - **다음 할 일(L2, 결과 화면 □):** TMP는 `麦`·`盖`를 fallback(msyh)으로 그렸다고 답하는데 화면은 속이 빈 □. 패딩 비율 불일치는 번들 대조로 배제했다(알려진_문제 L2). `savecustomkey/config.txt`에 `VerboseLog=1`을 켜고 커스텀 곡을 결과 화면까지 플레이하면 `[결과 화면 진단]` 줄과 `UserData/GRC2/result_screen_last.png`가 남는다(v0.8.4부터 `VerboseLog=1` 게이트) → 원인을 고치고 `ResultScreenDiagnostics`와 `ResultSceneUpdaterPatch`의 호출 한 줄을 지운다. 게임 자동 조작은 사용자가 PC를 쓰지 않을 때만(`um win drive … idle`로 확인) 한다 — 2026-11-25 세션은 사용자가 PC 사용 중이라 하지 않았다.
 - 인게임 UI 조사는 `H:\source\repos\UnityInfoMCP`의 `UnityInfoBridge.MelonLoader.Mono.dll`(Release_MelonLoader_Mono, 포트 16001)을 게임 `Mods\`에 잠깐 넣어 했다(빌드는 저장소 복사본 + 루트 `version.txt` 필요). 확인이 끝나면 반드시 빼 둔다(2026-12-02 제거함 — 이 DLL은 게임이 켜진 채 지워졌지만, `GRC2.dll` 교체는 게임이 잠가서 종료 후에만 됐다).
 - **게임 번들 읽기:** 파이썬 `UnityPy`(1.25)가 설치돼 있다. `GUNVOLT_RECORDS_Cychronicle_Data/StreamingAssets/aa/StandaloneWindows64/*.bundle`(이름은 해시, `aa/catalog.json`에 에셋 경로)에서 머티리얼·TMP 폰트 값을 읽을 수 있다. 폰트·머티리얼은 `81978c783b97bfbe671ae062636ab25b.bundle`에 있었다(2026-11-25).
+- **커스텀 캐릭터(2026-12-15, 계획만):** 캐릭터 3D 모델 교체를 시작하면 [custom-character.md](custom-character.md)부터 읽는다. 모델 추출본·구조 JSON은 레포 밖 로컬 폴더(게임 원본이라 커밋 안 함)에 있고, 다시 뽑는 도구는 `tools/character/`에 있다. 아직 모드 코드와 인게임 확인은 없다.
 - 2026-11-18 외부 MusicID 맵 제거: `UserData/GRC2/musicid_map.txt`, `savecustomkey/musicid_map.txt`, `MelonPreferences.cfg`의 `[GRC2_MusicID]`를 모두 쓰지 않고 시작할 때 자동으로 지운다. 배정은 메모리(`_sessionMap`)에서만 수행한다.
 
 ### 7.2 회차별 기록 (최신이 위)
