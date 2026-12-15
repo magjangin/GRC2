@@ -37,6 +37,7 @@ namespace GRC2.Tests
                 "Decompiled-outline/README.md",
                 "GRC2/Harmony/README.md",
                 "docs/handover/build-and-release.md",
+                "docs/handover/custom-character.md",
                 "docs/handover/environment-and-hooks.md",
                 "docs/handover/rationale.md",
             };
