@@ -37,6 +37,7 @@ build_debug.bat   # 또는 build_release.bat / test_debug.bat
 | 빌드·배포·릴리스 | [build-and-release.md](docs/handover/build-and-release.md) | `GamePath` 덮어쓰기, 스크립트(`build_*.bat`, `test_debug.bat`, `check_game_version.ps1`, `check_songs.ps1`, `release.ps1`), 게임 Mono 확인(`tools/GameMonoHost`), `.dll` 규칙 |
 | 설계 의도·우회 | [rationale.md](docs/handover/rationale.md) | 스팀/DLC 우회, 세이브, BGA/BGM, 폰트 fallback, MusicID, `GameCompatibility`·최적화 |
 | 실패 이력 | [dead-ends.md](docs/handover/dead-ends.md) | 금지 패턴, Harmony/IL/리소스·빌드 트러블슈팅 |
+| 커스텀 캐릭터(계획) | [custom-character.md](docs/handover/custom-character.md) | 캐릭터 3D 모델 추출·Blender 도구(`tools/character/`)와 막혔던 것, 로딩 코드·프리팹 구조·뼈대·표정·흔들림·재질, 모델 교체 방법 A/B (아직 모드 코드·인게임 검증 없음) |
 | 감사·다음 작업 | [session-notes.md](docs/handover/session-notes.md) | 7.1 상시 메모(작업 전 확인·테스트 수·릴리스), 7.2 회차별 기록(최신이 위), 7.3 옛 인게임 확인 범위 — 버전·수치는 `AuditRound40Tests`가 코드와 대조 |
 | 업데이트·아키텍처 | [업데이트_대응_가이드.md](GRC%20리드미/maintenance/업데이트_대응_가이드.md) · [README.md](GRC%20리드미/README.md) | [아키텍처](GRC%20리드미/architecture/게임_아키텍처_개요.md) · [코드분석](GRC%20리드미/architecture/게임_코드_분석.md) · [클래스](GRC%20리드미/architecture/게임_클래스_구조.md) · [플로우](GRC%20리드미/architecture/게임_플로우_및_메서드.md) · [씬관리](GRC%20리드미/architecture/씬_관리_및_라이프사이클.md) · [HOOK_MAP](GRC%20리드미/maintenance/HOOK_MAP.md) · [알려진문제](GRC%20리드미/maintenance/알려진_문제.md) |
 | 레거시 참고 | [README_legacy.md](GRC%20리드미/archive/README_legacy.md) | [리플렉션·필드](GRC%20리드미/archive/리플렉션_및_필드_접근_시스템.md) · [비유·수식](GRC%20리드미/archive/비유와_수학공식_가이드.md) · [성능분석](GRC%20리드미/archive/성능_분석_및_최적화_권장사항.md) |
