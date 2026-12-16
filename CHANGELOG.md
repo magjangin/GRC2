@@ -4,6 +4,16 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.10.15] - 2026-12-16
+
+### `IlReader`·`MethodFingerprint`·`TextFileDecoder`·`VerboseLogHandler` 방어 및 최적화 (146차 감사)
+- **안정성:** `IlReader.TryRead`에 `il == null`·음수 `pos` 방어를 추가하고, `MethodFingerprint.FindChanged`/`Mix`/`DropCompilerNumbers`에 null 입력·`DeclaringType == null` 방어를 보강했습니다. `VerboseLogHandler.AppendFormatted`에서 `alignment == int.MinValue`일 때 `Math.Abs` 오버플로를 방지하고 `alignment == 0` 빠른 경로를 추가했습니다.
+- **성능:** `TextFileDecoder.Compose`에 순수 ASCII 문자열 빠른 경로를 추가해 `Normalize(FormC)` 호출을 건너뛰도록 개선했습니다(C# 5 호환 유지).
+- **테스트:** `AuditRound146Tests` 4개.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 1020개 통과(게임 Mono 전체 실행 포함). **인게임 실행은 하지 않았습니다.**
+
 ## [0.10.14] - 2026-12-16
 
 ### `GameMethodResolver` `System.Linq` 제거 및 null/빈 이름 방어 (145차 감사)

@@ -60,6 +60,12 @@ namespace GRC2.Helpers
                 : value?.ToString();
             text = text ?? string.Empty;
 
+            if (alignment == 0 || alignment == int.MinValue)
+            {
+                _builder.Append(text);
+                return;
+            }
+
             int pad = Math.Abs(alignment) - text.Length;
             if (pad > 0 && alignment > 0)
                 _builder.Append(' ', pad);
