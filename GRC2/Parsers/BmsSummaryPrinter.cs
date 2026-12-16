@@ -64,7 +64,7 @@ namespace GRC2.Parsers
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[BmsParser] 파싱 결과 요약 출력 중 오류: {ex.Message}");
+                Helpers.ModLog.Warning($"[BmsParser] 파싱 결과 요약 출력 중 오류: {ex.Message}", ex);
             }
         }
 

@@ -11,7 +11,7 @@
 ### 7.1 상시 메모 (작업 전에 읽을 것)
 
 - 작업 전 `tools\check_game_version.ps1`로(또는 [environment-and-hooks.md](environment-and-hooks.md) 1절의 Build ID와 현재 설치본 `.acf`의 `buildid`를 직접) 비교한다. 2026-11-24 기준 Build ID·MVID·MelonLoader 0.7.3·Unity 2021.3.31f1 모두 같음(이후 `release.ps1`이 릴리스마다 다시 확인 — 2026-12-12 v0.9.109까지 "기준 빌드와 같습니다", 다르면 `-Publish`가 멈춤). 다르면 **[업데이트_대응_가이드.md](../../GRC%20리드미/maintenance/업데이트_대응_가이드.md)** 순서를 따른다(테스트 → 훅 시그니처 확인 → 기준 빌드 갱신).
-- `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-16 135차 감사 후 게임 PC 기준 976개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
+- `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-16 136차 감사 후 게임 PC 기준 980개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
 - 릴리즈: `GRC2/Properties/AssemblyInfo.cs`(AssemblyVersion·AssemblyFileVersion·MelonInfo)와 `CHANGELOG.md` 최상단 `## [버전]`을 같이 올리고 main에 머지한 뒤 `.\tools\release.ps1 -Publish -Deploy`(게시 + `hwa` 사본 `Mods\` 배포·해시 확인, 게임이 꺼져 있어야 함, [build-and-release.md](build-and-release.md)). 첨부는 `GRC2.dll` 하나. **`gh release create`를 직접 부르지 않는다** — 86~100차(v0.9.65~v0.9.79)는 직접 게시해 노트에 SHA256·검증 빌드가 빠지고 `hwa` 사본에는 v0.9.64가 남았다(101차에서 발견·배포, `check_game_version.ps1`이 이제 `[주의]`로 알림). 버전 표기(AGENTS.md·README.md·environment-and-hooks.md 타임라인·CHANGELOG·아래 7.2 맨 위 항목)는 `AuditRound40Tests`가 AssemblyInfo와 같은지 검사한다.
 - **마지막 실기(2026-12-11 21:21, v0.9.64):** 게임을 켜 메인 메뉴까지만 갔다. `verdict=pass`, 패치 47개, `DLC 7개 등록`, 폰트 6/6개, `runtime_issues=0`, 초기화 468ms. **곡 선택 화면부터는 v0.9.1 이후 게임에서 확인한 기록이 없다**(마지막은 2026-12-02, v0.9.0 작업).
 - **게임 없이 확인하는 것(v0.9.82~):** 테스트가 게임 폴더의 Mono에서 모든 메서드 컴파일, 실제 시작 경로의 패치 적용, 파서·설정·차트 변환을 돌리고(`AuditRound103Tests`), 게임 DLL 사본을 고친 가상 업데이트(`AuditRound104Tests`·`AuditRound110Tests`·`AuditRound111Tests`)로 업데이트 내성을 본다.
@@ -33,6 +33,8 @@
 - 2026-11-18 외부 MusicID 맵 제거: `UserData/GRC2/musicid_map.txt`, `savecustomkey/musicid_map.txt`, `MelonPreferences.cfg`의 `[GRC2_MusicID]`를 모두 쓰지 않고 시작할 때 자동으로 지운다. 배정은 메모리(`_sessionMap`)에서만 수행한다.
 
 ### 7.2 회차별 기록 (최신이 위)
+
+- **2026-12-16 v0.10.5(136차 감사): `SongInfoParser` 난이도 키 상수 정규화·경고 조립 최적화 및 `BmsSummaryPrinter` 예외 객체 로깅.** `SongInfoParser`의 난이도 키 소문자 변환(`ToLowerInvariant`)을 `SongInfo.DifficultyKeys` 상수 참조 반환(`CanonicalDifficultyKey`)으로 바꿔 할당을 제거하고, `LogIgnoredLines`의 `GetRange().ToArray()` 이중 할당을 `StringBuilder`로 정리했다. `BmsSummaryPrinter`의 catch 로그도 `ModLog.Warning(..., ex)`로 통일했다. 빌드(경고 0)·테스트(980개, 게임 Mono 포함)·게시·배포, 인게임 실행은 안 했다.
 
 - **2026-12-16 v0.10.4(135차 감사): `HoldNoteProcessor` 빈 홀드 조기 반환, `FairyNoteProcessor` null 가드, `NoteProcessorHelper` 태그 정규화.** 홀드가 없는 차트에서 `HoldNoteProcessor.ProcessHoldEndNotes`가 딕셔너리 3개를 불필요하게 생성하던 경로를 조기 반환으로 막았다. `FairyNoteProcessor.ProcessFairyEndNotes`에 null 원소 조기 스킵을 추가하고 `NoteProcessorHelper.AddEndNoteToConnectNodeArray`의 빈 `processorName`을 기본 태그로 보정했다. 빌드(경고 0)·테스트(976개, 게임 Mono 포함)·게시·배포, 인게임 실행은 안 했다.
 
