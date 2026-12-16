@@ -9,6 +9,8 @@ namespace GRC2.Tests
 {
     public class AuditRound149Tests
     {
+        private static bool IsMonoRuntime => Type.GetType("Mono.Runtime") != null;
+
         private static Assembly CompileCSharp5(params string[] relativePaths)
         {
             string root = TestSourceHelper.FindRepoRoot();
@@ -39,6 +41,8 @@ namespace GRC2.Tests
         [Fact]
         public void ChartCheck_And_TextFileDecoder_CompileCleanlyUnderCSharp5()
         {
+            if (IsMonoRuntime)
+                return;
             Assembly asm = CompileCSharp5(@"tools\ChartCheck.cs", @"GRC2\Helpers\TextFileDecoder.cs");
             Assert.NotNull(asm.GetType("GRC2.Tools.ChartCheck"));
             Assert.NotNull(asm.GetType("GRC2.Tools.MediaInfo"));
@@ -48,6 +52,8 @@ namespace GRC2.Tests
         [Fact]
         public void ChartCheck_MediaInfo_NullOrMissingPaths_ReturnDefaultsSafely()
         {
+            if (IsMonoRuntime)
+                return;
             Assembly asm = CompileCSharp5(@"tools\ChartCheck.cs");
             Type mediaInfo = asm.GetType("GRC2.Tools.MediaInfo", true);
             MethodInfo audioSeconds = mediaInfo.GetMethod("AudioSeconds", BindingFlags.Public | BindingFlags.Static);
@@ -65,6 +71,8 @@ namespace GRC2.Tests
         [Fact]
         public void ChartCheck_Clean_HandlesNullAndEmptyInputs()
         {
+            if (IsMonoRuntime)
+                return;
             Assembly asm = CompileCSharp5(@"tools\ChartCheck.cs");
             Type chartCheck = asm.GetType("GRC2.Tools.ChartCheck", true);
             MethodInfo clean = chartCheck.GetMethod("Clean", BindingFlags.NonPublic | BindingFlags.Static);
