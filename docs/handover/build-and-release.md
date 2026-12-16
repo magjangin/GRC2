@@ -54,6 +54,7 @@
 ## GitHub 릴리스 배포 규칙
 
 - **GitHub 릴리스에 배포할 때는 빌드된 `.dll` 파일 자체를 릴리스 에셋으로 올린다.** zip으로 묶어 올리지 않는다.
+- **버전 번호 정책 (2026-12-16, v0.10.0):** 마지막 패치 번호가 50 이상이 되면 중간 숫자(마이너 버전)를 올리고 패치를 0으로 초기화한다(예: `0.9.109` → `0.10.0`, 향후 `0.10.50` 대신 `0.11.0`). `tools/release.ps1`과 `AuditRound131Tests`가 50 이상을 자동 차단한다.
 - `dist\`에는 이번 버전의 `GRC2.dll`과 노트 초안 하나만 남는다(2026-12-07 v0.9.22, 43차 감사: `release.ps1`이 지난 `release-notes-v*.md`를 지움 — 지난 노트는 GitHub 릴리즈에 있음).
 - 여러 DLL이 필요하면 각 `.dll`을 개별 에셋으로 첨부한다. (2026-12-01 사용자 지시)
 - 릴리스 절차: `GRC2/Properties/AssemblyInfo.cs`(AssemblyVersion·AssemblyFileVersion·MelonInfo)와 `CHANGELOG.md` 최상단 `## [버전]`을 같이 올리고 `main`에 머지한 뒤 `.\tools\release.ps1 -Publish -Deploy` 실행. 첨부는 `GRC2.dll` 하나.
