@@ -4,6 +4,17 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.10.14] - 2026-12-16
+
+### `GameMethodResolver` `System.Linq` 제거 및 null/빈 이름 방어 (145차 감사)
+- **성능·의존성 정리:** `GRC2/` 전체에서 유일하게 남아 있던 `GameMethodResolver`의 `using System.Linq;`를 제거하고 직접 루프로 교체했습니다. `FormatParameters`는 0·1인자 빠른 경로를 추가해 중간 배열·`string.Join` 할당을 없앴고, `Resolve`는 단일 메서드일 때 `FormatParameters` 호출 자체를 건너뜁니다.
+- **안정성:** `GameMethodResolver.FormatParameters`·`Resolve`에 null·빈 이름 방어를 추가했습니다.
+- **회귀 방지:** `GRC2/` 소스 전체에 `using System.Linq;`가 재유입되지 않도록 테스트로 고정했습니다.
+- **테스트:** `AuditRound145Tests` 4개.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 1016개 통과(게임 Mono 전체 실행 포함). **인게임 실행은 하지 않았습니다.**
+
 ## [0.10.13] - 2026-12-16
 
 ### `NoteSwayPatch`·`NoteSpeedChaosPatch` 비유한 방어 및 `MusicScrollViewHooks` 할당 제거 (144차 감사)
