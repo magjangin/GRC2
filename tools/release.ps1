@@ -42,6 +42,10 @@ $logVer = ([regex]::Match((Get-Content -Raw -Encoding UTF8 $changelog), '(?m)^##
 if (-not $asmVer -or $asmVer -ne $fileVer -or $asmVer -ne $melonVer -or $asmVer -ne $logVer) {
     throw "버전 불일치: AssemblyVersion=$asmVer, AssemblyFileVersion=$fileVer, MelonInfo=$melonVer, CHANGELOG=$logVer"
 }
+$parsedVer = [version]$asmVer
+if ($parsedVer.Build -ge 50) {
+    throw "패치 번호($($parsedVer.Build))가 50 이상입니다. 마이너 버전을 올려 $($parsedVer.Major).$($parsedVer.Minor + 1).0 으로 설정하세요."
+}
 $tag = "v$asmVer"
 Write-Host "버전 $asmVer 확인 (AssemblyInfo / MelonInfo / CHANGELOG 일치)"
 
