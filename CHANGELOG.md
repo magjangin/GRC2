@@ -4,6 +4,16 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.10.4] - 2026-12-16
+
+### 프로세서 빈 홀드 조기 반환 및 null·로그 태그 방어 (135차 감사)
+- **성능:** 홀드 노트가 없는 차트에서 `HoldNoteProcessor.ProcessHoldEndNotes`가 3개의 딕셔너리를 불필요하게 생성하지 않도록 조기 반환(`HasAnyHoldStart`)을 추가했습니다.
+- **안정성:** `FairyNoteProcessor.ProcessFairyEndNotes` 루프에 null 원소 조기 건너뛰기를 추가하고, `NoteProcessorHelper.AddEndNoteToConnectNodeArray`의 빈 `processorName`에 기본 태그를 적용했습니다.
+- **테스트:** `AuditRound135Tests` 4개.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 976개 통과(게임 Mono 전체 실행 포함). **인게임 실행은 하지 않았습니다.**
+
 ## [0.10.3] - 2026-12-16
 
 ### `BmsNoteConverter` 후처리 오버플로우 방어 및 할당 최적화 (134차 감사)
