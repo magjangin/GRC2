@@ -4,6 +4,16 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.10.11] - 2026-12-16
+
+### `BgaInjector`·`BgmBgaInjector` 파일·생존·세대 가드 보강 (142차 감사)
+- **안정성:** `BgaInjector.GetBgaFileSizeBytes`에 `!fileInfo.Exists` 조기 반환을 추가하고, `PrepareVideoPlayers` 예외 로그에 `vp.gameObject != null` 가드를 보강했습니다.
+- **동시성·일관성:** `BgmBgaInjector.ResetInjectionState`에서 캐시된 BGA/BGM 경로를 함께 비우고, Windows 경로 비교를 `OrdinalIgnoreCase`로 통일했으며, 코루틴 `yield return` 이후 세대(`generation`) 불일치 시 즉시 종료하도록 보강했습니다.
+- **테스트:** `AuditRound142Tests` 4개.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 1004개 통과(게임 Mono 전체 실행 포함). **인게임 실행은 하지 않았습니다.**
+
 ## [0.10.10] - 2026-12-16
 
 ### `GameHud`·`TextMarquee` 메모리·생존·비유한 가드 보강 (141차 감사)
