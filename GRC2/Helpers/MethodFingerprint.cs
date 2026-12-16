@@ -39,8 +39,12 @@ namespace GRC2.Helpers
         internal static List<string> FindChanged(IEnumerable<MethodBase> methods, IReadOnlyDictionary<string, string> tested)
         {
             var changed = new List<string>();
+            if (methods == null || tested == null)
+                return changed;
             foreach (MethodBase method in methods)
             {
+                if (method == null)
+                    continue;
                 string name = Core.GameCompatibility.FormatPatchedMethod(method);
                 if (tested.TryGetValue(name, out string expected) && Compute(method) != expected)
                     changed.Add(name);
@@ -55,7 +59,7 @@ namespace GRC2.Helpers
             if (il == null)
                 return false;
 
-            Type[] typeArgs = method.DeclaringType.IsGenericType ? method.DeclaringType.GetGenericArguments() : null;
+            Type[] typeArgs = method.DeclaringType != null && method.DeclaringType.IsGenericType ? method.DeclaringType.GetGenericArguments() : null;
             Type[] methodArgs = method.IsGenericMethod ? method.GetGenericArguments() : null;
             MethodBase stateMachine = null;
             int pos = 0;
@@ -67,7 +71,8 @@ namespace GRC2.Helpers
                 {
                     MemberInfo member = method.Module.ResolveMember(BitConverter.ToInt32(il, operand), typeArgs, methodArgs);
                     Mix(ref hash, Describe(member));
-                    if (followStateMachine && op.Value == OpCodes.Newobj.Value && member.DeclaringType.DeclaringType == method.DeclaringType &&
+                    if (followStateMachine && op.Value == OpCodes.Newobj.Value && member.DeclaringType != null &&
+                        member.DeclaringType.DeclaringType == method.DeclaringType &&
                         member.DeclaringType.Name.StartsWith("<" + method.Name + ">d__", StringComparison.Ordinal))
                     {
                         stateMachine = member.DeclaringType.GetMethod("MoveNext", Declared);
@@ -113,7 +118,8 @@ namespace GRC2.Helpers
             return DropCompilerNumbers(text);
         }
 
-        internal static string DropCompilerNumbers(string text) => text.IndexOf('>') < 0 ? text : CompilerNumber.Replace(text, "");
+        internal static string DropCompilerNumbers(string text) =>
+            string.IsNullOrEmpty(text) || text.IndexOf('>') < 0 ? text : CompilerNumber.Replace(text, "");
 
         private static string TypeName(Type type)
         {
