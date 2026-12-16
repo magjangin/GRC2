@@ -126,10 +126,14 @@ namespace GRC2.Core
 
         public string Verdict => ProblemCount == 0 ? "pass" : "problems";
 
+        private static readonly char[] NewlineChars = { '\r', '\n' };
+
         private static string Clean(string value)
         {
             if (string.IsNullOrEmpty(value))
                 return "-";
+            if (value.IndexOfAny(NewlineChars) < 0)
+                return value.Trim();
             return value.Replace("\r\n", " ").Replace('\r', ' ').Replace('\n', ' ').Trim();
         }
 
@@ -138,7 +142,7 @@ namespace GRC2.Core
         /// <summary>파일에 쓸 본문. 줄 끝은 CRLF(메모장으로 열어도 줄이 나뉨).</summary>
         public string Format()
         {
-            var sb = new StringBuilder();
+            var sb = new StringBuilder(2048);
             void Line(string text) => sb.Append(text).Append("\r\n");
 
             Line("# GRC2 시작 호환성 보고서 - 게임을 켤 때마다 덮어씁니다(직전 실행은 " + PreviousFileName + ").");

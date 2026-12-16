@@ -216,9 +216,11 @@ namespace GRC2.Core
         /// <summary>정수 const/static 필드 값을 지금 로드된 게임 어셈블리에서 이름으로 읽습니다. 없으면 null.</summary>
         public static int? RuntimeConstValue(Type owner, string fieldName)
         {
+            if (owner == null || string.IsNullOrEmpty(fieldName))
+                return null;
             try
             {
-                var field = owner?.GetField(fieldName, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+                var field = owner.GetField(fieldName, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
                 if (field == null)
                     return null;
                 return Convert.ToInt32(field.IsLiteral ? field.GetRawConstantValue() : field.GetValue(null));
