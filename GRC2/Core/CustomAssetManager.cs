@@ -145,7 +145,7 @@ namespace GRC2.Core
                 return false;
             }
 
-            if (sprite == null || IsArtworkCacheStale(normalizedPath))
+            if (sprite == null || sprite.texture == null || IsArtworkCacheStale(normalizedPath))
             {
                 EvictCachedArtwork(normalizedPath);
                 sprite = null;
