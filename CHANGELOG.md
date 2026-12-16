@@ -4,6 +4,16 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.10.2] - 2026-12-16
+
+### `BmsOverlaps` 방어·제자리 압축 및 `BmsNoteDataParser` 단일 조회 최적화 (133차 감사)
+- **안정성:** `BmsOverlaps.Remove`에 `null`/빈 목록 가드와 레인 범위(0~2) 밖 값에 의한 비트마스크 시프트 래핑 방어를 추가했습니다.
+- **성능:** `BmsOverlaps.Remove`의 `RemoveAll` 람다를 제자리 압축 루프로 바꿔 델리게이트 할당을 없애고, `BmsNoteDataParser.ParseNoteData`의 `ChannelToLaneMap` 이중 조회를 `TryGetValue` 1회로 줄였습니다.
+- **테스트:** `AuditRound133Tests` 4개.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 968개 통과(게임 Mono 전체 실행 포함). **인게임 실행은 하지 않았습니다.**
+
 ## [0.10.1] - 2026-12-16
 
 ### `BpmTimeline` 비정상 `Freq` 방어 및 `BmsParser.Timeline` 할당 최적화 (132차 감사)
