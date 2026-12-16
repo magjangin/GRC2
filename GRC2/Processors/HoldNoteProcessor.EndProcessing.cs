@@ -23,6 +23,9 @@ namespace GRC2.Processors
             if (noteList == null || holdEndNotes == null || allBmsNotes == null)
                 return;
 
+            if (holdEndNotes.Count == 0 && !HasAnyHoldStart(allBmsNotes))
+                return;
+
             ModLog.Verbose($"[HoldNoteProcessor] 홀드 끝 노트 처리 시작: {holdEndNotes.Count}개");
             ModLog.Verbose($"[HoldNoteProcessor] noteList 개수: {noteList.Count}개");
 
@@ -81,6 +84,17 @@ namespace GRC2.Processors
 
             SafeLogMsg($"[HoldNoteProcessor] 홀드 끝 노트 매칭 완료: 성공={successCount}개, 실패={failCount}개");
             LogRemainingHoldStarts(holdStartMap);
+        }
+
+        private static bool HasAnyHoldStart(List<BmsNote> allBmsNotes)
+        {
+            for (int i = 0; i < allBmsNotes.Count; i++)
+            {
+                var n = allBmsNotes[i];
+                if (n != null && n.Type == NoteType.Hold)
+                    return true;
+            }
+            return false;
         }
 
         private static void LogHoldEndMatchFailure(BmsNote holdEnd, List<BmsNote> allBmsNotes, Dictionary<HoldEndKey, List<(NoteCreateData Note, BmsNote BmsNote)>> holdStartMap)

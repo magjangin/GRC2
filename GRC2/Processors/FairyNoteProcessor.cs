@@ -419,9 +419,11 @@ namespace GRC2.Processors
 
             foreach (var fairyEnd in fairyEndNotes)
             {
+                if (fairyEnd == null)
+                    continue;
                 try
                 {
-                    var startBms = fairyEnd?.StartNote;
+                    var startBms = fairyEnd.StartNote;
                     bool usedFallback = false;
                     if (startBms == null || startBms.Duration <= 0f)
                     {
