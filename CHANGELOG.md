@@ -4,6 +4,17 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.10.18] - 2026-12-16
+
+### 도구·스크립트 감사 및 `tools/ChartCheck.cs` 방어·C# 5 컴파일 검증 (149차 감사)
+- **도구 안정성:** `tools/ChartCheck.cs`의 `Run`/`RunSongInfo`/`Clean`과 `MediaInfo.AudioSeconds`/`VideoCodec`에 null·빈 경로·파일 미존재 방어를 추가했습니다(Windows PowerShell `Add-Type`용 C# 5 문법 엄수).
+- **C# 5 회귀 방지:** `CSharpCodeProvider`로 `tools/ChartCheck.cs`와 `GRC2/Helpers/TextFileDecoder.cs`가 실제 .NET Framework C# 5 컴파일러에서 오류 없이 컴파일됨을 테스트로 고정했습니다.
+- **도구 실측:** `tools/check_songs.ps1`과 `tools/check_game_version.ps1`의 실기 폴더 실행을 검증했습니다.
+- **테스트:** `AuditRound149Tests` 4개.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 1032개 통과(게임 Mono 전체 실행 포함). **인게임 실행은 하지 않았습니다.**
+
 ## [0.10.17] - 2026-12-16
 
 ### 병목·성능 감사 및 `CustomMusicIdAllocator`·`FormatBase36` 최적화 (148차 감사)
