@@ -117,6 +117,12 @@ namespace GRC2.Helpers
         {
             var result = new Result(collectNames);
             var sw = Stopwatch.StartNew();
+            if (assembly == null)
+            {
+                result.UnknownErrors++;
+                result.ElapsedMs = sw.ElapsedMilliseconds;
+                return result;
+            }
             try
             {
                 var ctx = new Context { Module = assembly.ManifestModule, Resolve = resolver ?? DefaultResolver, Result = result };
@@ -157,6 +163,8 @@ namespace GRC2.Helpers
         public static List<Type> GetLoadableTypes(Assembly assembly, Result result = null)
         {
             var list = new List<Type>();
+            if (assembly == null)
+                return list;
             try
             {
                 list.AddRange(assembly.GetTypes());
