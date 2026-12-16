@@ -4,6 +4,16 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.10.8] - 2026-12-16
+
+### `SteamBuildInfo`·`CompatReport`·`GameCompatibility` 최적화 및 방어 (139차 감사)
+- **성능:** `SteamBuildInfo.ParseBuildId`에 정적 `BuildIdRegex` 캐시를 적용하고, `CompatReport.Clean`이 줄바꿈 없는 일반 문자열에서 `Replace`를 건너뛰도록 개선했으며 `Format()`의 `StringBuilder` 초기 용량을 선할당했습니다.
+- **안정성:** `GameCompatibility.RuntimeConstValue`에 `owner == null`·빈 `fieldName` 조기 반환 가드를 추가했습니다.
+- **테스트:** `AuditRound139Tests` 4개.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 992개 통과(게임 Mono 전체 실행 포함). **인게임 실행은 하지 않았습니다.**
+
 ## [0.10.7] - 2026-12-16
 
 ### `CustomKeySettings` 불리언 파싱 할당 제거 및 설정 덧붙이기 원자화 (138차 감사)
