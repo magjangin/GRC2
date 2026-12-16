@@ -4,6 +4,16 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.10.9] - 2026-12-16
+
+### `CustomMusicIdRegistry` 범위 가드 및 아트워크 텍스처 생존 가드 보강 (140차 감사)
+- **안정성:** `CustomMusicIdRegistry.EnsureSaveSlots`가 `0..End` 범위 밖 ID로 세이브 배열을 과도하게 확장하지 않도록 가드를 추가하고, `PlaySceneArtworkInjector`·`CustomAssetManager.TryGetCustomArtwork`에 `sprite.texture == null` 텍스처 생존 검사를 보강했습니다.
+- **성능:** `CustomMusicIdRegistry.CleanupLegacyPreferencesSection`의 `UTF8Encoding` 인스턴스를 정적 필드로 재사용했습니다.
+- **테스트:** `AuditRound140Tests` 4개.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 996개 통과(게임 Mono 전체 실행 포함). **인게임 실행은 하지 않았습니다.**
+
 ## [0.10.8] - 2026-12-16
 
 ### `SteamBuildInfo`·`CompatReport`·`GameCompatibility` 최적화 및 방어 (139차 감사)

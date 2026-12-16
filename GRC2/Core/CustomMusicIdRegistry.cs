@@ -27,6 +27,7 @@ namespace GRC2.Core
     /// </summary>
     public static class CustomMusicIdRegistry
     {
+        private static readonly UTF8Encoding Utf8NoBom = new UTF8Encoding(false);
         private static HashSet<int> _definedValues;
         private static int _start = -1;
         private static Dictionary<string, int> _sessionMap;
@@ -165,7 +166,7 @@ namespace GRC2.Core
                     return;
 
                 // 다른 모드의 설정도 든 파일이라 쓰다 끊겨도 잘리지 않게 한 번에 바꿉니다(119차, R48).
-                Helpers.AtomicFile.WriteAllLines(cfgPath, cleaned, new System.Text.UTF8Encoding(false));
+                Helpers.AtomicFile.WriteAllLines(cfgPath, cleaned, Utf8NoBom);
                 MelonLogger.Msg($"[MusicID] MelonPreferences.cfg에서 레거시 [{LegacyPreferencesCategory}] 섹션을 정리했습니다.");
             }
             catch (Exception ex)
@@ -221,6 +222,8 @@ namespace GRC2.Core
         /// </summary>
         public static void EnsureSaveSlots(int maxId)
         {
+            if (maxId < 0 || maxId > End)
+                return;
             try
             {
                 var director = SingletonMonoBehaviour<sSaveDataDirector>.Instance;
