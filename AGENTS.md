@@ -1,6 +1,6 @@
 # GRC2 — 인수인계 허브 (AGENTS.md)
 
-> **GUNVOLT RECORDS Cychronicle** 커스텀 차트 모드 (v0.9.109, 2026-12-12). BMS·BGM·BGA·아트워크 주입 및 스팀/DLC 우회 (`GRC2.sln`).
+> **GUNVOLT RECORDS Cychronicle** 커스텀 차트 모드 (v0.10.0, 2026-12-16). BMS·BGM·BGA·아트워크 주입 및 스팀/DLC 우회 (`GRC2.sln`).
 
 ## 핵심 환경 & 기준 버전
 
@@ -14,7 +14,7 @@
 2. **필드·상수·씬 계약:** 필드는 `LazyFieldRef<T, F>`(`IsAvailable` 확인, `static readonly FieldRefAccess` 금지) + `FieldContracts`, enum/const는 `RuntimeEnumValue`/`RuntimeConstValue` + `ConstantContracts` 검증. 씬 이름은 `GameSceneNames` 전용(`MusicSelectScene_Hasegawa` → `StartsWith("MusicSelectScene")`).
 3. **안전성·성능:** 문자열 비교는 `Ordinal[IgnoreCase]`, 정규식 숫자는 `[0-9]`만, 대소문자 무시 정규식은 `CultureInvariant`도 함께(125차, 터키어 I). 상세 로그는 `ModLog.Verbose($"...")`(부작용 금지), 반복 경고는 `ModLog.WarningThrottled`, 동시 노트는 `StableSort`. catch의 로그는 예외 객체를 넘긴다(`ModLog.Warning(msg, ex)`·`ErrorLogger.LogException` — 사라진 게임 멤버 예외가 `compat_report.txt`에 남음, 54차).
 4. **우회·세이브·ID:** `SteamAPI.Init` 실패를 `true`로 강제 금지. `BlockSave`는 결과 씬 4필드 복원으로만 좁힘. MusicID(`54~7999`)는 외부 맵 파일 없이 메모리(`_sessionMap`) 배정.
-5. **릴리스 에셋 (2026-12-01):** GitHub 릴리스에는 `.zip` 대신 빌드된 **`.dll` 파일 자체**를 개별 첨부.
+5. **릴리스 에셋 및 버전 정책 (2026-12-01, 2026-12-16):** GitHub 릴리스에는 `.zip` 대신 빌드된 **`.dll` 파일 자체**를 개별 첨부. 패치 번호가 50 이상이 되면 중간 숫자(마이너 버전)를 올린다(예: `0.10.50` 대신 `0.11.0`, `release.ps1`과 `AuditRound131Tests`가 자동 검증).
 6. **문서의 코드 이름·수치 검증 (2026-12-07):** 살아 있는 문서의 `` `형식.멤버` ``는 `AuditRound46Tests`가 모드·게임 어셈블리와 대조하고, 버전·테스트 수·소스 파일 수는 `AuditRound40Tests`·`AuditRound50Tests`가 대조한다. 이름을 바꾸면 문서도 고치고, 지운 이름을 기록할 때는 백틱 없이 쓴다.
 7. **보고서 키·테스트 독립 (2026-12-09):** 새 `RecordRuntimeIssue` 키는 업데이트 가이드의 `[실행 중]` 항목 표에 같이 적는다(`AuditRound63Tests`). 테스트는 클래스 하나만 골라 돌려도 통과해야 한다(해석기는 `TestModuleInitializer`). CRLF 파일은 `sed -i` 대신 Edit 도구로 고친다. 모드의 전역 상태(곡 표·설정·호환성 기록)를 바꾸는 테스트 클래스는 `[Collection("ModLog 전역 상태")]`에 넣는다(병렬 경합, 125·130차 `AuditRound130Tests`).
 
