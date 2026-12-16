@@ -73,7 +73,7 @@ namespace GRC2.Core
         /// </summary>
         internal static void SortByFileName(List<string> filesInOneFolder)
         {
-            if (filesInOneFolder.Count < 2)
+            if (filesInOneFolder == null || filesInOneFolder.Count < 2 || filesInOneFolder[0] == null)
                 return;
             int start = filesInOneFolder[0].LastIndexOfAny(PathSeparators) + 1;
             filesInOneFolder.Sort((a, b) => string.Compare(a, start, b, start, int.MaxValue, StringComparison.OrdinalIgnoreCase));
@@ -190,7 +190,10 @@ namespace GRC2.Core
             var seenKinds = new HashSet<string>(StringComparer.Ordinal);
             foreach (string file in albumInfo.UnsupportedFiles)
             {
-                string kind = UnsupportedSongFileKinds[Path.GetExtension(file)];
+                if (string.IsNullOrEmpty(file))
+                    continue;
+                if (!UnsupportedSongFileKinds.TryGetValue(Path.GetExtension(file), out string kind))
+                    continue;
                 if (!seenKinds.Add(kind) || HasSupportedFileOfKind(albumInfo, kind))
                     continue;
                 result.Add($"{kind} {Path.GetFileName(file)}({AdviceFor(kind)})");
@@ -226,8 +229,9 @@ namespace GRC2.Core
             if (described.Count == 0)
                 return;
             string name = Path.GetFileName(albumFolder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-            _lastUnsupportedWarnings.Add(name + ": " + string.Join(", ", described.ToArray()));
-            SafeLogWarning($"[AlbumManager] '{name}'의 {string.Join(", ", described.ToArray())} — 모드가 읽지 않는 형식이라 " +
+            string joined = string.Join(", ", described);
+            _lastUnsupportedWarnings.Add(name + ": " + joined);
+            SafeLogWarning($"[AlbumManager] '{name}'의 {joined} — 모드가 읽지 않는 형식이라 " +
                 "템플릿 곡의 것이 대신 나옵니다" + (albumInfo.BmsFiles.Count + albumInfo.BgmFiles.Count + albumInfo.BgaFiles.Count + albumInfo.ImageFiles.Count == 0 && string.IsNullOrEmpty(albumInfo.TxtFile)
                     ? "(읽을 수 있는 파일이 하나도 없어 곡 목록에도 나오지 않습니다)." : "."));
         }
