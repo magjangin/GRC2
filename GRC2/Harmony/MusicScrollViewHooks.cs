@@ -104,7 +104,15 @@ namespace GRC2.Harmony
             // 항목이 남아있다면 먼저 제거하고 다시 주입합니다. 중복 항목이 하나라도 있으면
             // 뒤쪽 곡의 스크롤 위치 계산(getNeedsScrollCountUntilID)이 어긋나 엉뚱한 곡이
             // 선택된 채로 화면에 표시됩니다.
-            cellList.RemoveAll(item => item != null && IsCustomMusicId(item.mMusicSelectData.musicID));
+            int writeIdx = 0;
+            for (int readIdx = 0; readIdx < cellList.Count; readIdx++)
+            {
+                var item = cellList[readIdx];
+                if (item == null || !IsCustomMusicId(item.mMusicSelectData.musicID))
+                    cellList[writeIdx++] = item;
+            }
+            if (writeIdx < cellList.Count)
+                cellList.RemoveRange(writeIdx, cellList.Count - writeIdx);
             if (cellList.Count == 0 || cellList[0] == null)
                 return;
 
