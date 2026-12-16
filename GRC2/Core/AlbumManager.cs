@@ -99,13 +99,16 @@ namespace GRC2.Core
         private static int _sortedAlbumsVersion = -1;
         private static List<KeyValuePair<string, AlbumInfo>> _sortedAlbums = new List<KeyValuePair<string, AlbumInfo>>();
 
+        private static readonly Comparison<KeyValuePair<string, AlbumInfo>> CompareAlbumByKey =
+            (a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Key, b.Key);
+
         /// <summary>앨범을 키 이름순(서수, 대소문자 무시)으로. 목록이 바뀌지 않았으면 같은 목록을 돌려줍니다. 바꾸지 말 것.</summary>
         public static IReadOnlyList<KeyValuePair<string, AlbumInfo>> GetAlbumsSortedByKey()
         {
             if (_sortedAlbumsVersion != AlbumsVersion)
             {
                 var sorted = new List<KeyValuePair<string, AlbumInfo>>(_albums);
-                sorted.Sort((a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Key, b.Key));
+                sorted.Sort(CompareAlbumByKey);
                 _sortedAlbums = sorted;
                 _sortedAlbumsVersion = AlbumsVersion;
             }
