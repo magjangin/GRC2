@@ -4,6 +4,16 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.10.1] - 2026-12-16
+
+### `BpmTimeline` 비정상 `Freq` 방어 및 `BmsParser.Timeline` 할당 최적화 (132차 감사)
+- **안정성:** `BpmTimeline`에 `IsValidFreq` 가드를 추가해 `<= 0`·`NaN`·`Infinity` 변속 이벤트가 타임라인과 후속 노트 시각을 오염시키지 않도록 방어하고, `FreqAt`의 무한대 tick 경계 처리를 보강했습니다. `BmsParser.Timeline.ProcessBpmChange`에도 비양수/비유한 BPM 방어를 추가했습니다.
+- **성능:** `BmsParser.Timeline.ParseNotes`의 롱노트 채널 중복 `Substring().Trim()` 할당을 제거하고, `isBpmChannel`/`isNoteChannel` 상호 배타 분기를 `else`로 정리했으며, `CalculateNoteTimes`의 정렬·제거 델리게이트를 정적 필드로 캐시했습니다.
+- **테스트:** `AuditRound132Tests` 5개.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 964개 통과(게임 Mono 전체 실행 포함). **인게임 실행은 하지 않았습니다.**
+
 ## [0.10.0] - 2026-12-16
 
 ### 버전 정책 전환(패치 ≥ 50 시 마이너 승급) 및 미릴리스 개선 통합 (131차 감사)
