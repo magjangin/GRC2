@@ -4,6 +4,16 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.10.17] - 2026-12-16
+
+### 병목·성능 감사 및 `CustomMusicIdAllocator`·`FormatBase36` 최적화 (148차 감사)
+- **성능:** `CustomMusicIdAllocator.Allocate`의 정렬 비교 람다와 기본 예약 판별 람다를 정적 필드로 승격해 반복 할당을 제거했습니다. `BmsNoteDataParser.FormatBase36`에 2자리 BMS 토큰 빠른 경로와 `width < 1` 방어를 추가했습니다.
+- **성능 측정:** 게임 폴더 Mono(`AuditRound107Tests`)로 실제 `hwa` 폴더 성능 계측을 재확인했습니다.
+- **테스트:** `AuditRound148Tests` 4개.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 1028개 통과(게임 Mono 전체 실행 포함). **인게임 실행은 하지 않았습니다.**
+
 ## [0.10.16] - 2026-12-16
 
 ### 업데이트 내성 심층 감사 및 `ModReferenceScanner` null 방어 (147차 감사)

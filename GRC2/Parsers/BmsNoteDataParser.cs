@@ -244,17 +244,23 @@ namespace GRC2.Parsers
                 : value.ToString("X" + width.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
         }
 
+        private const string Base36Digits = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
         /// <summary>36진수 값을 대문자 BMS 표기로(예: 18 → <c>0I</c>). 음수는 그대로 10진수로 씁니다.</summary>
         public static string FormatBase36(int value, int width = 2)
         {
             if (value < 0)
                 return value.ToString(CultureInfo.InvariantCulture);
-            var chars = new char[Math.Max(width, 1) + 7];
+            if (width < 1)
+                width = 1;
+            if (width == 2 && value < 36 * 36)
+                return new string(new[] { Base36Digits[value / 36], Base36Digits[value % 36] });
+
+            var chars = new char[width + 7];
             int pos = chars.Length;
             do
             {
-                int digit = value % 36;
-                chars[--pos] = (char)(digit < 10 ? '0' + digit : 'A' + digit - 10);
+                chars[--pos] = Base36Digits[value % 36];
                 value /= 36;
             }
             while (value > 0);
