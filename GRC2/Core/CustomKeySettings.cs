@@ -63,6 +63,7 @@ namespace GRC2.Core
         };
 
         private static readonly HashSet<string> KnownKeys = new HashSet<string>(KnownKeyOrder, StringComparer.OrdinalIgnoreCase);
+        private static readonly UTF8Encoding Utf8NoBom = new UTF8Encoding(false);
 
         /// <summary>Initialize에서 확정한 설정 파일 경로. Reload/PollFileChange는 이 경로만 사용합니다.</summary>
         private static string _filePath;
@@ -125,7 +126,7 @@ namespace GRC2.Core
                 var filePath = Path.Combine(folder, FileName);
                 if (!File.Exists(filePath))
                 {
-                    AtomicFile.WriteAllLines(filePath, DefaultLines, new UTF8Encoding(false));
+                    AtomicFile.WriteAllLines(filePath, DefaultLines, Utf8NoBom);
                     SafeMsg($"[CustomKeySettings] 기본 설정 파일 생성: {filePath}");
                 }
 
