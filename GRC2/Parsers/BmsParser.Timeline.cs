@@ -8,6 +8,9 @@ namespace GRC2.Parsers
 {
     public static partial class BmsParser
     {
+        private static readonly Comparison<BpmChange> CompareBpmChangeByTick = (a, b) => a.Tick.CompareTo(b.Tick);
+        private static readonly Predicate<BmsNote> IsNonFiniteNote = n => !IsFiniteTime(n.Time) || !IsFiniteTime(n.Duration);
+
         private static void ReportControlFlow(BmsControlFlow.Report report, string sourceName)
         {
             if (report == null || !report.HasControlFlow)
@@ -244,10 +247,11 @@ namespace GRC2.Parsers
                     {
                         if (longNotes != null && BmsLongNoteChannels.IsLaneLongNoteChannel(channel))
                         {
-                            misaligned?.Check(currentMeasure, channel, trimmed.Substring(MeasureHeaderLength).Trim(), noteValueWidth);
+                            string lnData = trimmed.Substring(MeasureHeaderLength).Trim();
+                            misaligned?.Check(currentMeasure, channel, lnData, noteValueWidth);
                             float lnStartTick = TickOf(currentMeasure, 0f, measureLengths, measureStartTicks);
                             float lnLength = measureLengths != null && measureLengths.TryGetValue(currentMeasure, out float lnLen) ? lnLen : 1.0f;
-                            longNotes.AddLine(channel, trimmed.Substring(MeasureHeaderLength).Trim(), noteValueWidth, lnStartTick, lnLength);
+                            longNotes.AddLine(channel, lnData, noteValueWidth, lnStartTick, lnLength);
                         }
                         else if (ignoredChannelNotes != null && BmsNoteDataParser.IsIgnoredPlayableChannel(channel))
                         {
@@ -277,10 +281,9 @@ namespace GRC2.Parsers
                     {
                         ProcessBpmChange(channel, data, currentMeasure, bpmIndexTable, bpmChanges, startTick, lengthMultiplier);
                     }
-
-                    // 노트 채널 처리 (11-12, 14-16, 18)
-                    if (isNoteChannel)
+                    else
                     {
+                        // 노트 채널 처리 (11-12, 14-16, 18)
                         var parsedNotes = BmsNoteDataParser.ParseNoteData(currentMeasure, channel, data, noteValueWidth, startTick, lengthMultiplier, unmappedNoteValues, lnObj);
                         // ⚡ 파싱된 노트에 BaseBpm 설정 (매칭 시간 오차 범위 계산용)
                         foreach (var note in parsedNotes)
@@ -337,6 +340,9 @@ namespace GRC2.Parsers
                     }
                 }
 
+                if (bpmValue <= 0f || float.IsNaN(bpmValue) || float.IsInfinity(bpmValue))
+                    continue;
+
                 // measure 내 위치 반영 (0.0~1.0) 및 마디 길이 배율 적용
                 var positionInMeasure = (float)i / measureLength;
                 var tick = startTick + positionInMeasure * measureLengthMultiplier;
@@ -364,7 +370,7 @@ namespace GRC2.Parsers
         {
             // BPM 변화 리스트를 안정 정렬하고(이미 정렬돼 있거나 비어 있으면 할당 0),
             // 변화마다의 누적 시간을 미리 계산해 노트마다 이분 탐색합니다(P8).
-            StableSort.SortInPlace(bpmChanges, (a, b) => a.Tick.CompareTo(b.Tick));
+            StableSort.SortInPlace(bpmChanges, CompareBpmChangeByTick);
             var timeline = new BpmTimeline(baseFreq, bpmChanges);
 
             // #STOP: 정지 위치보다 뒤의 노트를 정지 시간만큼 늦춥니다(E5). 정지가 없으면 모든 노트에 0을 더해 결과가 그대로입니다.
@@ -390,7 +396,7 @@ namespace GRC2.Parsers
 
             // 극단적인 BPM·정지 값이 겹치면 시각이 무한대로 넘칠 수 있습니다. 그런 노트는 게임에 int.MaxValue 샘플로 들어가 끝나지 않는
             // 노트가 되므로 빼고 알립니다(123차, E13). 시각은 Tick 순이라 넘친 노트는 뒤쪽에 모입니다.
-            int removed = notes.RemoveAll(n => !IsFiniteTime(n.Time) || !IsFiniteTime(n.Duration));
+            int removed = notes.RemoveAll(IsNonFiniteNote);
             if (removed > 0)
                 SafeLogWarning($"[BmsParser] {sourceName}: 시각을 계산할 수 없는(무한대로 넘친) 노트 {removed}개를 뺐습니다. 마디 길이(02)·BPM·#STOP 값이 너무 크거나 작지 않은지 보세요.");
         }

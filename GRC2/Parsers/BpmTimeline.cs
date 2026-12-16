@@ -22,6 +22,8 @@ namespace GRC2.Parsers
         /// <summary>실제 BPM 변경이 감지되었는지 여부. false면 기존 고정 BPM 공식(tick * 4 * baseFreq)을 직접 사용한다.</summary>
         public bool HasVariableBpm => _changeTicks.Length > 0;
 
+        private static bool IsValidFreq(float freq) => freq > 0f && !float.IsNaN(freq) && !float.IsInfinity(freq);
+
         /// <summary>변속 목록에 기본 BPM과 다른 유효 변속이 하나라도 있는지 확인한다.</summary>
         internal static bool HasEffectiveBpmChange(float baseFreq, IReadOnlyList<BpmChange> sortedBpmChanges)
         {
@@ -30,7 +32,8 @@ namespace GRC2.Parsers
 
             for (int i = 0; i < sortedBpmChanges.Count; i++)
             {
-                if (sortedBpmChanges[i].Freq != baseFreq)
+                float freq = sortedBpmChanges[i].Freq;
+                if (IsValidFreq(freq) && freq != baseFreq)
                     return true;
             }
             return false;
@@ -39,8 +42,8 @@ namespace GRC2.Parsers
         /// <param name="sortedBpmChanges">Tick 오름차순(같은 Tick은 원래 순서 유지)으로 정렬된 변화 목록.</param>
         public BpmTimeline(float baseFreq, IReadOnlyList<BpmChange> sortedBpmChanges)
         {
-            _baseFreq = baseFreq;
-            if (!HasEffectiveBpmChange(baseFreq, sortedBpmChanges))
+            _baseFreq = IsValidFreq(baseFreq) ? baseFreq : 0.5f;
+            if (!HasEffectiveBpmChange(_baseFreq, sortedBpmChanges))
             {
                 _changeTicks = System.Array.Empty<float>();
                 _timeAfter = System.Array.Empty<float>();
@@ -57,7 +60,7 @@ namespace GRC2.Parsers
 
             float time = 0f;
             float lastTick = 0f;
-            float lastFreq = baseFreq;
+            float lastFreq = _baseFreq;
             for (int i = 0; i < count; i++)
             {
                 var change = sortedBpmChanges[i];
@@ -67,7 +70,8 @@ namespace GRC2.Parsers
                     time += offset * 4f * lastFreq;
                     lastTick = change.Tick;
                 }
-                lastFreq = change.Freq;
+                if (IsValidFreq(change.Freq))
+                    lastFreq = change.Freq;
 
                 _changeTicks[i] = change.Tick;
                 _timeAfter[i] = time;
@@ -105,8 +109,10 @@ namespace GRC2.Parsers
         /// </summary>
         public float FreqAt(float tick)
         {
-            if (_changeTicks.Length == 0 || float.IsNaN(tick))
+            if (_changeTicks.Length == 0 || float.IsNaN(tick) || float.IsNegativeInfinity(tick))
                 return _baseFreq;
+            if (float.IsPositiveInfinity(tick))
+                return _freqAfter[_freqAfter.Length - 1];
             int last = LastIndexAtOrBefore(tick);
             return last >= 0 ? _freqAfter[last] : _baseFreq;
         }
