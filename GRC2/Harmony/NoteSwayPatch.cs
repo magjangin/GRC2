@@ -70,13 +70,17 @@ namespace GRC2.Harmony
             bool enableDamping,
             float dampingTimeSeconds)
         {
-            if (float.IsNaN(secondsUntilHit) || float.IsInfinity(secondsUntilHit))
+            if (float.IsNaN(secondsUntilHit) || float.IsInfinity(secondsUntilHit) ||
+                float.IsNaN(amplitude) || float.IsInfinity(amplitude) ||
+                float.IsNaN(speed) || float.IsInfinity(speed))
                 return 0f;
 
             float damping = 1f;
             if (enableDamping)
             {
-                float dampingTime = dampingTimeSeconds > 0.0001f ? dampingTimeSeconds : 0.0001f;
+                float dampingTime = !float.IsNaN(dampingTimeSeconds) && !float.IsInfinity(dampingTimeSeconds) && dampingTimeSeconds > 0.0001f
+                    ? dampingTimeSeconds
+                    : 0.0001f;
                 float ratio = secondsUntilHit / dampingTime;
                 damping = ratio <= 0f ? 0f : (ratio >= 1f ? 1f : ratio);
             }

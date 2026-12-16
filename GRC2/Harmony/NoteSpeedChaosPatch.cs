@@ -113,6 +113,10 @@ namespace GRC2.Harmony
 
         internal static float ComputeMultiplier(double unitRandom, float min, float max)
         {
+            if (double.IsNaN(unitRandom) || double.IsInfinity(unitRandom)) unitRandom = 0.5;
+            else if (unitRandom < 0.0) unitRandom = 0.0;
+            else if (unitRandom > 1.0) unitRandom = 1.0;
+
             if (float.IsNaN(min) || float.IsInfinity(min)) min = 1f;
             if (float.IsNaN(max) || float.IsInfinity(max)) max = 1f;
             if (max < min)
