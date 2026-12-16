@@ -21,6 +21,9 @@ namespace GRC2.Parsers
         internal static int Remove(List<BmsNote> notes, out BmsNote first)
         {
             first = null;
+            if (notes == null || notes.Count == 0)
+                return 0;
+
             int removed = 0;
             float tick = 0f;
             int seen = 0;   // 지금 Tick에서 이미 나온 (칸, 입력 종류) 비트. 칸 6개 x 종류 5개 = 30비트.
@@ -28,7 +31,7 @@ namespace GRC2.Parsers
             for (int i = notes.Count - 1; i >= 0; i--)
             {
                 var note = notes[i];
-                if (note == null)
+                if (note == null || note.Lane < 0 || note.Lane > 2)
                     continue;
                 if (seen == 0 || note.Tick != tick)
                 {
@@ -47,7 +50,17 @@ namespace GRC2.Parsers
             }
 
             if (removed > 0)
-                notes.RemoveAll(note => note == null);
+            {
+                int write = 0;
+                for (int read = 0; read < notes.Count; read++)
+                {
+                    var item = notes[read];
+                    if (item != null)
+                        notes[write++] = item;
+                }
+                if (write < notes.Count)
+                    notes.RemoveRange(write, notes.Count - write);
+            }
             return removed;
         }
 

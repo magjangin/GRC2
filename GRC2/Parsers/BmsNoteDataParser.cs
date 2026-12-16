@@ -143,12 +143,14 @@ namespace GRC2.Parsers
         {
             var notes = new List<BmsNote>();
 
-            if (!ChannelToLaneMap.ContainsKey(channel))
+            if (!ChannelToLaneMap.TryGetValue(channel, out var laneInfo))
                 return notes;
 
-            var (lane, isLeft) = ChannelToLaneMap[channel];
+            var (lane, isLeft) = laneInfo;
             var hexValues = ParseNoteValues(data, valueWidth);
             var measureLength = hexValues.Count;
+            if (measureLength == 0)
+                return notes;
             float startTick = measureStartTick >= 0f ? measureStartTick : measure;
 
             for (int i = 0; i < hexValues.Count; i++)
