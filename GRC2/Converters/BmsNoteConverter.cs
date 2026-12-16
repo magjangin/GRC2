@@ -343,6 +343,16 @@ namespace GRC2.Converters
             if (startNotes == null || startNotes.Count == 0)
                 return missingEnds;
 
+            if (endNotes == null || endNotes.Count == 0)
+            {
+                for (int i = 0; i < startNotes.Count; i++)
+                {
+                    if (startNotes[i] != null)
+                        missingEnds.Add(startNotes[i]);
+                }
+                return missingEnds;
+            }
+
             var linkedEndSet = BmsSummaryPrinter.BuildEndNoteSet(endNotes);
             var lookup = new EndNoteTimeLookup(endNotes);
             for (int i = 0; i < startNotes.Count; i++)
