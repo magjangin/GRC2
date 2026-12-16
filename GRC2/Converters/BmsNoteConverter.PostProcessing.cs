@@ -22,7 +22,15 @@ namespace GRC2.Converters
 
             // 원본은 OrderBy(안정 정렬)를 씁니다. 같은 시각의 노트 순서가 같아야 isLast가 같은 노트에 붙습니다.
             // StableSort.SortInPlace는 이미 정렬돼 있으면 할당 0으로 통과합니다(P36).
-            noteList.RemoveAll(n => n == null);
+            int write = 0;
+            for (int read = 0; read < noteList.Count; read++)
+            {
+                var item = noteList[read];
+                if (item != null)
+                    noteList[write++] = item;
+            }
+            if (write < noteList.Count)
+                noteList.RemoveRange(write, noteList.Count - write);
             if (noteList.Count == 0)
                 return;
             Helpers.StableSort.SortInPlace(noteList, CompareBySample);
@@ -183,7 +191,7 @@ namespace GRC2.Converters
                 note4.isSameTimingWithFlick = true;
 
             // 원본은 차이의 하한을 두지 않습니다. 뒤에 있는 플릭도 차이가 음수라 이 조건을 만족합니다. 그대로 옮깁니다.
-            if (isTapOrHold && maxFlickSample != int.MinValue && note4.perfectSample - maxFlickSample <= 9600)
+            if (isTapOrHold && maxFlickSample != int.MinValue && (long)note4.perfectSample - maxFlickSample <= 9600L)
                 note4.isNearByFrontFlick4TapOrHold = true;
 
             if (note4.noteTypeID != NoteTypeId.Flick || sortedFairyEndSamples.Count == 0)
@@ -238,7 +246,7 @@ namespace GRC2.Converters
         /// <summary>끝 노트(connectNodeDataArray[0])를 돌려줍니다. 없으면 null입니다.</summary>
         private static NoteCreateData FirstConnectNode(NoteCreateData note)
         {
-            var nodes = note.connectNodeDataArray;
+            var nodes = note?.connectNodeDataArray;
             return nodes != null && nodes.Length > 0 ? nodes[0] : null;
         }
     }
