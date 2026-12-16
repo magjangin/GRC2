@@ -73,7 +73,7 @@ namespace GRC2.Core
                     return;
 
                 Sprite customSprite = CustomAssetManager.GetCurrentAlbumArtwork();
-                if (customSprite == null)
+                if (customSprite == null || customSprite.texture == null)
                 {
                     return;
                 }
@@ -125,7 +125,7 @@ namespace GRC2.Core
                 try
                 {
                     Sprite customSprite = CustomAssetManager.GetCurrentAlbumArtwork();
-                    if (customSprite == null)
+                    if (customSprite == null || customSprite.texture == null)
                     {
                         yield break;
                     }
