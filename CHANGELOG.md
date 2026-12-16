@@ -4,6 +4,16 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.10.7] - 2026-12-16
+
+### `CustomKeySettings` 불리언 파싱 할당 제거 및 설정 덧붙이기 원자화 (138차 감사)
+- **안정성:** `CustomKeySettings.TryAppendMissingKeys`가 `File.AppendAllText` 대신 `AtomicFile.WriteAllText`로 원자적 교체를 수행해 쓰기 도중 중단돼도 잘린 설정 파일이 남지 않게 강화했습니다.
+- **성능:** `TryParseBoolKeyword`의 `ToLowerInvariant()` 문자열 할당을 대소문자 무시 정적 사전 조회(`BoolKeywords`)로 대체하고 `Utf8NoBom` 인코딩 인스턴스를 재사용했습니다.
+- **테스트:** `AuditRound138Tests` 4개.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 988개 통과(게임 Mono 전체 실행 포함). **인게임 실행은 하지 않았습니다.**
+
 ## [0.10.6] - 2026-12-16
 
 ### `AlbumManager` 정렬·미지원 파일 경고 안전성 및 할당 최적화 (137차 감사)

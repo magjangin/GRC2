@@ -101,7 +101,7 @@ namespace GRC2.Core
                 if (currentEncoding != encodingName || !string.Equals(current, existingText, StringComparison.Ordinal))
                     return false;
 
-                File.AppendAllText(filePath, BuildMissingKeysBlock(keys, existingText), new UTF8Encoding(false));
+                AtomicFile.WriteAllText(filePath, existingText + BuildMissingKeysBlock(keys, existingText), Utf8NoBom);
                 appended = keys;
                 return true;
             }
@@ -299,47 +299,23 @@ namespace GRC2.Core
             return TryParseBoolKeyword(raw, out bool value) ? value : fallback;
         }
 
+        private static readonly Dictionary<string, bool> BoolKeywords = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "1", true }, { "true", true }, { "트루", true }, { "참", true },
+            { "켜기", true }, { "켜짐", true }, { "활성화", true }, { "on", true },
+            { "enable", true }, { "enabled", true }, { "y", true }, { "yes", true },
+            { "0", false }, { "false", false }, { "폴스", false }, { "거짓", false },
+            { "비활성화", false }, { "끄기", false }, { "꺼짐", false }, { "off", false },
+            { "disable", false }, { "disabled", false }, { "n", false }, { "no", false }
+        };
+
         private static bool TryParseBoolKeyword(string raw, out bool value)
         {
             value = false;
             if (string.IsNullOrWhiteSpace(raw))
                 return false;
 
-            switch (NormalizeNumberText(raw.Trim()).ToLowerInvariant())
-            {
-                case "1":
-                case "true":
-                case "트루":
-                case "참":
-                case "켜기":
-                case "켜짐":
-                case "활성화":
-                case "on":
-                case "enable":
-                case "enabled":
-                case "y":
-                case "yes":
-                    value = true;
-                    return true;
-
-                case "0":
-                case "false":
-                case "폴스":
-                case "거짓":
-                case "비활성화":
-                case "끄기":
-                case "꺼짐":
-                case "off":
-                case "disable":
-                case "disabled":
-                case "n":
-                case "no":
-                    value = false;
-                    return true;
-
-                default:
-                    return false;
-            }
+            return BoolKeywords.TryGetValue(NormalizeNumberText(raw.Trim()), out value);
         }
 
         /// <summary>
