@@ -111,7 +111,7 @@ namespace GRC2.Harmony
             cMusicSelectSceneUIUpdater sceneUpdater)
         {
             // 필드가 사라진 업데이트에서는 예외 대신 아래 씬 검색으로 넘어갑니다(예전에는 예외라 대체 경로까지 못 갔음).
-            cMusicSelectArtWorkManager artworkManager = ArtworkManagerRef.IsAvailable ? ArtworkManagerRef[sceneUpdater] : null;
+            cMusicSelectArtWorkManager artworkManager = sceneUpdater != null && ArtworkManagerRef.IsAvailable ? ArtworkManagerRef[sceneUpdater] : null;
             if (artworkManager != null && ArtWorkRef.IsAvailable)
             {
                 cMusicSelectArtWork artwork = ArtWorkRef[artworkManager];
