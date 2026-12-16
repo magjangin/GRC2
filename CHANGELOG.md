@@ -4,6 +4,16 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.10.6] - 2026-12-16
+
+### `AlbumManager` 정렬·미지원 파일 경고 안전성 및 할당 최적화 (137차 감사)
+- **안정성:** `AlbumManager.SortByFileName`에 null 목록·null 첫 원소 방어를 추가하고, `DescribeUnsupportedFiles`에서 미등록 확장자 조회를 `TryGetValue`로 보호했습니다.
+- **성능:** `WarnIfUnsupportedFiles`의 중복 `string.Join(..., ToArray())` 호출과 배열 복사를 제거하고, `GetAlbumsSortedByKey`의 정렬 람다를 정적 비교자로 캐시했습니다.
+- **테스트:** `AuditRound137Tests` 4개.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 984개 통과(게임 Mono 전체 실행 포함). **인게임 실행은 하지 않았습니다.**
+
 ## [0.10.5] - 2026-12-16
 
 ### `SongInfoParser` 할당 제거 및 `BmsSummaryPrinter` 예외 로깅 통일 (136차 감사)
