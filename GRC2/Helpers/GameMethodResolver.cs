@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 using GRC2.Core;
 using HarmonyLib;
@@ -73,8 +72,20 @@ namespace GRC2.Helpers
             ["soRythmGameMusicDataMap.getIsUsableMusicID"] = "MusicID",
         };
 
-        internal static string FormatParameters(MethodBase method) =>
-            string.Join(",", method.GetParameters().Select(p => p.ParameterType.Name));
+        internal static string FormatParameters(MethodBase method)
+        {
+            if (method == null)
+                return string.Empty;
+            ParameterInfo[] parameters = method.GetParameters();
+            if (parameters.Length == 0)
+                return string.Empty;
+            if (parameters.Length == 1)
+                return parameters[0].ParameterType.Name;
+            string[] names = new string[parameters.Length];
+            for (int i = 0; i < parameters.Length; i++)
+                names[i] = parameters[i].ParameterType.Name;
+            return string.Join(",", names);
+        }
 
         /// <summary>
         /// <paramref name="type"/>(없으면 상위 형식)의 <paramref name="name"/> 메서드. 하나뿐이면 인자와 상관없이 그것을, 여럿이면 인자 목록이
@@ -83,13 +94,37 @@ namespace GRC2.Helpers
         internal static MethodInfo Resolve(Type type, string name, string testedParameters, out int candidates)
         {
             candidates = 0;
+            if (type == null || string.IsNullOrEmpty(name))
+                return null;
+
             for (Type current = type; current != null; current = current.BaseType)
             {
-                MethodInfo[] methods = current.GetMethods(AnyDeclared).Where(m => m.Name == name).ToArray();
-                if (methods.Length == 0)
+                MethodInfo[] declared = current.GetMethods(AnyDeclared);
+                MethodInfo first = null;
+                MethodInfo matched = null;
+                int count = 0;
+                for (int i = 0; i < declared.Length; i++)
+                {
+                    MethodInfo m = declared[i];
+                    if (!string.Equals(m.Name, name, StringComparison.Ordinal))
+                        continue;
+                    count++;
+                    if (count == 1)
+                    {
+                        first = m;
+                    }
+                    else if (testedParameters != null && matched == null)
+                    {
+                        if (count == 2 && string.Equals(FormatParameters(first), testedParameters, StringComparison.Ordinal))
+                            matched = first;
+                        else if (string.Equals(FormatParameters(m), testedParameters, StringComparison.Ordinal))
+                            matched = m;
+                    }
+                }
+                if (count == 0)
                     continue;
-                candidates = methods.Length;
-                return methods.Length == 1 ? methods[0] : methods.FirstOrDefault(m => FormatParameters(m) == testedParameters);
+                candidates = count;
+                return count == 1 ? first : matched;
             }
             return null;
         }
@@ -97,6 +132,8 @@ namespace GRC2.Helpers
         /// <summary>검증 빌드의 인자 표로 게임 메서드를 찾습니다. 오버로드 중에서 골랐으면 시작 점검 보고서에 참고로 남깁니다.</summary>
         internal static MethodInfo Resolve(Type type, string name)
         {
+            if (type == null || string.IsNullOrEmpty(name))
+                return null;
             TestedParameters.TryGetValue(type.Name + "." + name, out string parameters);
             MethodInfo method = Resolve(type, name, parameters, out int candidates);
             if (method != null && candidates > 1)
@@ -138,9 +175,14 @@ namespace GRC2.Helpers
         /// <summary>패치 클래스의 Prefix/Postfix 등. Harmony와 같이 특성이나 이름으로 찾고, 우선순위 특성은 <see cref="HarmonyMethod"/>가 읽습니다.</summary>
         private static HarmonyMethod FindPatch<TAttribute>(Type patchClass, string name) where TAttribute : Attribute
         {
-            MethodInfo method = patchClass.GetMethods(AnyDeclared)
-                .FirstOrDefault(m => m.IsStatic && (m.Name == name || m.IsDefined(typeof(TAttribute), false)));
-            return method == null ? null : new HarmonyMethod(method);
+            MethodInfo[] methods = patchClass.GetMethods(AnyDeclared);
+            for (int i = 0; i < methods.Length; i++)
+            {
+                MethodInfo m = methods[i];
+                if (m.IsStatic && (string.Equals(m.Name, name, StringComparison.Ordinal) || m.IsDefined(typeof(TAttribute), false)))
+                    return new HarmonyMethod(m);
+            }
+            return null;
         }
     }
 }
