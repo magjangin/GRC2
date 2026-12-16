@@ -4,6 +4,16 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.10.5] - 2026-12-16
+
+### `SongInfoParser` 할당 제거 및 `BmsSummaryPrinter` 예외 로깅 통일 (136차 감사)
+- **성능:** `SongInfoParser`가 난이도 숫자를 읽을 때 `ToLowerInvariant()`로 새 문자열을 만들지 않고 `SongInfo.DifficultyKeys` 정적 상수 참조(`CanonicalDifficultyKey`)를 재사용하도록 개선하고, `LogIgnoredLines`의 `GetRange().ToArray()` 이중 할당을 `StringBuilder`로 대체했습니다.
+- **관측성:** `BmsSummaryPrinter.PrintParseSummary`의 예외 로그가 `ModLog.Warning(..., ex)`로 예외 객체를 함께 전달하도록 통일했습니다.
+- **테스트:** `AuditRound136Tests` 4개.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 980개 통과(게임 Mono 전체 실행 포함). **인게임 실행은 하지 않았습니다.**
+
 ## [0.10.4] - 2026-12-16
 
 ### 프로세서 빈 홀드 조기 반환 및 null·로그 태그 방어 (135차 감사)

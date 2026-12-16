@@ -195,7 +195,7 @@ namespace GRC2.Parsers
             if (difficultyNumberMatch.Success &&
                 int.TryParse(difficultyNumberMatch.Groups[2].Value, out int difficultyNumber))
             {
-                var difficultyName = difficultyNumberMatch.Groups[1].Value.ToLowerInvariant();
+                var difficultyName = CanonicalDifficultyKey(difficultyNumberMatch.Groups[1].Value);
                 songInfo.DifficultyNumbers[difficultyName] = difficultyNumber;
                 ModLog.Verbose($"[SongInfoParser] 난이도 숫자 매핑: {difficultyName} = {difficultyNumber}");
                 return;
@@ -244,13 +244,32 @@ namespace GRC2.Parsers
                    string.CompareOrdinal(line, separator, "://", 0, 3) != 0;
         }
 
+        internal static string CanonicalDifficultyKey(string raw)
+        {
+            if (string.IsNullOrEmpty(raw))
+                return string.Empty;
+            for (int i = 0; i < SongInfo.DifficultyKeys.Length; i++)
+            {
+                string key = SongInfo.DifficultyKeys[i];
+                if (string.Equals(raw, key, StringComparison.OrdinalIgnoreCase))
+                    return key;
+            }
+            return raw;
+        }
+
         private static void LogIgnoredLines(string filePath, List<string> ignored)
         {
-            if (ignored == null)
+            if (ignored == null || ignored.Count == 0)
                 return;
             string name = Path.GetFileName(Path.GetDirectoryName(filePath)) + "/" + Path.GetFileName(filePath);
-            string examples = string.Join(" | ", ignored.GetRange(0, Math.Min(3, ignored.Count)).ToArray());
-            MelonLogger.Warning($"[SongInfoParser] {name}에서 쓰지 못한 줄 {ignored.Count}개: {examples}. " +
+            int limit = Math.Min(3, ignored.Count);
+            var sb = new StringBuilder();
+            for (int i = 0; i < limit; i++)
+            {
+                if (i > 0) sb.Append(" | ");
+                sb.Append(ignored[i]);
+            }
+            MelonLogger.Warning($"[SongInfoParser] {name}에서 쓰지 못한 줄 {ignored.Count}개: {sb}. " +
                 "키 이름이 맞는지, 난이도가 숫자인지(예: expert = 10) 확인하세요. 메모라면 줄 앞에 //를 붙이면 됩니다.");
         }
 
