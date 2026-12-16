@@ -133,6 +133,8 @@ namespace GRC2.Injectors
             try
             {
                 var fileInfo = new FileInfo(bgaFilePath);
+                if (!fileInfo.Exists)
+                    return 0;
                 long fileSizeBytes = fileInfo.Length;
                 var fileSizeMB = fileSizeBytes / (1024.0 * 1024.0);
                 MelonLogger.Msg($"[BgaInjector] BGA 주입 시도: {Path.GetFileName(bgaFilePath)} ({fileSizeMB:F2} MB)");
@@ -166,7 +168,7 @@ namespace GRC2.Injectors
                 }
                 catch (Exception ex)
                 {
-                    string name = vp != null ? vp.gameObject.name : "(destroyed)";
+                    string name = vp != null && vp.gameObject != null ? vp.gameObject.name : "(destroyed)";
                     ModLog.Warning($"[BgaInjector] {name} BGA 설정 실패: {ex.Message}", ex);
                 }
             }

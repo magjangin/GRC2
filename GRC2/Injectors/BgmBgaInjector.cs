@@ -47,6 +47,8 @@ namespace GRC2.Injectors
 
         private static void ResetInjectionState()
         {
+            _bgaFilePath = null;
+            _bgmFilePath = null;
             BgaInjector.Reset();
             BgmInjector.Reset();
             ModLog.Verbose("[BgmBgaInjector] 주입 상태 리셋 완료");
@@ -84,6 +86,8 @@ namespace GRC2.Injectors
                 while (true)
                 {
                     yield return checkInterval;
+                    if (generation != _injectionGeneration)
+                        yield break;
 
                     // 커스텀 차트가 선택되지 않았거나, 주입 금지 씬(SoundPlayerScene/MoviePlayer_MovieSelect)이면 주입 건너뛰기
                     if (!CustomAssetManager.ShouldInjectCustomContent())
@@ -97,7 +101,7 @@ namespace GRC2.Injectors
                     var currentBgaFile = Core.AlbumManager.GetCurrentBgaFile();
                     var currentBgmFile = Core.AlbumManager.GetCurrentBgmFile();
 
-                    if (currentBgaFile != _bgaFilePath)
+                    if (!string.Equals(currentBgaFile, _bgaFilePath, StringComparison.OrdinalIgnoreCase))
                     {
                         _bgaFilePath = currentBgaFile;
                         MelonLogger.Msg(_bgaFilePath != null
@@ -105,7 +109,7 @@ namespace GRC2.Injectors
                             : "[BgmBgaInjector] 현재 앨범에 BGA 파일이 없어 원본 BGA를 그대로 씁니다.");
                     }
 
-                    if (currentBgmFile != _bgmFilePath)
+                    if (!string.Equals(currentBgmFile, _bgmFilePath, StringComparison.OrdinalIgnoreCase))
                     {
                         _bgmFilePath = currentBgmFile;
                         MelonLogger.Msg(_bgmFilePath != null
@@ -119,6 +123,8 @@ namespace GRC2.Injectors
                     {
                         MelonLogger.Msg("[BgmBgaInjector] BGM 주입 시도 시작");
                         yield return BgmInjector.TryInjectBgmCoroutine(_bgmFilePath);
+                        if (generation != _injectionGeneration)
+                            yield break;
                         if (BgmInjector.IsInjected)
                         {
                             MelonLogger.Msg("[BgmBgaInjector] BGM 주입 완료");
@@ -129,6 +135,8 @@ namespace GRC2.Injectors
                     if (!BgaInjector.IsInjected && !BgaInjector.IsExhausted && !string.IsNullOrEmpty(_bgaFilePath) && _isPlayScene)
                     {
                         yield return BgaInjector.TryInjectBgaCoroutine(_bgaFilePath);
+                        if (generation != _injectionGeneration)
+                            yield break;
                         if (BgaInjector.IsInjected)
                         {
                             MelonLogger.Msg("[BgmBgaInjector] BGA 주입 완료");
