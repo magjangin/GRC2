@@ -76,12 +76,22 @@ namespace GRC2.Tools
             Warnings.Clear();
             Errors.Clear();
             LastSeconds = 0;
+            NoteCount = -1;
+
+            if (string.IsNullOrEmpty(bmsPath) || !File.Exists(bmsPath))
+            {
+                Errors.Add("BMS 파일을 찾을 수 없습니다.");
+                return;
+            }
 
             object notes = _parse.Invoke(null, new object[] { bmsPath, false });
-            foreach (object note in (IEnumerable)notes)
+            if (notes is IEnumerable)
             {
-                if (note != null)
-                    LastSeconds = Math.Max(LastSeconds, _time.Read(note) + _duration.Read(note));
+                foreach (object note in (IEnumerable)notes)
+                {
+                    if (note != null)
+                        LastSeconds = Math.Max(LastSeconds, _time.Read(note) + _duration.Read(note));
+                }
             }
 
             Array converted = (Array)_convert.Invoke(null, new object[] { notes });
@@ -100,13 +110,22 @@ namespace GRC2.Tools
         /// <summary>곡 정보 파일을 모드의 파서로 읽어 <see cref="SongSummary"/>와, 쓰지 못한 줄·모르는 캐릭터(<see cref="Warnings"/>)를 채웁니다.</summary>
         public void RunSongInfo(string txtPath)
         {
-            object info = _parseInfo.Invoke(null, new object[] { txtPath });
             Warnings.Clear();   // 인코딩 안내는 check_songs.ps1이 따로 합니다
             Errors.Clear();
+            SongSummary = "";
 
-            IDictionary levels = (IDictionary)Read(info, "DifficultyNumbers");
+            if (string.IsNullOrEmpty(txtPath) || !File.Exists(txtPath))
+                return;
+
+            object info = _parseInfo.Invoke(null, new object[] { txtPath });
+            Warnings.Clear();
+            Errors.Clear();
+            if (info == null)
+                return;
+
+            IDictionary levels = Read(info, "DifficultyNumbers") as IDictionary;
             string[] shown = Array.ConvertAll(new[] { "easy", "normal", "hard", "expert" },
-                delegate (string key) { return levels.Contains(key) ? levels[key].ToString() : "-"; });
+                delegate (string key) { return levels != null && levels.Contains(key) ? levels[key].ToString() : "-"; });
             SongSummary = "\"" + Read(info, "Title") + "\", 난이도 " + string.Join("/", shown);
 
             IEnumerable ignored = (IEnumerable)Read(info, "IgnoredLines");   // v0.9.92 이전 DLL에는 없음
@@ -133,10 +152,14 @@ namespace GRC2.Tools
         /// <summary>"[BmsParser] 경로: " 앞머리와 콘솔 꾸밈(═, 이모지)을 뺍니다.</summary>
         private static string Clean(string text, string bmsPath)
         {
+            if (string.IsNullOrEmpty(text))
+                return string.Empty;
             text = text.Trim();
             if (text.StartsWith("[", StringComparison.Ordinal) && text.IndexOf("] ", StringComparison.Ordinal) > 0)
                 text = text.Substring(text.IndexOf("] ", StringComparison.Ordinal) + 2);
-            text = text.Replace(bmsPath + ": ", "").Replace("\u2550", "").Replace("\u274C", "").Replace("\uD83D\uDD0D", "");
+            if (!string.IsNullOrEmpty(bmsPath))
+                text = text.Replace(bmsPath + ": ", "");
+            text = text.Replace("\u2550", "").Replace("\u274C", "").Replace("\uD83D\uDD0D", "");
             return text.Trim();
         }
 
@@ -201,6 +224,8 @@ namespace GRC2.Tools
         /// <summary>OGG Vorbis·WAV의 길이(초). 모르면 0(MP3는 가변 비트레이트라 머리만으로 알 수 없음).</summary>
         public static double AudioSeconds(string path)
         {
+            if (string.IsNullOrEmpty(path) || !File.Exists(path))
+                return 0;
             try
             {
                 using (FileStream file = File.OpenRead(path))
@@ -253,6 +278,8 @@ namespace GRC2.Tools
         /// </summary>
         public static string VideoCodec(string path)
         {
+            if (string.IsNullOrEmpty(path) || !File.Exists(path))
+                return "";
             try
             {
                 using (FileStream file = File.OpenRead(path))
