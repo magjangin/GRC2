@@ -4,6 +4,16 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.10.16] - 2026-12-16
+
+### 업데이트 내성 심층 감사 및 `ModReferenceScanner` null 방어 (147차 감사)
+- **안정성:** `ModReferenceScanner.Scan`과 `GetLoadableTypes`에 `assembly == null` 조기 반환 방어를 추가해 예외 없이 `IsReliable == false`로 안전하게 처리되도록 개선했습니다.
+- **업데이트 내성 계약 검증:** `GameCompatibility.ExpectedPatchedMethods`, `GameMethodResolver.TestedParameters`, `HookedMethodBodies.Tested` 3개 표의 1:1 키 일치와 `FieldContracts`/`ConstantContracts` 중복 없음을 테스트로 고정했습니다.
+- **테스트:** `AuditRound147Tests` 4개.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 1024개 통과(게임 Mono 전체 실행 포함). **인게임 실행은 하지 않았습니다.**
+
 ## [0.10.15] - 2026-12-16
 
 ### `IlReader`·`MethodFingerprint`·`TextFileDecoder`·`VerboseLogHandler` 방어 및 최적화 (146차 감사)
