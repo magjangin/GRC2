@@ -4,6 +4,16 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.10.13] - 2026-12-16
+
+### `NoteSwayPatch`·`NoteSpeedChaosPatch` 비유한 방어 및 `MusicScrollViewHooks` 할당 제거 (144차 감사)
+- **안정성:** `NoteSwayPatch.ComputeSwayOffset`에 `amplitude`/`speed`/`dampingTimeSeconds` 비유한 수치 방어를 추가하고, `NoteSpeedChaosPatch.ComputeMultiplier`의 `unitRandom`을 `0..1` 범위로 정규화·클램프했습니다.
+- **성능:** `MusicScrollViewHooks.InjectCustomMusic`의 `cellList.RemoveAll` 람다를 제자리 압축 루프로 교체해 델리게이트 할당을 제거했습니다.
+- **테스트:** `AuditRound144Tests` 4개.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 1012개 통과(게임 Mono 전체 실행 포함). **인게임 실행은 하지 않았습니다.**
+
 ## [0.10.12] - 2026-12-16
 
 ### `CustomSeriesFilterPatch`·`ArtworkUpdater` 업데이트 내성 및 가드 보강 (143차 감사)
