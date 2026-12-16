@@ -4,6 +4,16 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.10.0] - 2026-12-16
+
+### 버전 정책 전환(패치 ≥ 50 시 마이너 승급) 및 미릴리스 개선 통합 (131차 감사)
+- **버전 정책:** 패치 번호가 50 이상이 되면 중간 숫자(마이너 버전)를 올리는 규칙을 도입해 `0.9.109`에서 `0.10.0`으로 전환했습니다. `tools/release.ps1`과 `AuditRound131Tests`가 50 이상 패치 번호를 자동 차단합니다.
+- **리팩터링·성능·문서 통합:** 130차 이후 반영된 600줄 초과 소스 파일 분할(`BmsNoteConverter`, `AlbumManager`, `CustomKeySettings`, `GameCompatibility`, `SceneDetector`, `ModReferenceScanner`, `BmsParser`, `HoldNoteProcessor`, `CsSymbolTool`), 유효 BPM 변경이 없는 차트의 상수 BPM 고속 계산 경로(`BpmTimeline`), 커스텀 캐릭터 모델 교체 인수인계 문서(`docs/handover/custom-character.md`) 및 `tools/character/` 도구를 정식 릴리스에 포함했습니다.
+- **테스트:** `AuditRound131Tests` 3개(패치 번호 상한, 릴리스 스크립트 규칙, 상수 BPM 고속 경로 검증).
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 959개 통과(게임 Mono 전체 실행 포함). **인게임 실행은 하지 않았습니다.**
+
 ## [0.9.109] - 2026-12-12
 
 ### 전역 상태 테스트 경합 전수 점검과 인수인계 문서 최신화 (130차 감사)
