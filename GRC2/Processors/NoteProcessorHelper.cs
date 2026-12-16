@@ -46,18 +46,19 @@ namespace GRC2.Processors
             NoteDirectionIndex endDirection,
             string processorName)
         {
+            string tag = string.IsNullOrWhiteSpace(processorName) ? "NoteProcessorHelper" : processorName;
             try
             {
                 if (startNote == null || endNote == null)
                 {
-                    MelonLogger.Warning($"[{processorName}] startNote 또는 endNote가 null입니다. 끝 노트 추가 실패.");
+                    MelonLogger.Warning($"[{tag}] startNote 또는 endNote가 null입니다. 끝 노트 추가 실패.");
                     return;
                 }
 
                 var endNoteData = NoteCreateDataBuilder.CreateNoteCreateData(endNote);
                 if (endNoteData == null)
                 {
-                    MelonLogger.Warning($"[{processorName}] 끝 노트 생성 실패: Time={endNote.Time:F3}, Lane={endNote.Lane}");
+                    MelonLogger.Warning($"[{tag}] 끝 노트 생성 실패: Time={endNote.Time:F3}, Lane={endNote.Lane}");
                     return;
                 }
 
