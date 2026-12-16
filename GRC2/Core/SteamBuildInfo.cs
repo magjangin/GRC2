@@ -8,6 +8,7 @@ namespace GRC2.Core
     public static class SteamBuildInfo
     {
         private const string SteamAppId = "2585040";
+        private static readonly Regex BuildIdRegex = new Regex(@"""buildid""\s+""([0-9]+)""", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         /// <summary>appmanifest_*.acf 본문에서 "buildid" 값을 뽑습니다. 못 찾으면 null.</summary>
         public static string ParseBuildId(string acfText)
@@ -15,7 +16,7 @@ namespace GRC2.Core
             if (string.IsNullOrEmpty(acfText))
                 return null;
 
-            var match = Regex.Match(acfText, @"""buildid""\s+""([0-9]+)""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            var match = BuildIdRegex.Match(acfText);
             return match.Success ? match.Groups[1].Value : null;
         }
 
