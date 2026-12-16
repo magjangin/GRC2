@@ -15,6 +15,15 @@ namespace GRC2.Helpers
         /// <summary>0.6.0까지 맵을 따로 두던 파일 이름(시작 시 삭제용).</summary>
         public const string LegacyMapFileName = "musicid_map.txt";
 
+        private static readonly Func<int, bool> NeverReserved = _ => false;
+        private static readonly Comparison<KeyValuePair<string, int>> CompareExistingEntry = CompareExistingEntries;
+
+        private static int CompareExistingEntries(KeyValuePair<string, int> a, KeyValuePair<string, int> b)
+        {
+            int cmp = a.Value.CompareTo(b.Value);
+            return cmp != 0 ? cmp : StringComparer.OrdinalIgnoreCase.Compare(a.Key, b.Key);
+        }
+
         public sealed class Result
         {
             /// <summary>앨범 키 → MusicID 값. 이번 목록에 있는 앨범만 들어 있습니다.</summary>
@@ -47,17 +56,13 @@ namespace GRC2.Helpers
         {
             var result = new Result();
             var used = new HashSet<int>();
-            Func<int, bool> reservedCheck = isReserved ?? (_ => false);
+            Func<int, bool> reservedCheck = isReserved ?? NeverReserved;
 
             // 1) 기존 맵에서 아직 쓸 수 있는 항목을 옮깁니다. 범위를 벗어났거나 예약 값이거나 다른 키와 겹친 항목은 버립니다.
             if (existingMap != null && existingMap.Count > 0)
             {
                 var existingList = new List<KeyValuePair<string, int>>(existingMap);
-                existingList.Sort((a, b) =>
-                {
-                    int cmp = a.Value.CompareTo(b.Value);
-                    return cmp != 0 ? cmp : StringComparer.OrdinalIgnoreCase.Compare(a.Key, b.Key);
-                });
+                existingList.Sort(CompareExistingEntry);
                 for (int i = 0; i < existingList.Count; i++)
                 {
                     var pair = existingList[i];
