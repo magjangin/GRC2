@@ -4,6 +4,16 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.10.19] - 2026-12-16
+
+### 20회차(131~150차) 연속 감사 마감·문서 정합성 검증 및 최종 배포 (150차 감사)
+- **문서·정책 정리:** `docs/handover/session-notes.md`의 기준 빌드 확인 시점과 인게임 확인 목록 범위를 `v0.10.19` 기준으로 최신화하고, 131~150차(`v0.10.0`~`v0.10.19`) 20회차 전체 감사·개선·릴리즈 사이클을 마무리했습니다.
+- **교차 검증 테스트:** `AGENTS.md`의 모든 상대 마크다운 링크 실존 여부, 버전 정책(패치 50 미만·`.dll` 직접 첨부)의 `AGENTS.md`·`build-and-release.md`·`tools/release.ps1` 일치 여부, 모든 `AuditRound*Tests.cs`의 네임스페이스 규칙을 테스트로 고정했습니다.
+- **테스트:** `AuditRound150Tests` 4개.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 1036개 통과(게임 Mono 전체 실행 포함). **인게임 실행은 하지 않았습니다.**
+
 ## [0.10.18] - 2026-12-16
 
 ### 도구·스크립트 감사 및 `tools/ChartCheck.cs` 방어·C# 5 컴파일 검증 (149차 감사)
