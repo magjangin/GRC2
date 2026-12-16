@@ -4,6 +4,16 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.10.3] - 2026-12-16
+
+### `BmsNoteConverter` 후처리 오버플로우 방어 및 할당 최적화 (134차 감사)
+- **안정성:** `BmsNoteConverter.PostProcessing`의 근접 플릭 판정 차이를 `long` 연산으로 바꿔 정수 오버플로우를 방어하고 `FirstConnectNode`에 null 가드를 추가했습니다.
+- **성능:** `ApplyLoaderPostProcessing`의 `RemoveAll` 람다를 제자리 압축으로 교체하고, `FindMissingEndNotes`에서 끝 노트가 비었을 때 조회 테이블 할당을 건너뛰도록 개선했습니다.
+- **테스트:** `AuditRound134Tests` 4개.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 972개 통과(게임 Mono 전체 실행 포함). **인게임 실행은 하지 않았습니다.**
+
 ## [0.10.2] - 2026-12-16
 
 ### `BmsOverlaps` 방어·제자리 압축 및 `BmsNoteDataParser` 단일 조회 최적화 (133차 감사)
