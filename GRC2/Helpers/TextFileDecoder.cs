@@ -54,9 +54,22 @@ namespace GRC2.Helpers
         /// </summary>
         public static string Compose(string text)
         {
+            if (string.IsNullOrEmpty(text))
+                return text;
+            bool hasNonAscii = false;
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (text[i] >= 0x80)
+                {
+                    hasNonAscii = true;
+                    break;
+                }
+            }
+            if (!hasNonAscii)
+                return text;
             try
             {
-                return text == null ? null : text.Normalize(NormalizationForm.FormC);
+                return text.Normalize(NormalizationForm.FormC);
             }
             catch (ArgumentException)
             {

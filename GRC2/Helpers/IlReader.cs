@@ -33,7 +33,7 @@ namespace GRC2.Helpers
             op = default;
             operand = pos;
             unknown = false;
-            if (pos >= il.Length)
+            if (il == null || pos < 0 || pos >= il.Length)
                 return false;
 
             byte code = il[pos++];
