@@ -52,6 +52,8 @@ namespace GRC2.Harmony
 
         internal static int ComputeCustomValue(Type seriesEnum)
         {
+            if (seriesEnum == null || !seriesEnum.IsEnum)
+                return 4;
             int max = 0;
             foreach (var value in Enum.GetValues(seriesEnum))
                 max = Math.Max(max, Convert.ToInt32(value));
@@ -82,7 +84,8 @@ namespace GRC2.Harmony
             {
                 bool traditional = code.IndexOf("Hant", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                    code.IndexOf("TW", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                                   code.IndexOf("HK", StringComparison.OrdinalIgnoreCase) >= 0;
+                                   code.IndexOf("HK", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                   code.IndexOf("MO", StringComparison.OrdinalIgnoreCase) >= 0;
                 return traditional ? "自定義" : "自定义";
             }
             return "Custom";

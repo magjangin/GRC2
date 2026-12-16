@@ -4,6 +4,16 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.10.12] - 2026-12-16
+
+### `CustomSeriesFilterPatch`·`ArtworkUpdater` 업데이트 내성 및 가드 보강 (143차 감사)
+- **업데이트 내성·일관성:** `CustomSeriesFilterPatch.ComputeCustomValue`에 null/비-enum 안전 폴백을 추가하고, `LabelFor` 번체 판별에 `zh-MO`(마카오)를 포함해 `SteamLanguage`와 일관되게 맞췄습니다.
+- **안정성:** `ArtworkUpdater.FindArtworkInstance`에 `sceneUpdater != null` 가드를 보강했습니다.
+- **테스트:** `AuditRound143Tests` 4개.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 1008개 통과(게임 Mono 전체 실행 포함). **인게임 실행은 하지 않았습니다.**
+
 ## [0.10.11] - 2026-12-16
 
 ### `BgaInjector`·`BgmBgaInjector` 파일·생존·세대 가드 보강 (142차 감사)
