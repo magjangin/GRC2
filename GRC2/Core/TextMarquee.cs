@@ -48,7 +48,7 @@ namespace GRC2.Core
         /// <summary>대상 TMP에 붙입니다(이미 있으면 그대로).</summary>
         public static void Attach(TextMeshProUGUI text)
         {
-            if (text == null || text.GetComponent<TextMarquee>() != null)
+            if (text == null || text.gameObject == null || text.GetComponent<TextMarquee>() != null)
                 return;
             text.gameObject.AddComponent<TextMarquee>();
         }

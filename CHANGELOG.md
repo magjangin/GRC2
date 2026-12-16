@@ -4,6 +4,16 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.10.10] - 2026-12-16
+
+### `GameHud`·`TextMarquee` 메모리·생존·비유한 가드 보강 (141차 감사)
+- **안정성:** `GameHud.ReportHit`에 `IsFinitePositive(samplesPerSecond)` 방어를 추가하고, `TextMarquee.Attach`에 `text.gameObject == null` 생존 가드를 보강했습니다.
+- **메모리:** `GameHud.GetCapsuleTexture`에서 `texture.Apply(false, true)`로 업로드 직후 CPU 픽셀 버퍼를 해제하고, `DrawWarning`에서 만료된 경고 문자열 참조를 즉시 비웁니다.
+- **테스트:** `AuditRound141Tests` 4개(총 테스트 1,000개 달성).
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 1000개 통과(게임 Mono 전체 실행 포함). **인게임 실행은 하지 않았습니다.**
+
 ## [0.10.9] - 2026-12-16
 
 ### `CustomMusicIdRegistry` 범위 가드 및 아트워크 텍스처 생존 가드 보강 (140차 감사)

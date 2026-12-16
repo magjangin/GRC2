@@ -122,7 +122,7 @@ namespace GRC2.Core
             if (!CustomKeySettings.EnableJudgmentBar || judgeIndex < 0 || judgeIndex >= MissIndex)
                 return;
 
-            float ms = samplesPerSecond > 0f ? subSample / samplesPerSecond * 1000f : 0f;
+            float ms = IsFinitePositive(samplesPerSecond) ? subSample / samplesPerSecond * 1000f : 0f;
             Color color = JudgeColors[judgeIndex];
             float now = Time.unscaledTime;
 
@@ -174,8 +174,13 @@ namespace GRC2.Core
 
         private static void DrawWarning()
         {
-            if (string.IsNullOrEmpty(_warningText) || Time.unscaledTime >= _warningUntil)
+            if (string.IsNullOrEmpty(_warningText))
                 return;
+            if (Time.unscaledTime >= _warningUntil)
+            {
+                ClearWarning();
+                return;
+            }
 
             if (_warningStyle == null)
                 _warningStyle = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, fontSize = 20, alignment = TextAnchor.UpperCenter };
@@ -385,7 +390,7 @@ namespace GRC2.Core
             }
 
             texture.SetPixels32(pixels);
-            texture.Apply();
+            texture.Apply(false, true);
             CapsuleTexCache[key] = texture;
             return texture;
         }
