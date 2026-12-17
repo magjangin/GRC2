@@ -257,14 +257,17 @@ namespace GRC2.Injectors
         {
             float start = Time.realtimeSinceStartup;
             float nextLogAt = start + LogIntervalSeconds;
-            while (!request.isDone && Time.realtimeSinceStartup - start < maxWaitSeconds)
+            while (!request.isDone)
             {
-                if (Time.realtimeSinceStartup >= nextLogAt)
+                float now = Time.realtimeSinceStartup;
+                if (now - start >= maxWaitSeconds)
+                    break;
+                if (now >= nextLogAt)
                 {
-                    float elapsed = Time.realtimeSinceStartup - start;
+                    float elapsed = now - start;
                     float progress = request.downloadProgress * 100.0f;
                     MelonLogger.Msg($"[BgmLoader] BGM 로딩 중... ({elapsed:F1}초 경과, {progress:F1}%)");
-                    nextLogAt += LogIntervalSeconds;
+                    nextLogAt = now + LogIntervalSeconds;
                 }
                 yield return null;
             }

@@ -70,6 +70,12 @@ namespace GRC2.Core
                 }
 
                 Sprite sprite = CreateArtworkSprite(normalizedPath, texture);
+                if (sprite == null)
+                {
+                    MarkArtworkFailed(normalizedPath, "스프라이트를 생성하지 못했습니다");
+                    return;
+                }
+
                 ownershipTransferred = true;
                 CacheArtwork(normalizedPath, sprite);
                 SelectArtwork(sprite);
@@ -132,7 +138,15 @@ namespace GRC2.Core
             }
 
             PendingArtworkCallbacks[normalizedPath] = callbacks;
-            MelonCoroutines.Start(LoadArtworkCoroutine(normalizedPath));
+            try
+            {
+                MelonCoroutines.Start(LoadArtworkCoroutine(normalizedPath));
+            }
+            catch (Exception ex)
+            {
+                PendingArtworkCallbacks.Remove(normalizedPath);
+                ModLog.Warning($"[CustomAssetManager] 비동기 아트워크 코루틴 시작 실패 ({Path.GetFileName(normalizedPath)}): {ex.Message}", ex);
+            }
         }
 
         public static bool TryGetCustomArtwork(string imagePath, out Sprite sprite)
