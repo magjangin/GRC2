@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Reflection;
 using MelonLoader;
 
@@ -205,7 +206,7 @@ namespace GRC2.Core
                     return null;
                 if (!Enum.IsDefined(enumType, memberName))
                     return null;
-                return Convert.ToInt32(Enum.Parse(enumType, memberName));
+                return Convert.ToInt32(Enum.Parse(enumType, memberName), CultureInfo.InvariantCulture);
             }
             catch
             {
@@ -223,7 +224,10 @@ namespace GRC2.Core
                 var field = owner.GetField(fieldName, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
                 if (field == null)
                     return null;
-                return Convert.ToInt32(field.IsLiteral ? field.GetRawConstantValue() : field.GetValue(null));
+                object raw = field.IsLiteral ? field.GetRawConstantValue() : field.GetValue(null);
+                if (raw == null)
+                    return null;
+                return Convert.ToInt32(raw, CultureInfo.InvariantCulture);
             }
             catch
             {

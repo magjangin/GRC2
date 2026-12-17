@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace GRC2.Helpers
@@ -17,7 +18,8 @@ namespace GRC2.Helpers
     {
         private const BindingFlags Declared = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
         // <coFoo>d__12, <Foo>b__12_0, <>c__DisplayClass12_0, <>9__12_0, <local>5__2, <Foo>g__Local|12_0
-        private static readonly Regex CompilerNumber = new Regex(@"(?<=>[a-z0-9]?__(?:DisplayClass)?|\|)[0-9]+(?:_[0-9]+)?");
+        private static readonly Regex CompilerNumber =
+            new Regex(@"(?<=>[a-z0-9]?__(?:DisplayClass)?|\|)[0-9]+(?:_[0-9]+)?", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
         /// <summary>16진 8자리 지문. 본문이 없거나 읽을 수 없으면 null입니다(예외를 던지지 않음).</summary>
         internal static string Compute(MethodBase method)
@@ -100,6 +102,9 @@ namespace GRC2.Helpers
         /// </summary>
         internal static string Describe(MemberInfo member)
         {
+            if (member == null)
+                return "";
+
             string text;
             if (member is Type type)
             {
@@ -107,13 +112,23 @@ namespace GRC2.Helpers
             }
             else
             {
-                text = TypeName(member.DeclaringType) + "::" + member.Name;
+                var sb = new StringBuilder(64);
+                AppendTypeName(sb, member.DeclaringType);
+                sb.Append("::");
+                sb.Append(member.Name);
                 if (member is MethodBase method)
                 {
                     if (method.IsGenericMethod)
-                        text += "<" + TypeNames(method.GetGenericArguments()) + ">";
-                    text += "(" + TypeNames(Array.ConvertAll(method.GetParameters(), p => p.ParameterType)) + ")";
+                    {
+                        sb.Append('<');
+                        AppendTypeNames(sb, method.GetGenericArguments());
+                        sb.Append('>');
+                    }
+                    sb.Append('(');
+                    AppendParameterTypeNames(sb, method.GetParameters());
+                    sb.Append(')');
                 }
+                text = sb.ToString();
             }
             return DropCompilerNumbers(text);
         }
@@ -125,12 +140,57 @@ namespace GRC2.Helpers
         {
             if (type == null)
                 return "";
-            if (type.HasElementType)
-                return TypeName(type.GetElementType()) + (type.IsArray ? "[]" : type.IsByRef ? "&" : "*");
-            return type.IsGenericType ? type.Name + "[" + TypeNames(type.GetGenericArguments()) + "]" : type.Name;
+            if (!type.HasElementType && !type.IsGenericType)
+                return type.Name;
+            var sb = new StringBuilder(32);
+            AppendTypeName(sb, type);
+            return sb.ToString();
         }
 
-        private static string TypeNames(Type[] types) => string.Join(",", Array.ConvertAll(types, TypeName));
+        private static void AppendTypeName(StringBuilder sb, Type type)
+        {
+            if (type == null)
+                return;
+            if (type.HasElementType)
+            {
+                AppendTypeName(sb, type.GetElementType());
+                sb.Append(type.IsArray ? "[]" : type.IsByRef ? "&" : "*");
+                return;
+            }
+            if (!type.IsGenericType)
+            {
+                sb.Append(type.Name);
+                return;
+            }
+            sb.Append(type.Name);
+            sb.Append('[');
+            AppendTypeNames(sb, type.GetGenericArguments());
+            sb.Append(']');
+        }
+
+        private static void AppendTypeNames(StringBuilder sb, Type[] types)
+        {
+            if (types == null)
+                return;
+            for (int i = 0; i < types.Length; i++)
+            {
+                if (i > 0)
+                    sb.Append(',');
+                AppendTypeName(sb, types[i]);
+            }
+        }
+
+        private static void AppendParameterTypeNames(StringBuilder sb, ParameterInfo[] parameters)
+        {
+            if (parameters == null)
+                return;
+            for (int i = 0; i < parameters.Length; i++)
+            {
+                if (i > 0)
+                    sb.Append(',');
+                AppendTypeName(sb, parameters[i].ParameterType);
+            }
+        }
 
         private static void Mix(ref uint hash, int value)
         {
