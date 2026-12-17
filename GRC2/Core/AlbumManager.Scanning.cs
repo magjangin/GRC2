@@ -159,7 +159,7 @@ namespace GRC2.Core
             }
             catch (Exception ex)
             {
-                SafeLogError($"[AlbumManager] 앨범 스캔 오류: {ex.Message}");
+                SafeLogError($"[AlbumManager] 앨범 스캔 오류: {ex.Message}", ex);
                 SafeLogError(ex.StackTrace);
             }
         }
@@ -234,7 +234,7 @@ namespace GRC2.Core
             }
             catch (Exception ex)
             {
-                SafeLogWarning($"[AlbumManager] hwa 폴더 지문 계산 실패: {ex.Message}");
+                SafeLogWarning($"[AlbumManager] hwa 폴더 지문 계산 실패: {ex.Message}", ex);
                 return 0;
             }
         }

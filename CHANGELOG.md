@@ -14,6 +14,11 @@
 - **콜백 예외 격리:** `CustomAssetManager.RequestCustomArtwork`의 캐시 적중 경로가 완료 콜백을 감싸지 않고 부르던 것을 비동기 경로와 같은 `InvokeArtworkCallback`으로 격리했습니다.
 - **테스트:** `AuditRound152Tests` 8개.
 
+### 풀코스 2회차 (153차 감사): catch의 예외 객체 전달로 업데이트 신호 보존
+- **보고서 누락 수정:** `AlbumManager`의 catch 5곳(MusicID·폴더 선택, 앨범·폴더 스캔, hwa 지문 계산)이 `ex.Message`만 로그에 찍어, 게임 업데이트로 `MissingMemberException`·`TypeLoadException`이 나도 `compat_report.txt`가 통과로 보였습니다. 예외 객체를 받는 `SafeLogError`/`SafeLogWarning` 오버로드로 바꿔 보고서 `[실행 중]`에 남깁니다.
+- **조용한 실패 제거:** `NoteCreateDataBuilder.GetBmsNoteFromNoteCreateData`의 빈 catch가 말없이 null을 돌려주던 것을 줄인 경고(`note-lookup`)와 업데이트 신호 기록으로 바꿨습니다.
+- **테스트:** `AuditRound153Tests` 5개.
+
 ## [0.11.0] - 2026-12-17
 
 ### 마이너 버전 승격 릴리즈
