@@ -147,17 +147,24 @@ namespace GRC2.Helpers
         /// </summary>
         internal static void Apply(HarmonyLib.Harmony harmony, Type patchClass)
         {
+            if (harmony == null || patchClass == null)
+                return;
+
             HarmonyMethod target = HarmonyMethod.Merge(HarmonyMethodExtensions.GetFromType(patchClass));
-            if (target.declaringType != null && target.methodName != null && target.argumentTypes == null && IsOverloaded(target))
+            if (target.declaringType != null && target.methodName != null && target.argumentTypes == null)
             {
-                MethodInfo original = Resolve(target.declaringType, target.methodName);
-                if (original != null)
+                TestedParameters.TryGetValue(target.declaringType.Name + "." + target.methodName, out string parameters);
+                MethodInfo original = Resolve(target.declaringType, target.methodName, parameters, out int candidates);
+                if (candidates > 1 && original != null)
                 {
+                    GameCompatibility.RecordHookNote(
+                        $"{target.declaringType.Name}.{target.methodName} 이름의 메서드가 {candidates}개로 늘어 검증 빌드의 인자({parameters})와 같은 것에 훅을 걸었습니다");
+                    MethodInfo[] patchMethods = patchClass.GetMethods(AnyDeclared);
                     harmony.Patch(original,
-                        prefix: FindPatch<HarmonyPrefix>(patchClass, "Prefix"),
-                        postfix: FindPatch<HarmonyPostfix>(patchClass, "Postfix"),
-                        transpiler: FindPatch<HarmonyTranspiler>(patchClass, "Transpiler"),
-                        finalizer: FindPatch<HarmonyFinalizer>(patchClass, "Finalizer"),
+                        prefix: FindPatch<HarmonyPrefix>(patchMethods, "Prefix"),
+                        postfix: FindPatch<HarmonyPostfix>(patchMethods, "Postfix"),
+                        transpiler: FindPatch<HarmonyTranspiler>(patchMethods, "Transpiler"),
+                        finalizer: FindPatch<HarmonyFinalizer>(patchMethods, "Finalizer"),
                         ilmanipulator: null); // 이 인자가 없는 오버로드는 HarmonyX가 폐기했습니다(컴파일 오류).
                     return;
                 }
@@ -166,16 +173,9 @@ namespace GRC2.Helpers
             harmony.CreateClassProcessor(patchClass).Patch();
         }
 
-        private static bool IsOverloaded(HarmonyMethod target)
-        {
-            Resolve(target.declaringType, target.methodName, null, out int candidates);
-            return candidates > 1;
-        }
-
         /// <summary>패치 클래스의 Prefix/Postfix 등. Harmony와 같이 특성이나 이름으로 찾고, 우선순위 특성은 <see cref="HarmonyMethod"/>가 읽습니다.</summary>
-        private static HarmonyMethod FindPatch<TAttribute>(Type patchClass, string name) where TAttribute : Attribute
+        private static HarmonyMethod FindPatch<TAttribute>(MethodInfo[] methods, string name) where TAttribute : Attribute
         {
-            MethodInfo[] methods = patchClass.GetMethods(AnyDeclared);
             for (int i = 0; i < methods.Length; i++)
             {
                 MethodInfo m = methods[i];

@@ -26,6 +26,12 @@
 - **대기 루프 최적화:** `BgmLoader.WaitForRequest`와 `BgaInjector.WaitForPlayersPreparedCoroutine`가 프레임당 `Time.realtimeSinceStartup` 조회를 1회로 줄이고, 긴 프레임 정지(Alt-Tab/GC) 뒤 진행 로그가 연달아 폭주하지 않도록 `nextLogAt = now + 간격`으로 재계산합니다.
 - **테스트:** `AuditRound154Tests` 7개.
 
+### 풀코스 4회차 (155차 감사): 업데이트 내성·호환성 엔진 정확성 및 시작 지문 최적화
+- **상수 계약 null 오탐 방지:** `GameCompatibility.RuntimeConstValue`가 값이 `null`인 정적 참조 필드를 `Convert.ToInt32(null)`로 `0`처럼 통과시키던 잠재 버그를 `raw == null` 가드로 막고 `CultureInfo.InvariantCulture`를 명시했습니다(`RuntimeEnumValue`도 동일).
+- **지문 계산 최적화·null 방어:** `MethodFingerprint.CompilerNumber`에 `RegexOptions.Compiled | RegexOptions.CultureInvariant`를 추가하고, `MethodFingerprint.Describe`의 `null` 입력 방어와 `StringBuilder` 직접 조립으로 IL 토큰마다 생기던 `Array.ConvertAll` 중간 배열·델리게이트 할당을 없앴습니다(47개 훅 지문 비트 동일).
+- **오버로드 해석 중복 스캔 제거:** `GameMethodResolver.Apply`에 `null` 인자 가드를 추가하고, 오버로드 시 `GetMethods`를 두 번 호출하던 구조와 `FindPatch`의 4회 반복 리플렉션 스캔을 각각 1회로 줄였습니다.
+- **테스트:** `AuditRound155Tests` 5개.
+
 ## [0.11.0] - 2026-12-17
 
 ### 마이너 버전 승격 릴리즈
