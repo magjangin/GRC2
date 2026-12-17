@@ -105,7 +105,7 @@ namespace GRC2.Core
             if (TryGetCustomArtwork(normalizedPath, out Sprite cachedSprite))
             {
                 SelectArtwork(cachedSprite);
-                onLoaded?.Invoke(cachedSprite);
+                InvokeArtworkCallback(onLoaded, cachedSprite);
                 return;
             }
 
@@ -405,16 +405,26 @@ namespace GRC2.Core
             }
 
             for (int i = 0; i < callbacks.Count; i++)
+                InvokeArtworkCallback(callbacks[i], sprite);
+        }
+
+        /// <summary>
+        /// 아트워크 완료 콜백 하나를 부르고, 콜백의 예외는 로그로만 남깁니다. 예전에는 비동기 완료 경로만 감싸고 캐시 적중 경로는
+        /// 그대로 불러, 같은 콜백이 캐시에 있을 때만 예외를 부르는 쪽(곡 선택 훅)으로 흘렸습니다(152차 감사).
+        /// </summary>
+        internal static void InvokeArtworkCallback(Action<Sprite> callback, Sprite sprite)
+        {
+            if (callback == null)
+                return;
+
+            try
             {
-                try
-                {
-                    callbacks[i]?.Invoke(sprite);
-                }
-                catch (Exception ex)
-                {
-                    ModLog.Warning(
-                        $"[CustomAssetManager] 아트워크 완료 콜백 실패: {ex.Message}", ex);
-                }
+                callback(sprite);
+            }
+            catch (Exception ex)
+            {
+                ModLog.Warning(
+                    $"[CustomAssetManager] 아트워크 완료 콜백 실패: {ex.Message}", ex);
             }
         }
 

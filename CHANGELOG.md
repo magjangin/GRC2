@@ -4,6 +4,16 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [Unreleased]
+
+풀코스 5회 반복(152~156차 감사). 5회차에서 이 절의 제목을 새 버전으로 바꿔 릴리스합니다.
+
+### 풀코스 1회차 (152차 감사): 미리듣기 오디오 형식 명시·아트워크 콜백 예외 격리
+- **미리듣기 형식 일치:** `CustomBgmPlayer`가 `AudioType.UNKNOWN`(FMOD가 형식을 추측) 대신 플레이 경로(`BgmLoader.GetAudioType`)와 같은 확장자 → 형식 표를 씁니다. 확장자와 내용이 다른 파일이 미리듣기에서만 나오던 경로 차이를 없앴습니다.
+- **조용한 실패 제거:** 미리듣기 클립이 비었거나 해석되지 않으면 파일 이름과 함께 경고를 한 번 남기고, 로드 실패 경고에도 파일 이름을 넣었습니다.
+- **콜백 예외 격리:** `CustomAssetManager.RequestCustomArtwork`의 캐시 적중 경로가 완료 콜백을 감싸지 않고 부르던 것을 비동기 경로와 같은 `InvokeArtworkCallback`으로 격리했습니다.
+- **테스트:** `AuditRound152Tests` 8개.
+
 ## [0.11.0] - 2026-12-17
 
 ### 마이너 버전 승격 릴리즈

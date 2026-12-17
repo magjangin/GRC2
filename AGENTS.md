@@ -6,6 +6,7 @@
 
 - **런타임:** Unity `2021.3.31f1` / **Mono** / x64 · MelonLoader `0.7.3` (Mono 게임이라 `MelonLoader\net35` 쪽이 로드됨) · 프로젝트 `net472` (`LangVersion` 10.0)
 - **Steam:** AppID `2585040` · Build **`13530823`** (스팀판 `AutoUpdateBehavior=0`, `.acf` 미고정)
+- **디컴파일:** 게임 `Assembly-CSharp.dll`을 푼 C#은 레포 루트 `Decompiled\`(요약본 `Decompiled-outline\`), 둘 다 `.gitignore` 대상(게임 원본이라 커밋 금지)
 - **기본 경로:** 독립 사본 `H:\GUNVOLT RECORDS Cychronicle hwa` (Build `13530823` 고정, `Mods\` 기본 배포; 세이브 `persistentDataPath`는 스팀판과 공유)
 
 ## 상시 불변 규칙 (Always-On Invariants)
