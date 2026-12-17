@@ -61,7 +61,7 @@ namespace GRC2.Core
             }
             catch (Exception ex)
             {
-                SafeLogError($"[AlbumManager] 앨범 폴더 스캔 오류 ({albumFolderPath}): {ex.Message}");
+                SafeLogError($"[AlbumManager] 앨범 폴더 스캔 오류 ({albumFolderPath}): {ex.Message}", ex);
                 return null;
             }
         }
@@ -309,7 +309,7 @@ namespace GRC2.Core
             }
             catch (Exception ex)
             {
-                SafeLogError($"[AlbumManager] 앨범 선택 오류: {ex.Message}");
+                SafeLogError($"[AlbumManager] 앨범 선택 오류: {ex.Message}", ex);
                 return false;
             }
         }
@@ -356,6 +356,22 @@ namespace GRC2.Core
         private static void SafeLogError(string message)
         {
             try { MelonLogger.Error(message); }
+            catch { }
+        }
+
+        /// <summary>
+        /// catch에서 쓰는 판: 예외 객체를 <see cref="ModLog"/>에 넘겨, 사라진 게임 멤버(MissingMethodException 등) 같은 업데이트 신호가
+        /// compat_report.txt에도 남게 합니다(규칙 3, 153차 감사). 예전에는 <c>ex.Message</c>만 찍어 로그에만 남았습니다.
+        /// </summary>
+        private static void SafeLogWarning(string message, Exception ex)
+        {
+            try { ModLog.Warning(message, ex); }
+            catch { }
+        }
+
+        private static void SafeLogError(string message, Exception ex)
+        {
+            try { ModLog.Error(message, ex); }
             catch { }
         }
 

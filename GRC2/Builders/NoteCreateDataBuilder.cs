@@ -107,8 +107,11 @@ namespace GRC2.Builders
                 }
                 return null;
             }
-            catch
+            catch (Exception ex)
             {
+                // 예전에는 말없이 null을 돌려줘, 게임 enum이 바뀌어 레인·종류 변환이 깨져도 홀드 짝 찾기만 조용히 실패했습니다.
+                // 노트마다 불리므로 줄여서 남기고, 업데이트 신호면 보고서에도 남깁니다(153차 감사).
+                ModLog.WarningThrottled("note-lookup", $"[NoteCreateDataBuilder] BmsNote 역조회 실패: {ex.Message}", ex);
                 return null;
             }
         }

@@ -330,7 +330,7 @@ namespace GRC2.Core
             }
             catch (Exception ex)
             {
-                SafeLogError($"[AlbumManager] MusicID로 앨범 선택 오류: {ex.Message}");
+                SafeLogError($"[AlbumManager] MusicID로 앨범 선택 오류: {ex.Message}", ex);
                 return false;
             }
         }
