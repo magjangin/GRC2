@@ -78,31 +78,31 @@ namespace GRC2.Core
                     return;
                 }
 
-                // 캐시된 Image가 유효한지 확인
-                int currentSceneHash = UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetHashCode();
-                if (!ArtworkImageFinder.IsCachedImageValid(_cachedArtWorkImage, _lastSceneHash))
+                EnsureCachedArtworkImage();
+                if (_cachedArtWorkImage == null ||
+                    _cachedArtWorkImage.gameObject == null ||
+                    !_cachedArtWorkImage.gameObject.activeInHierarchy ||
+                    !_cachedArtWorkImage.enabled)
                 {
-                    _cachedArtWorkImage = ArtworkImageFinder.FindArtworkImage();
-                    _lastSceneHash = _cachedArtWorkImage != null ? currentSceneHash : 0;
-
-                    if (_cachedArtWorkImage == null ||
-                        _cachedArtWorkImage.gameObject == null ||
-                        !_cachedArtWorkImage.gameObject.activeInHierarchy ||
-                        !_cachedArtWorkImage.enabled)
-                    {
-                        return;
-                    }
+                    return;
                 }
 
                 // 캐시된 Image에 스프라이트 설정
-                if (_cachedArtWorkImage != null)
-                {
-                    _cachedArtWorkImage.sprite = customSprite;
-                }
+                _cachedArtWorkImage.sprite = customSprite;
             }
             catch (Exception ex)
             {
                 Helpers.ErrorLogger.LogWarning(ex, "[PlaySceneArtworkInjector]", "즉시 적용 중 오류");
+            }
+        }
+
+        private static void EnsureCachedArtworkImage()
+        {
+            int currentSceneHash = UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetHashCode();
+            if (!ArtworkImageFinder.IsCachedImageValid(_cachedArtWorkImage, _lastSceneHash))
+            {
+                _cachedArtWorkImage = ArtworkImageFinder.FindArtworkImage();
+                _lastSceneHash = _cachedArtWorkImage != null ? currentSceneHash : 0;
             }
         }
 
@@ -130,16 +130,10 @@ namespace GRC2.Core
                         yield break;
                     }
 
-                    // 캐시된 Image가 유효한지 확인
-                    int currentSceneHash = UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetHashCode();
-                    if (!ArtworkImageFinder.IsCachedImageValid(_cachedArtWorkImage, _lastSceneHash))
-                    {
-                        _cachedArtWorkImage = ArtworkImageFinder.FindArtworkImage();
-                        _lastSceneHash = _cachedArtWorkImage != null ? currentSceneHash : 0;
-                    }
+                    EnsureCachedArtworkImage();
 
                     // 캐시된 Image에 스프라이트 설정
-                    if (_cachedArtWorkImage != null)
+                    if (_cachedArtWorkImage != null && _cachedArtWorkImage.gameObject != null)
                     {
                         _cachedArtWorkImage.sprite = customSprite;
                         var tex = customSprite.texture;
