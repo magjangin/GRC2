@@ -4,7 +4,7 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
-## [Unreleased]
+## [0.11.1] - 2026-12-17
 
 풀코스 5회 반복(152~156차 감사). 5회차에서 이 절의 제목을 새 버전으로 바꿔 릴리스합니다.
 
@@ -31,6 +31,11 @@
 - **지문 계산 최적화·null 방어:** `MethodFingerprint.CompilerNumber`에 `RegexOptions.Compiled | RegexOptions.CultureInvariant`를 추가하고, `MethodFingerprint.Describe`의 `null` 입력 방어와 `StringBuilder` 직접 조립으로 IL 토큰마다 생기던 `Array.ConvertAll` 중간 배열·델리게이트 할당을 없앴습니다(47개 훅 지문 비트 동일).
 - **오버로드 해석 중복 스캔 제거:** `GameMethodResolver.Apply`에 `null` 인자 가드를 추가하고, 오버로드 시 `GetMethods`를 두 번 호출하던 구조와 `FindPatch`의 4회 반복 리플렉션 스캔을 각각 1회로 줄였습니다.
 - **테스트:** `AuditRound155Tests` 5개.
+
+### 풀코스 5회차 (156차 감사): 원자적 파일 쓰기 임시 파일 정리·정규식 전수 컴파일 고정 및 v0.11.1 릴리즈
+- **원자적 파일 쓰기 방어:** `AtomicFile.WriteAllText`에 `encoding == null` 가드(`ArgumentNullException`), `AtomicFile.ReplaceWith`에 빈 경로 가드(`ArgumentException`), `AtomicFile.WriteAllBytes` 스트림 쓰기·플러시 실패 시 반쯤 쓰인 `.grc2tmp` 임시 파일 정리(`TryDelete`)를 추가했습니다.
+- **정규식 최적화 고정:** `SongInfoParser.DifficultyKeyRegex`에 `RegexOptions.Compiled`를 추가하고, `GRC2/` 전체의 모든 `Regex`가 `Compiled | CultureInvariant`를 유지하도록 회귀 테스트로 고정했습니다.
+- **테스트:** `AuditRound156Tests` 5개(총 1070개 통과, 게임 Mono 포함).
 
 ## [0.11.0] - 2026-12-17
 
