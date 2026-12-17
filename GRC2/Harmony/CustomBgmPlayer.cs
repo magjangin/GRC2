@@ -74,7 +74,9 @@ namespace GRC2.Harmony
             try
             {
                 string fileUri = new Uri(normalizedPath).AbsoluteUri;
-                request = UnityWebRequestMultimedia.GetAudioClip(fileUri, AudioType.UNKNOWN);
+                // 플레이 경로(BgmLoader)와 같은 확장자 → 형식 표를 씁니다(152차 감사). 예전에는 AudioType.UNKNOWN으로 FMOD의 추측에 맡겨,
+                // 확장자와 내용이 다른 파일이 미리듣기에서는 나오고 플레이에서는 안 나오는 식으로 두 경로가 갈릴 수 있었습니다.
+                request = UnityWebRequestMultimedia.GetAudioClip(fileUri, Injectors.BgmLoader.GetAudioType(normalizedPath));
             }
             catch (Exception ex)
             {
@@ -103,13 +105,18 @@ namespace GRC2.Harmony
 
                 if (request.result != UnityWebRequest.Result.Success)
                 {
-                    MelonLogger.Warning($"[CustomBgmPlayer] 프리뷰 로드 실패: {request.error}");
+                    MelonLogger.Warning($"[CustomBgmPlayer] 프리뷰 로드 실패({Path.GetFileName(normalizedPath)}): {request.error}");
                     yield break;
                 }
 
                 AudioClip loadedClip = TryExtractAudioClip(request);
                 if (loadedClip == null)
+                {
+                    // 예전에는 빈 클립(0 샘플)·해석 실패를 말없이 넘겨, 미리듣기만 조용히 안 나왔습니다(152차 감사).
+                    ModLog.WarningThrottled("preview-empty-clip:" + normalizedPath,
+                        $"[CustomBgmPlayer] 미리듣기 오디오를 해석하지 못했습니다(빈 클립이거나 형식이 확장자와 다름): {Path.GetFileName(normalizedPath)}");
                     yield break;
+                }
 
                 loadedClip.name = Path.GetFileNameWithoutExtension(normalizedPath);
                 AudioClip clipToPlay = AddToCache(normalizedPath, loadedClip);
