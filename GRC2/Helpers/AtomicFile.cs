@@ -30,6 +30,8 @@ namespace GRC2.Helpers
         /// </summary>
         public static void WriteAllText(string path, string text, Encoding encoding, string backupPath)
         {
+            if (encoding == null)
+                throw new ArgumentNullException(nameof(encoding));
             WriteAllBytes(path, encoding.GetPreamble(), encoding.GetBytes(text ?? string.Empty), backupPath);
         }
 
@@ -51,12 +53,20 @@ namespace GRC2.Helpers
                 throw new ArgumentException("경로가 비었습니다.", nameof(path));
 
             string temp = path + TempSuffix;
-            using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+            try
             {
-                if (preamble != null && preamble.Length > 0)
-                    stream.Write(preamble, 0, preamble.Length);
-                stream.Write(body, 0, body.Length);
-                stream.Flush(true);
+                using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+                {
+                    if (preamble != null && preamble.Length > 0)
+                        stream.Write(preamble, 0, preamble.Length);
+                    stream.Write(body, 0, body.Length);
+                    stream.Flush(true);
+                }
+            }
+            catch
+            {
+                TryDelete(temp);
+                throw;
             }
             ReplaceWith(temp, path, backupPath);
         }
@@ -67,6 +77,11 @@ namespace GRC2.Helpers
         /// </summary>
         public static void ReplaceWith(string temp, string path, string backupPath = null)
         {
+            if (string.IsNullOrEmpty(temp))
+                throw new ArgumentException("임시 파일 경로가 비었습니다.", nameof(temp));
+            if (string.IsNullOrEmpty(path))
+                throw new ArgumentException("대상 파일 경로가 비었습니다.", nameof(path));
+
             try
             {
                 if (!File.Exists(path))

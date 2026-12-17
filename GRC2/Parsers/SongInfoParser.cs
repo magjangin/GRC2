@@ -44,7 +44,7 @@ namespace GRC2.Parsers
 
         /// <summary>구분자 없이 난이도 이름으로 시작하는 줄(<c>expert 하</c>). 숫자가 아니어서 쓰지 못한 것을 알리는 데만 씁니다.</summary>
         private static readonly Regex DifficultyKeyRegex =
-            new Regex(@"^#?(easy|normal|hard|expert)\s+\S+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            new Regex(@"^#?(easy|normal|hard|expert)\s+\S+$", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         private static Regex CreditPattern(string keys)
         {
