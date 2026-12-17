@@ -192,17 +192,21 @@ namespace GRC2.Injectors
             float nextLogAt = waitStart + 1f;
             bool allPrepared = false;
 
-            while (generation == _generation && !allPrepared && Time.realtimeSinceStartup - waitStart < maxWaitSeconds)
+            while (generation == _generation && !allPrepared)
             {
+                float now = Time.realtimeSinceStartup;
+                if (now - waitStart >= maxWaitSeconds)
+                    break;
+
                 // 매 프레임 LINQ All(vp => ...) 람다 할당을 피하기 위해 인덱서 루프로 검사(P21).
                 allPrepared = AreAllVideoPlayersPrepared(activeVideoPlayers);
 
-                if (!allPrepared && Time.realtimeSinceStartup >= nextLogAt)
+                if (!allPrepared && now >= nextLogAt)
                 {
-                    var elapsed = Time.realtimeSinceStartup - waitStart;
+                    var elapsed = now - waitStart;
                     int preparedCount = CountPreparedVideoPlayers(activeVideoPlayers);
                     ModLog.Verbose($"[BgaInjector] BGA Prepare 대기 중... ({elapsed:F1}초 경과, {preparedCount}/{activeVideoPlayers.Count} 준비 완료)");
-                    nextLogAt += 1f;
+                    nextLogAt = now + 1f;
                 }
                 yield return null;
             }
@@ -261,7 +265,7 @@ namespace GRC2.Injectors
                 }
                 catch (Exception ex)
                 {
-                    string name = vp != null ? vp.gameObject.name : "(destroyed)";
+                    string name = vp != null && vp.gameObject != null ? vp.gameObject.name : "(destroyed)";
                     ModLog.Warning($"[BgaInjector] {name} 재생 시작 실패: {ex.Message}", ex);
                 }
             }

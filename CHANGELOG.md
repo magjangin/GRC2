@@ -19,6 +19,13 @@
 - **조용한 실패 제거:** `NoteCreateDataBuilder.GetBmsNoteFromNoteCreateData`의 빈 catch가 말없이 null을 돌려주던 것을 줄인 경고(`note-lookup`)와 업데이트 신호 기록으로 바꿨습니다.
 - **테스트:** `AuditRound153Tests` 5개.
 
+### 풀코스 3회차 (154차 감사): 아트워크 텍스처 누수·대기 큐 고착 방지 및 BGA/BGM 루프 보강
+- **동기 아트워크 텍스처 누수 방지:** `CustomAssetManager.LoadCustomArtwork`가 `CreateArtworkSprite`의 `null` 반환 시에도 `ownershipTransferred = true`를 설정해 `Texture2D`가 파괴되지 않고 누수되던 버그를 수정하고, 비동기 경로와 동일하게 실패 캐시(`MarkArtworkFailed`)를 기록합니다.
+- **코루틴 시작 실패 방어:** `CustomAssetManager.RequestCustomArtwork`에서 `MelonCoroutines.Start`가 예외를 던지면 `PendingArtworkCallbacks`에 경로가 영구 고착되던 문제를 `try-catch` 정리로 해결했습니다.
+- **BGA catch null 방어:** `BgaInjector.StartPreparedVideoPlayers`의 catch 블록에서 파괴된 `vp.gameObject.name` 접근 시 `NullReferenceException`이 발생하던 누락 가드를 보강했습니다.
+- **대기 루프 최적화:** `BgmLoader.WaitForRequest`와 `BgaInjector.WaitForPlayersPreparedCoroutine`가 프레임당 `Time.realtimeSinceStartup` 조회를 1회로 줄이고, 긴 프레임 정지(Alt-Tab/GC) 뒤 진행 로그가 연달아 폭주하지 않도록 `nextLogAt = now + 간격`으로 재계산합니다.
+- **테스트:** `AuditRound154Tests` 7개.
+
 ## [0.11.0] - 2026-12-17
 
 ### 마이너 버전 승격 릴리즈
