@@ -82,7 +82,7 @@ namespace GRC2.Processors
             }
             catch (Exception ex)
             {
-                Helpers.ErrorLogger.LogException(ex, $"[{processorName}]", "AddEndNoteToConnectNodeArray 오류");
+                Helpers.ErrorLogger.LogException(ex, $"[{tag}]", "AddEndNoteToConnectNodeArray 오류");
             }
         }
     }

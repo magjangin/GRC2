@@ -90,27 +90,16 @@ namespace GRC2.Helpers
             if (clipSamples > 0)
             {
                 long maxReachable = (long)clipSamples + startSampleOffset - SafetyMarginSamples;
-                if (maxReachable >= 2)
+                long limitCandidate = maxReachable >= 2
+                    ? maxReachable
+                    : (long)clipSamples + startSampleOffset - 1L;
+                int reachableLimit = limitCandidate >= 2 ? (int)Math.Min(int.MaxValue, limitCandidate) : 2;
+                if (endSample > reachableLimit)
                 {
-                    int reachableLimit = (int)Math.Min(int.MaxValue, maxReachable);
-                    if (endSample > reachableLimit)
-                    {
-                        endSample = reachableLimit;
-                        clamped = true;
-                    }
-                    lastNoteBeyond = lastNoteSample > reachableLimit;
+                    endSample = reachableLimit;
+                    clamped = true;
                 }
-                else
-                {
-                    long rawLimit = (long)clipSamples + startSampleOffset - 1L;
-                    int reachableLimit = rawLimit >= 2 ? (int)Math.Min(int.MaxValue, rawLimit) : 2;
-                    if (endSample > reachableLimit)
-                    {
-                        endSample = reachableLimit;
-                        clamped = true;
-                    }
-                    lastNoteBeyond = lastNoteSample > reachableLimit;
-                }
+                lastNoteBeyond = lastNoteSample > reachableLimit;
             }
 
             if (endSample < 2)

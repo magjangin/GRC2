@@ -4,6 +4,16 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.10.20] - 2026-12-17
+
+### 전수 감사: 예외 로그 태그 보정·중복 코드 정리 (151차 감사)
+- **예외 로그 보정:** `NoteProcessorHelper.AddEndNoteToConnectNodeArray`의 catch 블록에서 빈 `processorName`을 `tag`("NoteProcessorHelper")로 통일했습니다.
+- **중복 제거·생존 가드:** `PlaySceneArtworkInjector`의 중복된 씬 캐시 조회 로직을 `EnsureCachedArtworkImage`로 추출하고 파괴된 `gameObject` 가드를 보강했습니다. `BgmFinishTimePolicy.CalculateFadeSamples`의 오디오 길이 클램프 분기 중복을 단일 경로로 정리했습니다.
+- **테스트:** `AuditRound151Tests` 4개.
+
+### 검증
+- 게임 PC에서 Release 빌드(경고 0)·단위 테스트 1040개 통과(게임 Mono 전체 실행 포함). **인게임 실행은 하지 않았습니다.**
+
 ## [0.10.19] - 2026-12-16
 
 ### 20회차(131~150차) 연속 감사 마감·문서 정합성 검증 및 최종 배포 (150차 감사)
