@@ -10,14 +10,14 @@
 
 ### 7.1 상시 메모 (작업 전에 읽을 것)
 
-- 작업 전 `tools\check_game_version.ps1`로(또는 [environment-and-hooks.md](environment-and-hooks.md) 1절의 Build ID와 현재 설치본 `.acf`의 `buildid`를 직접) 비교한다. 2026-11-24 기준 Build ID·MVID·MelonLoader 0.7.3·Unity 2021.3.31f1 모두 같음(이후 `release.ps1`이 릴리스마다 다시 확인 — 2026-12-17 v0.11.1까지 "기준 빌드와 같습니다", 다르면 `-Publish`가 멈춤). 다르면 **[업데이트_대응_가이드.md](../../GRC%20리드미/maintenance/업데이트_대응_가이드.md)** 순서를 따른다(테스트 → 훅 시그니처 확인 → 기준 빌드 갱신).
-- `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-17 156차 감사 후 게임 PC 기준 1070개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
+- 작업 전 `tools\check_game_version.ps1`로(또는 [environment-and-hooks.md](environment-and-hooks.md) 1절의 Build ID와 현재 설치본 `.acf`의 `buildid`를 직접) 비교한다. 2026-11-24 기준 Build ID·MVID·MelonLoader 0.7.3·Unity 2021.3.31f1 모두 같음(이후 `release.ps1`이 릴리스마다 다시 확인 — 2026-12-18 v0.11.2까지 "기준 빌드와 같습니다", 다르면 `-Publish`가 멈춤). 다르면 **[업데이트_대응_가이드.md](../../GRC%20리드미/maintenance/업데이트_대응_가이드.md)** 순서를 따른다(테스트 → 훅 시그니처 확인 → 기준 빌드 갱신).
+- `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-18 157차 감사 후 게임 PC 기준 1073개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
 - 릴리즈: `GRC2/Properties/AssemblyInfo.cs`(AssemblyVersion·AssemblyFileVersion·MelonInfo)와 `CHANGELOG.md` 최상단 `## [버전]`을 같이 올리고 main에 머지한 뒤 `.\tools\release.ps1 -Publish -Deploy`(게시 + `hwa` 사본 `Mods\` 배포·해시 확인, 게임이 꺼져 있어야 함, [build-and-release.md](build-and-release.md)). 첨부는 `GRC2.dll` 하나. **`gh release create`를 직접 부르지 않는다** — 86~100차(v0.9.65~v0.9.79)는 직접 게시해 노트에 SHA256·검증 빌드가 빠지고 `hwa` 사본에는 v0.9.64가 남았다(101차에서 발견·배포, `check_game_version.ps1`이 이제 `[주의]`로 알림). 버전 표기(AGENTS.md·README.md·environment-and-hooks.md 타임라인·CHANGELOG·아래 7.2 맨 위 항목)는 `AuditRound40Tests`가 AssemblyInfo와 같은지 검사한다.
 - **릴리스 없이 커밋만 하는 회차(2026-12-17, 풀코스 5회 반복):** 버전을 올리지 않는 회차는 `CHANGELOG.md` 맨 위 `## [Unreleased]` 절에 적고(정규식이 숫자 버전만 읽어 `release.ps1`·`AuditRound40Tests`가 건너뜀), 7.2 맨 위 항목은 현재 버전으로 시작한다(`v<현재 버전>(풀코스 n회차…, 미릴리스)` — `AuditRound40Tests`가 ` v<버전>(`을 찾음). 릴리스하는 회차에서 `[Unreleased]` 제목을 새 버전으로 바꾼다.
 - **마지막 실기(2026-12-11 21:21, v0.9.64):** 게임을 켜 메인 메뉴까지만 갔다. `verdict=pass`, 패치 47개, `DLC 7개 등록`, 폰트 6/6개, `runtime_issues=0`, 초기화 468ms. **곡 선택 화면부터는 v0.9.1 이후 게임에서 확인한 기록이 없다**(마지막은 2026-12-02, v0.9.0 작업).
 - **게임 없이 확인하는 것(v0.9.82~):** 테스트가 게임 폴더의 Mono에서 모든 메서드 컴파일, 실제 시작 경로의 패치 적용, 파서·설정·차트 변환을 돌리고(`AuditRound103Tests`), 게임 DLL 사본을 고친 가상 업데이트(`AuditRound104Tests`·`AuditRound110Tests`·`AuditRound111Tests`)로 업데이트 내성을 본다.
   그래서 로그 문구·설정 파싱·시작 점검은 인게임 확인 목록에서 뺐다. 화면·소리·씬 전환은 여전히 게임에서만 볼 수 있다.
-- **다음 인게임 확인 목록(v0.9.1~v0.11.1에서 화면·소리로만 확인되는 것):**
+- **다음 인게임 확인 목록(v0.9.1~v0.11.2에서 화면·소리로만 확인되는 것):**
   ① 커스텀 곡 한 판을 결과 화면까지: 노트와 BGM, BGA와 BGM이 맞는지, `cBGMBeatManager에서 BGM 오디오를 얻지 못해` 줄이 **없는지**(R25), 끝난 뒤 보고서가 `runtime_issues=0`이고 `check_game_version.ps1`이 통과를 보여 주는지(R27·R28·R41)
   ② 게임을 켠 채 hwa에 곡 폴더를 넣고 곡 선택에 다시 들어가 새 곡이 보이는지(P42) ③ 롱노트 모드(LNTYPE 1)·`#LNOBJ` 차트의 홀드 판정과 길이(E8·E9) ④ 44.1kHz BGM 곡을 고르면 화면 위쪽에 빨간 경고가 8초 뜨는지(B1b)
   ⑤ 깨진 이미지 곡을 두 번 골라도 `이미지를 해석하지 못했습니다` 경고가 한 번뿐인지(R36) ⑥ H.265·AV1 영상이 실제로 안 나오는지(T3, 곡 점검은 "안 나올 수 있습니다"로만 적음) ⑦ 같은 쪽 플릭 둘이 같은 시각에 있을 때 둘 다 판정되는지(T2의 남은 것) ⑧ 커스텀 곡 미리듣기가 원곡 미리듣기와 비슷한 크기이고 옵션의 BGM·마스터 음량을 따르는지(D4, v0.9.95)
@@ -34,6 +34,8 @@
 - 2026-11-18 외부 MusicID 맵 제거: `UserData/GRC2/musicid_map.txt`, `savecustomkey/musicid_map.txt`, `MelonPreferences.cfg`의 `[GRC2_MusicID]`를 모두 쓰지 않고 시작할 때 자동으로 지운다. 배정은 메모리(`_sessionMap`)에서만 수행한다.
 
 ### 7.2 회차별 기록 (최신이 위)
+
+- **2026-12-18 v0.11.2(157차 감사): Harmony 패치 아트워크 텍스처 생존 가드·크레딧 게터 방어.** `ResultSceneUpdaterPatch.WaitAndApplyArtwork`에서 최대 10초 대기 후 `customSprite.texture == null` 가드가 빠져 있던 것과 `GameFlowHooks.PreMusicStartWindowOpenedPostfix`의 캐시 적중·비동기 콜백 경로에서 텍스처 생존 가드가 빠져 있던 것을 보강했다. `CreditTextPatch.CreditGetterPatch.Prefix`에 `__originalMethod` null 가드와 `CreditByGetter.TryGetValue`를 적용했다. 테스트 `AuditRound157Tests` 3개. 빌드(경고 0)·테스트(1073개, 게임 Mono 포함)·게시(`v0.11.2`)·배포(`hwa` 사본), 인게임 실행은 안 했다.
 
 - **2026-12-17 v0.11.1(풀코스 5회차·156차 감사, 1~5회차 통합 릴리스): 원자적 파일 쓰기 임시 파일 정리·정규식 전수 컴파일 고정 및 v0.11.1 배포.** `AtomicFile.WriteAllText`에 `encoding == null` 방어(`ArgumentNullException`), `AtomicFile.ReplaceWith`에 빈 경로 방어, `AtomicFile.WriteAllBytes` 스트림 쓰기·플러시 예외 시 반쯤 쓰인 `.grc2tmp` 임시 파일 삭제(`TryDelete`)를 추가했다. ③ 병목: `SongInfoParser.DifficultyKeyRegex`에 `RegexOptions.Compiled`를 추가하고, `GRC2/` 전체의 모든 `Regex`가 `Compiled | CultureInvariant`를 유지하도록 테스트로 고정했다. ⑥ 청소: 추적 잔여물·임시 파일 없음 확인. 테스트 `AuditRound156Tests` 5개. 빌드(경고 0)·테스트(1070개, 게임 Mono 포함)·게시(`v0.11.1`)·배포(`hwa` 사본), 인게임 실행은 안 했다.
 

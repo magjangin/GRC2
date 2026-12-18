@@ -4,6 +4,14 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.11.2] - 2026-12-18
+
+### 157차 감사: Harmony 패치 아트워크 텍스처 생존 가드·크레딧 게터 방어
+- **결과 화면 아트워크 생존 가드:** `ResultSceneUpdaterPatch.WaitAndApplyArtwork`가 최대 10초 대기 후 `image.sprite = customSprite;`를 적용하기 직전에 `customSprite.texture == null` 확인이 빠져 있었습니다. 대기 중 캐시에서 텍스처가 해제돼도 깨진 스프라이트를 대입하지 않도록 가드를 보강했습니다.
+- **곡 시작 전 팝업 아트워크 생존 가드:** `GameFlowHooks.PreMusicStartWindowOpenedPostfix`의 캐시 적중 경로와 비동기 콜백 경로에 `sprite.texture != null` / `loadedSprite.texture == null` 가드를 추가해 `ArtWorkPatch`·`ArtworkUpdater`와 일관성을 맞췄습니다.
+- **크레딧 게터 조회 방어:** `CreditTextPatch.CreditGetterPatch.Prefix`에서 `__originalMethod` null 체크와 `CreditByGetter.TryGetValue`를 사용해 예상치 못한 메서드 전달 시 예외 대신 원본 반환으로 안전하게 폴백합니다.
+- **테스트:** `AuditRound157Tests` 3개.
+
 ## [0.11.1] - 2026-12-17
 
 풀코스 5회 반복(152~156차 감사). 5회차에서 이 절의 제목을 새 버전으로 바꿔 릴리스합니다.

@@ -141,7 +141,10 @@ namespace GRC2.Harmony
                     if (songInfo == null)
                         return true;
 
-                    string value = CreditByGetter[__originalMethod.Name](songInfo);
+                    if (__originalMethod == null || !CreditByGetter.TryGetValue(__originalMethod.Name, out Func<SongInfo, string> getter))
+                        return true;
+
+                    string value = getter(songInfo);
                     __result = string.IsNullOrWhiteSpace(value)
                         ? soRythmGameMusicDataMap.INVALID_MUSIC_INFO_DISP
                         : value;

@@ -302,7 +302,7 @@ namespace GRC2.Harmony
                 yield return null;
             }
 
-            if (updater == null || !updater || customSprite == null || !ArtworkImageRef.IsAvailable)
+            if (updater == null || !updater || customSprite == null || customSprite.texture == null || !ArtworkImageRef.IsAvailable)
                 yield break;
 
             try
