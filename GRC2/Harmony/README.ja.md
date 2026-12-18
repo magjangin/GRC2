@@ -66,5 +66,5 @@ BGM 注入が計算した終了時刻（`BgmFinishTimePolicy`）を使うモニ�
 | **`Helpers/`** | enum マッピング、例外ログ、サンプル/秒変換、キャラクター名・パス正規化 |
 
 現在のフック一覧と整理履歴は
-[`GRC 리드미/maintenance/HOOK_MAP.ja.md`](../../GRC%20리드미/maintenance/HOOK_MAP.ja.md) を
+[`GRC 리드미-ja/maintenance/HOOK_MAP.md`](../../GRC%20리드미-ja/maintenance/HOOK_MAP.md) を
 基準として参照します。

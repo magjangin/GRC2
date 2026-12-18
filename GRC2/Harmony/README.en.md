@@ -65,4 +65,4 @@ splitting them out would fragment one feature across two files.
 | **`Helpers/`** | enum mapping, exception logging, sample/second conversion, character name/path normalization |
 
 The current hook list and cleanup history follow
-[`GRC 리드미/maintenance/HOOK_MAP.en.md`](../../GRC%20리드미/maintenance/HOOK_MAP.en.md) as the canonical reference.
+[`GRC 리드미-en/maintenance/HOOK_MAP.md`](../../GRC%20리드미-en/maintenance/HOOK_MAP.md) as the canonical reference.
