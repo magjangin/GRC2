@@ -1,6 +1,6 @@
 [한국어](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
-> 本文是韩文 README 的翻译。链接的文档均为韩文。
+> 本文是韩文 README 的翻译。
 
 # GRC2
 
@@ -10,12 +10,12 @@ GRC2 是一个 MelonLoader/Harmony 模组项目，用于向 GUNVOLT RECORDS Cych
 
 请先查看以下文档。
 
-- [文档索引](GRC%20리드미/README.md)
-- [当前 Hook 映射](GRC%20리드미/maintenance/HOOK_MAP.md)
-- [游戏更新应对指南](GRC%20리드미/maintenance/업데이트_대응_가이드.md)：Steam 更新后查找哪些功能失效的流程
-- [已知问题](GRC%20리드미/maintenance/알려진_문제.md)：尚未修复的问题。重新安装游戏或更换电脑之前，请先查看 A 节。
-- [谱面编写规则](GRC%20리드미/bms/BMS_파싱_및_변환_로직_가이드.md)：BMS 通道与音符值，BGM 为 48kHz，`info.txt` 推荐使用 UTF-8
-- [Harmony 层 README](GRC2/Harmony/README.md)
+- [文档索引](GRC%20리드미/README.zh-CN.md)
+- [当前 Hook 映射](GRC%20리드미/maintenance/HOOK_MAP.zh-CN.md)
+- [游戏更新应对指南](GRC%20리드미/maintenance/업데이트_대응_가이드.zh-CN.md)：Steam 更新后查找哪些功能失效的流程
+- [已知问题](GRC%20리드미/maintenance/알려진_문제.zh-CN.md)：尚未修复的问题。重新安装游戏或更换电脑之前，请先查看 A 节。
+- [谱面编写规则](GRC%20리드미/bms/BMS_파싱_및_변환_로직_가이드.zh-CN.md)：BMS 通道与音符值，BGM 为 48kHz，`info.txt` 推荐使用 UTF-8
+- [Harmony 层 README](GRC2/Harmony/README.zh-CN.md)
 
 整理前的文档和以前生成的笔记保存在 [`GRC 리드미/archive`](GRC%20리드미/archive)（文档文件夹的归档）中。这些不是当前的基准文档，仅供查阅过去的背景时参考。
 
@@ -51,7 +51,7 @@ GRC2 是一个 MelonLoader/Harmony 模组项目，用于向 GUNVOLT RECORDS Cych
 - 测试：`GRC2.Tests/`
 - 不含 `bin/obj` 的当前维护中 C# 源码：`GRC2` 99 个，`GRC2.Tests` 144 个
 - 根据 SDK 风格项目的规则，`GRC2/` 和 `GRC2.Tests/` 下的 `.cs` 源码会自动纳入编译。
-- 当前的 Hook 归属结构整理在 [`GRC 리드미/maintenance/HOOK_MAP.md`](GRC%20리드미/maintenance/HOOK_MAP.md) 中。
+- 当前的 Hook 归属结构整理在 [`GRC 리드미/maintenance/HOOK_MAP.zh-CN.md`](GRC%20리드미/maintenance/HOOK_MAP.zh-CN.md) 中。
 
 ## 验证
 

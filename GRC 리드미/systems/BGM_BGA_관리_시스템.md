@@ -1,3 +1,5 @@
+[한국어](BGM_BGA_관리_시스템.md) · [English](BGM_BGA_관리_시스템.en.md) · [日本語](BGM_BGA_관리_시스템.ja.md) · [简体中文](BGM_BGA_관리_시스템.zh-CN.md)
+
 # BGM/BGA 관리 시스템
 
 플레이 씬에서 커스텀 BGM(음악)과 BGA(배경 영상)를 넣고 서로 맞추는 방식을 설명합니다.

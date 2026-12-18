@@ -1,3 +1,5 @@
+[한국어](HOOK_MAP.md) · [English](HOOK_MAP.en.md) · [日本語](HOOK_MAP.ja.md) · [简体中文](HOOK_MAP.zh-CN.md)
+
 # GRC2 Hook Map
 
 This document is the maintenance map for Harmony and MelonLoader entry points.

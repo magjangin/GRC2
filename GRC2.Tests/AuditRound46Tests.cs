@@ -46,8 +46,8 @@ namespace GRC2.Tests
             {
                 string relative = path.Substring(root.Length).TrimStart(Path.DirectorySeparatorChar).Replace(Path.DirectorySeparatorChar, '/');
                 if (relative.IndexOf("/archive/", StringComparison.Ordinal) >= 0 ||
-                    relative.EndsWith("알려진_문제.md", StringComparison.Ordinal) ||
-                    relative.EndsWith("정리_이력.md", StringComparison.Ordinal))
+                    relative.IndexOf("/알려진_문제.", StringComparison.Ordinal) >= 0 ||
+                    relative.IndexOf("/정리_이력.", StringComparison.Ordinal) >= 0)
                     continue;
                 docs.Add(relative);
             }

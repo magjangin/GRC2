@@ -1,3 +1,5 @@
+[한국어](Enum_및_타입_시스템_관리.md) · [English](Enum_및_타입_시스템_관리.en.md) · [日本語](Enum_및_타입_시스템_관리.ja.md) · [简体中文](Enum_및_타입_시스템_관리.zh-CN.md)
+
 # Enum 및 타입 시스템 관리
 
 모드가 쓰는 게임 enum과, BMS 값을 게임 enum으로 바꾸는 [`EnumValueHelper`](../../GRC2/Helpers/EnumValueHelper.cs)를 정리합니다.
