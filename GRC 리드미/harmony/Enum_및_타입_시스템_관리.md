@@ -1,4 +1,4 @@
-[한국어](Enum_및_타입_시스템_관리.md) · [English](Enum_및_타입_시스템_관리.en.md) · [日本語](Enum_및_타입_시스템_관리.ja.md) · [简体中文](Enum_및_타입_시스템_관리.zh-CN.md)
+[한국어](Enum_및_타입_시스템_관리.md) · [English](../../GRC%20리드미-en/harmony/Enum_및_타입_시스템_관리.md) · [日本語](../../GRC%20리드미-ja/harmony/Enum_및_타입_시스템_관리.md) · [简体中文](../../GRC%20리드미-zh-CN/harmony/Enum_및_타입_시스템_관리.md)
 
 # Enum 및 타입 시스템 관리
 

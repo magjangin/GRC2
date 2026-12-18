@@ -36,20 +36,28 @@ namespace GRC2.Tests
                 "README.md",
                 "Decompiled-outline/README.md",
                 "GRC2/Harmony/README.md",
+                "GRC2/Harmony/README.en.md",
+                "GRC2/Harmony/README.ja.md",
+                "GRC2/Harmony/README.zh-CN.md",
                 "docs/handover/build-and-release.md",
                 "docs/handover/custom-character.md",
                 "docs/handover/environment-and-hooks.md",
                 "docs/handover/rationale.md",
             };
-            string readme = Path.Combine(root, "GRC 리드미");
-            foreach (string path in Directory.GetFiles(readme, "*.md", SearchOption.AllDirectories))
+            foreach (string folder in new[] { "GRC 리드미", "GRC 리드미-en", "GRC 리드미-ja", "GRC 리드미-zh-CN" })
             {
-                string relative = path.Substring(root.Length).TrimStart(Path.DirectorySeparatorChar).Replace(Path.DirectorySeparatorChar, '/');
-                if (relative.IndexOf("/archive/", StringComparison.Ordinal) >= 0 ||
-                    relative.IndexOf("/알려진_문제.", StringComparison.Ordinal) >= 0 ||
-                    relative.IndexOf("/정리_이력.", StringComparison.Ordinal) >= 0)
+                string readme = Path.Combine(root, folder);
+                if (!Directory.Exists(readme))
                     continue;
-                docs.Add(relative);
+                foreach (string path in Directory.GetFiles(readme, "*.md", SearchOption.AllDirectories))
+                {
+                    string relative = path.Substring(root.Length).TrimStart(Path.DirectorySeparatorChar).Replace(Path.DirectorySeparatorChar, '/');
+                    if (relative.IndexOf("/archive/", StringComparison.Ordinal) >= 0 ||
+                        relative.IndexOf("/알려진_문제.", StringComparison.Ordinal) >= 0 ||
+                        relative.IndexOf("/정리_이력.", StringComparison.Ordinal) >= 0)
+                        continue;
+                    docs.Add(relative);
+                }
             }
             return docs;
         }

@@ -1,4 +1,4 @@
-[한국어](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
+[한국어](README.md) · [English](../GRC%20리드미-en/README.md) · [日本語](../GRC%20리드미-ja/README.md) · [简体中文](../GRC%20리드미-zh-CN/README.md)
 
 # GRC2 문서 인덱스
 

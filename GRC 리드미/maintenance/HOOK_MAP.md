@@ -1,4 +1,4 @@
-[한국어](HOOK_MAP.md) · [English](HOOK_MAP.en.md) · [日本語](HOOK_MAP.ja.md) · [简体中文](HOOK_MAP.zh-CN.md)
+[한국어](HOOK_MAP.md) · [English](../../GRC%20리드미-en/maintenance/HOOK_MAP.md) · [日本語](../../GRC%20리드미-ja/maintenance/HOOK_MAP.md) · [简体中文](../../GRC%20리드미-zh-CN/maintenance/HOOK_MAP.md)
 
 # GRC2 Hook Map
 

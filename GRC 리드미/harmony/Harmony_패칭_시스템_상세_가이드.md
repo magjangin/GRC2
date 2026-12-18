@@ -1,4 +1,4 @@
-[한국어](Harmony_패칭_시스템_상세_가이드.md) · [English](Harmony_패칭_시스템_상세_가이드.en.md) · [日本語](Harmony_패칭_시스템_상세_가이드.ja.md) · [简体中文](Harmony_패칭_시스템_상세_가이드.zh-CN.md)
+[한국어](Harmony_패칭_시스템_상세_가이드.md) · [English](../../GRC%20리드미-en/harmony/Harmony_패칭_시스템_상세_가이드.md) · [日本語](../../GRC%20리드미-ja/harmony/Harmony_패칭_시스템_상세_가이드.md) · [简体中文](../../GRC%20리드미-zh-CN/harmony/Harmony_패칭_시스템_상세_가이드.md)
 
 # Harmony 패칭 시스템 상세 가이드
 

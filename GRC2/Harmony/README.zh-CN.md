@@ -65,5 +65,5 @@
 | **`Helpers/`** | 枚举映射、异常日志、采样/秒转换、角色名与路径规范化 |
 
 当前 Hook 列表与整理历史以
-[`GRC 리드미/maintenance/HOOK_MAP.zh-CN.md`](../../GRC%20리드미/maintenance/HOOK_MAP.zh-CN.md)
+[`GRC 리드미-zh-CN/maintenance/HOOK_MAP.md`](../../GRC%20리드미-zh-CN/maintenance/HOOK_MAP.md)
 为基准。

@@ -1,4 +1,4 @@
-[한국어](BGM_BGA_관리_시스템.md) · [English](BGM_BGA_관리_시스템.en.md) · [日本語](BGM_BGA_관리_시스템.ja.md) · [简体中文](BGM_BGA_관리_시스템.zh-CN.md)
+[한국어](BGM_BGA_관리_시스템.md) · [English](../../GRC%20리드미-en/systems/BGM_BGA_관리_시스템.md) · [日本語](../../GRC%20리드미-ja/systems/BGM_BGA_관리_시스템.md) · [简体中文](../../GRC%20리드미-zh-CN/systems/BGM_BGA_관리_시스템.md)
 
 # BGM/BGA 관리 시스템
 
