@@ -1,3 +1,5 @@
+[한국어](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
+
 # GRC2 문서 인덱스
 
 이 폴더가 프로젝트 문서의 현재 위치입니다. 문서는 만든 날짜가 아니라 유지보수 용도별로 묶었습니다.

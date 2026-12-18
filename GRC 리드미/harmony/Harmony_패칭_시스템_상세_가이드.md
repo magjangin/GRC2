@@ -1,3 +1,5 @@
+[한국어](Harmony_패칭_시스템_상세_가이드.md) · [English](Harmony_패칭_시스템_상세_가이드.en.md) · [日本語](Harmony_패칭_시스템_상세_가이드.ja.md) · [简体中文](Harmony_패칭_시스템_상세_가이드.zh-CN.md)
+
 # Harmony 패칭 시스템 상세 가이드
 
 ## 개요

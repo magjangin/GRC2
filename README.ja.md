@@ -1,6 +1,6 @@
 [한국어](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
-> この文書は韓国語 README の翻訳です。リンク先のドキュメントは韓国語で書かれています。
+> この文書は韓国語 README の翻訳です。
 
 # GRC2
 
@@ -10,12 +10,12 @@ GRC2 は、GUNVOLT RECORDS Cychronicle にカスタム譜面、BGM、BGA、ア�
 
 まず以下のドキュメントを確認してください。
 
-- [ドキュメント索引](GRC%20리드미/README.md)
-- [現在のフックマップ](GRC%20리드미/maintenance/HOOK_MAP.md)
-- [ゲームアップデート対応ガイド](GRC%20리드미/maintenance/업데이트_대응_가이드.md)：Steam のアップデート後に何が壊れたかを探す手順
-- [既知の問題](GRC%20리드미/maintenance/알려진_문제.md)：まだ修正していない問題。ゲームを新たにインストールしたり PC を移行したりする前に、まず A 節を確認してください。
-- [譜面作成ルール](GRC%20리드미/bms/BMS_파싱_및_변환_로직_가이드.md)：BMS のチャンネル・ノーツの値、BGM は 48kHz、`info.txt` は UTF-8 推奨
-- [Harmony レイヤーの README](GRC2/Harmony/README.md)
+- [ドキュメント索引](GRC%20리드미/README.ja.md)
+- [現在のフックマップ](GRC%20리드미/maintenance/HOOK_MAP.ja.md)
+- [ゲームアップデート対応ガイド](GRC%20리드미/maintenance/업데이트_대응_가이드.ja.md)：Steam のアップデート後に何が壊れたかを探す手順
+- [既知の問題](GRC%20리드미/maintenance/알려진_문제.ja.md)：まだ修正していない問題。ゲームを新たにインストールしたり PC を移行したりする前に、まず A 節を確認してください。
+- [譜面作成ルール](GRC%20리드미/bms/BMS_파싱_및_변환_로직_가이드.ja.md)：BMS のチャンネル・ノーツの値、BGM は 48kHz、`info.txt` は UTF-8 推奨
+- [Harmony レイヤーの README](GRC2/Harmony/README.ja.md)
 
 整理前のドキュメントや以前に生成されたメモは [`GRC 리드미/archive`](GRC%20리드미/archive)（ドキュメントフォルダのアーカイブ）に保管されています。これらは現在の基準となるドキュメントではなく、過去の経緯を確認するための参考として使ってください。
 
@@ -51,7 +51,7 @@ GRC2 は、GUNVOLT RECORDS Cychronicle にカスタム譜面、BGM、BGA、ア�
 - テスト：`GRC2.Tests/`
 - `bin/obj` を除く現在管理している C# ソース：`GRC2` 99 個、`GRC2.Tests` 144 個
 - SDK 形式のプロジェクト規則により、`GRC2/` および `GRC2.Tests/` 以下の `.cs` ソースは自動的にコンパイル対象に含まれます。
-- 現在のフックの所有構造は [`GRC 리드미/maintenance/HOOK_MAP.md`](GRC%20리드미/maintenance/HOOK_MAP.md) にまとめています。
+- 現在のフックの所有構造は [`GRC 리드미/maintenance/HOOK_MAP.ja.md`](GRC%20리드미/maintenance/HOOK_MAP.ja.md) にまとめています。
 
 ## 検証
 

@@ -1,6 +1,6 @@
 [한국어](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
-> This is a translation of the Korean README. Linked documents are written in Korean.
+> This is a translation of the Korean README.
 
 # GRC2
 
@@ -10,12 +10,12 @@ GRC2 is a MelonLoader/Harmony mod project for injecting custom charts, BGM, BGA,
 
 Start with the documents below.
 
-- [Documentation index](GRC%20리드미/README.md)
-- [Current hook map](GRC%20리드미/maintenance/HOOK_MAP.md)
-- [Game update response guide](GRC%20리드미/maintenance/업데이트_대응_가이드.md): the procedure for finding what broke after a Steam update
-- [Known issues](GRC%20리드미/maintenance/알려진_문제.md): issues not yet fixed. Check section A first before reinstalling the game or moving to another PC.
-- [Chart authoring rules](GRC%20리드미/bms/BMS_파싱_및_변환_로직_가이드.md): BMS channels and note values, BGM at 48kHz, UTF-8 recommended for `info.txt`
-- [Harmony layer README](GRC2/Harmony/README.md)
+- [Documentation index](GRC%20리드미/README.en.md)
+- [Current hook map](GRC%20리드미/maintenance/HOOK_MAP.en.md)
+- [Game update response guide](GRC%20리드미/maintenance/업데이트_대응_가이드.en.md): the procedure for finding what broke after a Steam update
+- [Known issues](GRC%20리드미/maintenance/알려진_문제.en.md): issues not yet fixed. Check section A first before reinstalling the game or moving to another PC.
+- [Chart authoring rules](GRC%20리드미/bms/BMS_파싱_및_변환_로직_가이드.en.md): BMS channels and note values, BGM at 48kHz, UTF-8 recommended for `info.txt`
+- [Harmony layer README](GRC2/Harmony/README.en.md)
 
 Documents from before the cleanup and previously generated notes are kept in [`GRC 리드미/archive`](GRC%20리드미/archive) (archive of the docs folder). These are not current reference documents; use them only to look up past context.
 
@@ -51,7 +51,7 @@ Paths are relative to the game folder (`GUNVOLT RECORDS Cychronicle\`).
 - Tests: `GRC2.Tests/`
 - Currently maintained C# sources excluding `bin/obj`: 99 in `GRC2`, 144 in `GRC2.Tests`
 - Under SDK-style project rules, `.cs` sources under `GRC2/` and `GRC2.Tests/` are included in compilation automatically.
-- The current hook ownership structure is documented in [`GRC 리드미/maintenance/HOOK_MAP.md`](GRC%20리드미/maintenance/HOOK_MAP.md).
+- The current hook ownership structure is documented in [`GRC 리드미/maintenance/HOOK_MAP.en.md`](GRC%20리드미/maintenance/HOOK_MAP.en.md).
 
 ## Verification
 

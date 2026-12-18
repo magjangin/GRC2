@@ -1,3 +1,5 @@
+[한국어](BMS_파서_내부_구조_분석.md) · [English](BMS_파서_내부_구조_분석.en.md) · [日本語](BMS_파서_내부_구조_분석.ja.md) · [简体中文](BMS_파서_내부_구조_분석.zh-CN.md)
+
 # BMS 파서 내부 구조 분석
 
 BMS 파일을 `List<BmsNote>`로 만드는 [`BmsParser`](../../GRC2/Parsers/BmsParser.cs)와
