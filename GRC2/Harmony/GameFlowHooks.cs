@@ -336,7 +336,9 @@ namespace GRC2.Harmony
                 if (artworkImage == null)
                     return;
 
-                if (CustomAssetManager.TryGetCustomArtwork(imageFile, out Sprite sprite))
+                if (CustomAssetManager.TryGetCustomArtwork(imageFile, out Sprite sprite) &&
+                    sprite != null &&
+                    sprite.texture != null)
                 {
                     artworkImage.sprite = sprite;
                     return;
@@ -351,6 +353,7 @@ namespace GRC2.Harmony
                     loadedSprite =>
                     {
                         if (loadedSprite == null ||
+                            loadedSprite.texture == null ||
                             artworkImage == null ||
                             !CustomAssetManager.ShouldInjectCustomContent() ||
                             !CustomAssetManager.IsCurrentAlbumArtwork(requestedImage))
