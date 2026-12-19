@@ -15,9 +15,12 @@ namespace GRC2.Tests
             string normal = BgaInjector.BuildBgaFileUrl(@"C:\hwa\song\movie.mp4");
             Assert.Equal("file://C:/hwa/song/movie.mp4", normal);
 
+            // v0.11.3: 특수문자 경로는 퍼센트 인코딩 URI 대신 원본 절대 경로(Unity 2020.3 WMF가 %XX를 풀지 않음).
             string special = BgaInjector.BuildBgaFileUrl(@"C:\hwa\song#1%20\movie.mp4");
-            Assert.Contains("%23", special);
-            Assert.Contains("%25", special);
+            Assert.Equal(@"C:\hwa\song#1%20\movie.mp4", special);
+            Assert.DoesNotContain("%23", special);
+            Assert.DoesNotContain("%25", special);
+            Assert.DoesNotContain("file:", special);
         }
 
         [Fact]

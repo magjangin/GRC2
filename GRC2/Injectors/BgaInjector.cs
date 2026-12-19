@@ -117,13 +117,17 @@ namespace GRC2.Injectors
 
         internal static string BuildBgaFileUrl(string bgaFilePath)
         {
-            // '#', '%', '?'가 든 경로는 문자열을 이어 붙인 URL이 잘못 해석됩니다(I1). 그런 경로만 인코딩된 URI를 쓰고,
-            // 나머지는 예전 방식을 그대로 둡니다(인게임에서 재생이 확인된 형태).
+            // '#', '%', '?'가 든 경로는 문자열을 이어 붙인 URL이 잘못 해석될 수 있습니다(I1). 그런 경로만 file:// 없이
+            // 원본 절대 경로를 넘기고, 나머지는 예전 방식을 그대로 둡니다(인게임에서 재생이 확인된 형태).
+            // 퍼센트 인코딩 URI(new Uri(...).AbsoluteUri)는 쓰지 않습니다(v0.11.3): Unity 2020.3의 WindowsMediaFoundation은
+            // %20·UTF-8 인코딩을 풀지 않고 문자 그대로 열어 "received empty file"·검은 화면을 냈고(sxtg2·MUSYNX 실측),
+            // 인코딩 처리는 2022.3.x·6000.2에서야 손봤습니다. 이 게임(2021.3.31f1)에서 풀린다는 근거가 없어, 2020.3·2022.3·
+            // Unity 6 모두에서 재생이 확인된 원본 경로를 씁니다. 그러면 공백·일본어도 인코딩되지 않고 그대로 갑니다.
             var fileUrl = "file://" + bgaFilePath.Replace("\\", "/");
             if (bgaFilePath.IndexOfAny(BgaSpecialChars) >= 0)
             {
-                try { fileUrl = new Uri(Path.GetFullPath(bgaFilePath)).AbsoluteUri; }
-                catch (Exception ex) { ModLog.Warning($"[BgaInjector] 경로 URI 변환 실패, 기본 방식 사용: {ex.Message}", ex); }
+                try { fileUrl = Path.GetFullPath(bgaFilePath); }
+                catch (Exception ex) { ModLog.Warning($"[BgaInjector] 절대 경로 변환 실패, 기본 방식 사용: {ex.Message}", ex); }
             }
             return fileUrl;
         }

@@ -226,8 +226,7 @@ namespace GRC2.Tests
             Assert.Equal("file://C:/songs/a/movie.mp4", normalUrl);
 
             string specialUrl = (string)buildBgaUrl.Invoke(null, new object[] { @"C:\songs\a#1\movie%.mp4" });
-            Assert.Contains("%23", specialUrl);
-            Assert.Contains("%25", specialUrl);
+            Assert.Equal(@"C:\songs\a#1\movie%.mp4", specialUrl);
         }
 
         [Fact]

@@ -70,7 +70,7 @@ namespace GRC2.Tests
 
         [Theory]
         [InlineData(@"H:\songs\normal\bga.mp4", "file://H:/songs/normal/bga.mp4")]
-        [InlineData(@"H:\songs\100%#1\bga.mp4", "%25")]
+        [InlineData(@"H:\songs\100%#1\bga.mp4", @"H:\songs\100%#1\bga.mp4")]
         public void BgaInjector_BuildBgaFileUrl_HandlesNormalAndSpecialPaths(string input, string expectedSubstring)
         {
             MethodInfo method = typeof(BgaInjector).GetMethod("BuildBgaFileUrl", BindingFlags.NonPublic | BindingFlags.Static);
