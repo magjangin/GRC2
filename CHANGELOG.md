@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.11.3] - 2026-12-19
+
+### 리듬게임 풀코스: BGA 경로 감사
+- **특수문자 경로 BGA에 원본 절대 경로 (`BgaInjector.BuildBgaFileUrl`):** 곡 폴더·파일 이름에 `#`·`%`·`?`가 있으면 `new Uri(...).AbsoluteUri`로 만든 퍼센트 인코딩 URI를 `VideoPlayer.url`에 넘겼습니다. 같은 방식이 식스타게이트 레거시(Unity 2020.3.9f1)에서는 WindowsMediaFoundation이 `%20`·UTF-8 인코딩을 풀지 않고 문자 그대로 열어 `received empty file`과 검은 화면을 냈고, Unity의 인코딩 처리 개선은 2022.3.x·6000.2 기록뿐이라 이 게임(2021.3.31f1)에서 풀린다는 근거가 없습니다. 이제 그런 경로는 `file://` 없이 `Path.GetFullPath` 원본 경로를 넘깁니다(2020.3·2022.3·Unity 6에서 재생이 확인된 형태). 특수문자가 없는 경로는 인게임에서 확인된 기존 `file://` 형식 그대로입니다.
+- 테스트 `AuditRound18Tests`·`AuditRound142Tests`·`AuditRound154Tests`의 특수문자 경로 기대값을 원본 경로로 바꿨습니다.
+
+### 검증
+- Release 빌드, 전체 테스트 통과(게임 Mono 실행 포함). **`#`·`%`가 든 곡 폴더의 BGA 인게임 재생은 확인하지 않았습니다.**
+
 ## [0.11.2] - 2026-12-18
 
 ### 157차 감사: Harmony 패치 아트워크 텍스처 생존 가드·크레딧 게터 방어

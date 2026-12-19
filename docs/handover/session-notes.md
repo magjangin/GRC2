@@ -17,7 +17,7 @@
 - **마지막 실기(2026-12-11 21:21, v0.9.64):** 게임을 켜 메인 메뉴까지만 갔다. `verdict=pass`, 패치 47개, `DLC 7개 등록`, 폰트 6/6개, `runtime_issues=0`, 초기화 468ms. **곡 선택 화면부터는 v0.9.1 이후 게임에서 확인한 기록이 없다**(마지막은 2026-12-02, v0.9.0 작업).
 - **게임 없이 확인하는 것(v0.9.82~):** 테스트가 게임 폴더의 Mono에서 모든 메서드 컴파일, 실제 시작 경로의 패치 적용, 파서·설정·차트 변환을 돌리고(`AuditRound103Tests`), 게임 DLL 사본을 고친 가상 업데이트(`AuditRound104Tests`·`AuditRound110Tests`·`AuditRound111Tests`)로 업데이트 내성을 본다.
   그래서 로그 문구·설정 파싱·시작 점검은 인게임 확인 목록에서 뺐다. 화면·소리·씬 전환은 여전히 게임에서만 볼 수 있다.
-- **다음 인게임 확인 목록(v0.9.1~v0.11.2에서 화면·소리로만 확인되는 것):**
+- **다음 인게임 확인 목록(v0.9.1~v0.11.3에서 화면·소리로만 확인되는 것):**
   ① 커스텀 곡 한 판을 결과 화면까지: 노트와 BGM, BGA와 BGM이 맞는지, `cBGMBeatManager에서 BGM 오디오를 얻지 못해` 줄이 **없는지**(R25), 끝난 뒤 보고서가 `runtime_issues=0`이고 `check_game_version.ps1`이 통과를 보여 주는지(R27·R28·R41)
   ② 게임을 켠 채 hwa에 곡 폴더를 넣고 곡 선택에 다시 들어가 새 곡이 보이는지(P42) ③ 롱노트 모드(LNTYPE 1)·`#LNOBJ` 차트의 홀드 판정과 길이(E8·E9) ④ 44.1kHz BGM 곡을 고르면 화면 위쪽에 빨간 경고가 8초 뜨는지(B1b)
   ⑤ 깨진 이미지 곡을 두 번 골라도 `이미지를 해석하지 못했습니다` 경고가 한 번뿐인지(R36) ⑥ H.265·AV1 영상이 실제로 안 나오는지(T3, 곡 점검은 "안 나올 수 있습니다"로만 적음) ⑦ 같은 쪽 플릭 둘이 같은 시각에 있을 때 둘 다 판정되는지(T2의 남은 것) ⑧ 커스텀 곡 미리듣기가 원곡 미리듣기와 비슷한 크기이고 옵션의 BGM·마스터 음량을 따르는지(D4, v0.9.95)
@@ -34,6 +34,8 @@
 - 2026-11-18 외부 MusicID 맵 제거: `UserData/GRC2/musicid_map.txt`, `savecustomkey/musicid_map.txt`, `MelonPreferences.cfg`의 `[GRC2_MusicID]`를 모두 쓰지 않고 시작할 때 자동으로 지운다. 배정은 메모리(`_sessionMap`)에서만 수행한다.
 
 ### 7.2 회차별 기록 (최신이 위)
+
+- **2026-12-19 v0.11.3(리듬게임 풀코스 — BGA 경로 감사): 특수문자 경로 BGA에 퍼센트 인코딩 URI 대신 원본 절대 경로.** sxtg2(Unity 2020.3.9f1)에서 `VideoPlayer.url`에 넘긴 `%20`·UTF-8 인코딩 `file:///` URI를 WindowsMediaFoundation이 풀지 않고 그대로 열어 `received empty file`·검은 화면이 난 것을 계기로 8개 리듬게임 모드를 대조했다. Unity 2022.3.62f2(PIU·DEFLATE)는 인코딩 URI도 재생(PIU 로그 `VideoPlayer 준비 완료`), 2021.3.31f1(이 게임)은 근거가 없어 `BgaInjector.BuildBgaFileUrl`의 `#%?` 분기를 `Path.GetFullPath` 원본 경로로 바꿨다(기본 `file://` 분기는 인게임 확인된 형태라 그대로). 테스트 3곳(`AuditRound18/142/154Tests`) 기대값을 바꿨다. **`#`·`%`가 든 곡 폴더의 인게임 재생은 확인하지 않았다** — 다음 인게임 확인 때 `hwa\test #1\`처럼 이름을 바꾼 BGA 곡 하나로 본다.
 
 - **2026-12-18 v0.11.2(157차 감사): Harmony 패치 아트워크 텍스처 생존 가드·크레딧 게터 방어.** `ResultSceneUpdaterPatch.WaitAndApplyArtwork`에서 최대 10초 대기 후 `customSprite.texture == null` 가드가 빠져 있던 것과 `GameFlowHooks.PreMusicStartWindowOpenedPostfix`의 캐시 적중·비동기 콜백 경로에서 텍스처 생존 가드가 빠져 있던 것을 보강했다. `CreditTextPatch.CreditGetterPatch.Prefix`에 `__originalMethod` null 가드와 `CreditByGetter.TryGetValue`를 적용했다. 테스트 `AuditRound157Tests` 3개. 빌드(경고 0)·테스트(1073개, 게임 Mono 포함)·게시(`v0.11.2`)·배포(`hwa` 사본), 인게임 실행은 안 했다.
 
