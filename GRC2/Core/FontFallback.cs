@@ -119,6 +119,7 @@ namespace GRC2.Core
         private static TMP_FontAsset CreateDynamicFontAsset(string path)
         {
             Font font = null;
+            TMP_FontAsset asset = null;
             try
             {
                 // Font(string)는 경로에 폴더가 있으면 파일에서 폰트 데이터를 읽습니다(Internal_CreateFontFromPath).
@@ -127,7 +128,7 @@ namespace GRC2.Core
                 font.name = Path.GetFileNameWithoutExtension(path);
                 font.hideFlags = HideFlags.DontUnloadUnusedAsset;
 
-                var asset = TMP_FontAsset.CreateFontAsset(
+                asset = TMP_FontAsset.CreateFontAsset(
                     font, SamplingPointSize, AtlasPadding, GlyphRenderMode.SDFAA,
                     AtlasSize, AtlasSize, AtlasPopulationMode.Dynamic, enableMultiAtlasSupport: true);
 
@@ -151,6 +152,8 @@ namespace GRC2.Core
             }
             catch (Exception ex)
             {
+                if (asset != null)
+                    UnityEngine.Object.Destroy(asset);
                 if (font != null)
                     UnityEngine.Object.Destroy(font);
                 ModLog.Warning($"{LogPrefix} 폰트 생성 실패({path}): {ex.Message}", ex);

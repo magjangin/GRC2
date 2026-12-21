@@ -293,7 +293,7 @@ namespace GRC2.Core
                             else
                             {
                                 MelonLogger.Warning(
-                                    $"[CustomAssetManager] 비동기 아트워크 로드 실패: {request.error}");
+                                    $"[CustomAssetManager] 비동기 아트워크 로드 실패 ({Path.GetFileName(imagePath)}): {request.error}");
                             }
                         }
                         catch (Exception ex)

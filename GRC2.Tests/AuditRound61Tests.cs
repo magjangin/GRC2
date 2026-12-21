@@ -48,7 +48,7 @@ namespace GRC2.Tests
         [Fact]
         public void KnownIssues_DocumentsR37()
         {
-            string text = Source("GRC 리드미", "maintenance", "알려진_문제.md");
+            string text = TestSourceHelper.ReadKnownIssues();
             Assert.Contains("### R37.", text);
             Assert.Contains("CustomMusicIdRegistry.DescribeSkipped", text);
         }

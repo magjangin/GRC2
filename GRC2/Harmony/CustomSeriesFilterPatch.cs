@@ -145,7 +145,16 @@ namespace GRC2.Harmony
                     if (cells == null)
                         return;
 
-                    int removed = cells.RemoveAll(cell => !IsCustomCell(cell));
+                    int writeIdx = 0;
+                    for (int readIdx = 0; readIdx < cells.Count; readIdx++)
+                    {
+                        var cell = cells[readIdx];
+                        if (IsCustomCell(cell))
+                            cells[writeIdx++] = cell;
+                    }
+                    int removed = cells.Count - writeIdx;
+                    if (removed > 0)
+                        cells.RemoveRange(writeIdx, removed);
                     ModLog.Verbose($"[CustomSeriesFilter] 커스텀 필터: 원본 곡 {removed}개 제외, 남은 곡 {cells.Count}개");
                 }
                 catch (Exception ex)

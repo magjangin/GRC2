@@ -159,7 +159,7 @@ namespace GRC2.Injectors
         {
             foreach (var vp in activeVideoPlayers)
             {
-                if (vp == null)
+                if (vp == null || vp.gameObject == null)
                     continue;
 
                 try
@@ -251,7 +251,7 @@ namespace GRC2.Injectors
         {
             foreach (var vp in activeVideoPlayers)
             {
-                if (vp == null)
+                if (vp == null || vp.gameObject == null)
                     continue;
 
                 try

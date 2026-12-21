@@ -279,7 +279,7 @@ namespace GRC2.Tests
         public void KnownIssues_DocumentsDoc1()
         {
             string root = TestSourceHelper.FindRepoRoot();
-            Assert.Contains("### DOC1.", File.ReadAllText(Path.Combine(root, "GRC 리드미", "maintenance", "알려진_문제.md")));
+            Assert.Contains("### DOC1.", TestSourceHelper.ReadKnownIssues());
         }
     }
 }

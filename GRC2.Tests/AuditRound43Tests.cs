@@ -201,7 +201,7 @@ namespace GRC2.Tests
         [Fact]
         public void KnownIssues_DocumentsP43()
         {
-            Assert.Contains("### P43.", File.ReadAllText(Path.Combine(TestSourceHelper.FindRepoRoot(), "GRC 리드미", "maintenance", "알려진_문제.md")));
+            Assert.Contains("### P43.", TestSourceHelper.ReadKnownIssues());
         }
     }
 }

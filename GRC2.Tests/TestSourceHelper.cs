@@ -27,6 +27,17 @@ namespace GRC2.Tests
             return dir.FullName;
         }
 
+        /// <summary>알려진 문제 허브 문서와 분리 보관된 감사 로그(archive/알려진_문제_감사로그.md)를 합쳐 읽습니다.</summary>
+        public static string ReadKnownIssues()
+        {
+            string maintenance = Path.Combine(FindRepoRoot(), "GRC 리드미", "maintenance");
+            string hub = File.ReadAllText(Path.Combine(maintenance, "알려진_문제.md"));
+            string archivePath = Path.Combine(maintenance, "archive", "알려진_문제_감사로그.md");
+            if (!File.Exists(archivePath))
+                return hub;
+            return hub + "\n" + File.ReadAllText(archivePath);
+        }
+
         public static IEnumerable<string> EnumerateModSourceFiles()
         {
             var modDir = Path.Combine(FindRepoRoot(), "GRC2");

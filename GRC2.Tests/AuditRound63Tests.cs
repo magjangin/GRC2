@@ -92,7 +92,7 @@ namespace GRC2.Tests
         [Fact]
         public void KnownIssues_DocumentsR39()
         {
-            string text = Doc("GRC 리드미", "maintenance", "알려진_문제.md");
+            string text = TestSourceHelper.ReadKnownIssues();
             Assert.Contains("### R39.", text);
         }
     }

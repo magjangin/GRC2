@@ -225,7 +225,7 @@ namespace GRC2.Tests
         [Fact]
         public void KnownIssues_DocumentsR31()
         {
-            string text = System.IO.File.ReadAllText(System.IO.Path.Combine(TestSourceHelper.FindRepoRoot(), "GRC 리드미", "maintenance", "알려진_문제.md"));
+            string text = TestSourceHelper.ReadKnownIssues();
             Assert.Contains("### R31.", text);
             Assert.Contains("EndsBeforeStart", text);
             Assert.Contains("CheckReversedConnectedNotes", text);

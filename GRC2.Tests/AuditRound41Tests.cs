@@ -165,7 +165,7 @@ namespace GRC2.Tests
         [Fact]
         public void KnownIssues_DocumentsR26()
         {
-            string doc = File.ReadAllText(Path.Combine(TestSourceHelper.FindRepoRoot(), "GRC 리드미", "maintenance", "알려진_문제.md"));
+            string doc = TestSourceHelper.ReadKnownIssues();
 
             Assert.Contains("### R26.", doc);
         }

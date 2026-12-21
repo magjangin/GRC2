@@ -149,7 +149,7 @@ namespace GRC2.Tests
         [Fact]
         public void KnownIssues_DocumentsF5()
         {
-            Assert.Contains("### F5.", ReadRepo("GRC 리드미", "maintenance", "알려진_문제.md"));
+            Assert.Contains("### F5.", TestSourceHelper.ReadKnownIssues());
         }
     }
 }

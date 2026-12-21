@@ -151,7 +151,7 @@ namespace GRC2.Helpers
                 return;
 
             HarmonyMethod target = HarmonyMethod.Merge(HarmonyMethodExtensions.GetFromType(patchClass));
-            if (target.declaringType != null && target.methodName != null && target.argumentTypes == null)
+            if (target != null && target.declaringType != null && target.methodName != null && target.argumentTypes == null)
             {
                 TestedParameters.TryGetValue(target.declaringType.Name + "." + target.methodName, out string parameters);
                 MethodInfo original = Resolve(target.declaringType, target.methodName, parameters, out int candidates);

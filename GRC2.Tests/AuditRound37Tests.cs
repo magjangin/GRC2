@@ -141,7 +141,7 @@ namespace GRC2.Tests
         [Fact]
         public void KnownIssues_DocumentsIncrementalRescan()
         {
-            string doc = File.ReadAllText(Path.Combine(TestSourceHelper.FindRepoRoot(), "GRC 리드미", "maintenance", "알려진_문제.md"));
+            string doc = TestSourceHelper.ReadKnownIssues();
 
             Assert.Contains("P42", doc);
         }

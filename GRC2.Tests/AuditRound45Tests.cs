@@ -235,7 +235,7 @@ namespace GRC2.Tests
             Assert.Equal(new byte[] { 0xEF, 0xBB, 0xBF }, head);   // PowerShell 5.1은 BOM이 없으면 한글을 ANSI로 읽음
 
             string root = TestSourceHelper.FindRepoRoot();
-            Assert.Contains("### B1b.", File.ReadAllText(Path.Combine(root, "GRC 리드미", "maintenance", "알려진_문제.md")));
+            Assert.Contains("### B1b.", TestSourceHelper.ReadKnownIssues());
             Assert.Contains("check_songs.ps1", File.ReadAllText(Path.Combine(root, "docs", "handover", "build-and-release.md")));
             Assert.Contains("check_songs.ps1", File.ReadAllText(Path.Combine(root, "AGENTS.md")));
         }

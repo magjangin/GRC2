@@ -64,7 +64,7 @@ namespace GRC2.Tests
         [Fact]
         public void KnownIssues_DocumentsR42()
         {
-            Assert.Contains("### R42.", Doc("GRC 리드미", "maintenance", "알려진_문제.md"));
+            Assert.Contains("### R42.", TestSourceHelper.ReadKnownIssues());
         }
     }
 }

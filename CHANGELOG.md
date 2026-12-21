@@ -4,6 +4,20 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.11.4] - 2026-12-21
+
+### 158차 감사 (풀코스 1~5회차): 폰트 누수 방지·BGA 생존 가드·아트워크 진단 로그·오버로드 해석 방어·커스텀 필터 할당 제거
+- **폰트 생성 실패 시 자산 누수 방지:** `FontFallback.CreateDynamicFontAsset`에서 `TMP_FontAsset.CreateFontAsset` 성공 후 `material`/`atlasTextures` 설정 중 예외가 나면 `font`만 파괴되고 `asset`이 남던 누수를 막았습니다.
+- **파괴된 VideoPlayer 조기 스킵:** `BgaInjector.PrepareVideoPlayers`·`StartPreparedVideoPlayers`가 `vp == null || vp.gameObject == null`을 루프 초반에 건너뛰어 파괴된 오브젝트의 `gameObject.name` 접근 및 `Prepare`/`Play` 시도를 방지합니다.
+- **아트워크 로드 실패 파일명 로깅:** `CustomAssetManager.LoadArtworkCoroutine`의 로드 실패 경고에 파일명(`Path.GetFileName(imagePath)`)을 포함해 `CustomBgmPlayer`와 형식을 맞췄습니다.
+- **업데이트 내성 보강:** `GameMethodResolver.Apply`에 `target != null` 가드를 추가했습니다.
+- **할당 최적화:** `CustomSeriesFilterPatch.DoFilterMusicListPatch.Postfix`의 `cells.RemoveAll` 람다를 제자리 압축 루프로 바꿔 델리게이트 할당을 제거했습니다(`MusicScrollViewHooks.InjectCustomMusic`과 동일).
+- **문서·테스트 정합성 복구 (`b736aca` 후속):** `GRC 리드미{,-en,-ja,-zh-CN}/maintenance/archive/알려진_문제_감사로그.md`의 상대 링크 깊이 오류를 수정하고, `TestSourceHelper.ReadKnownIssues()` 공용 헬퍼로 분리된 감사 로그를 읽도록 테스트 23곳 및 `README.md` 소스 파일 수(`145` → `146`)를 갱신했습니다.
+- **테스트:** `AuditRound158Tests` 6개(총 1079개 통과, 게임 Mono 실행 포함).
+
+### 검증
+- Release 빌드(경고 0), 전체 테스트 1079개 통과(게임 Mono 실행 포함). **인게임 실행은 하지 않았습니다.**
+
 ## [0.11.3] - 2026-12-19
 
 ### 리듬게임 풀코스: BGA 경로 감사
