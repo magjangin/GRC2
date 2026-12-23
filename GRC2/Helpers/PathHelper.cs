@@ -1,4 +1,6 @@
+using System;
 using System.IO;
+using System.Text;
 
 namespace GRC2.Helpers
 {
@@ -58,5 +60,57 @@ namespace GRC2.Helpers
             string userData = ResolveUserDataFolder(gameFolder);
             return userData == null ? null : Path.Combine(userData, ModDataFolderName);
         }
+
+        /// <summary>
+        /// <c>UnityWebRequest</c>용 <c>file://</c> URI를 세그먼트별 퍼센트 인코딩으로 만듭니다.
+        /// <c>new Uri(path).AbsoluteUri</c>는 경로 안의 <c>%41</c> 같은 조각을 이스케이프로 풀어 버려 없는 파일을 열 수 있습니다.
+        /// 드라이브(<c>C:</c>)와 UNC 호스트는 그대로 두고, 공백·한글·<c>%</c>·<c>#</c>·<c>?</c>는 안전하게 인코딩합니다.
+        /// </summary>
+        public static string ToFileUri(string fullPath)
+        {
+            if (string.IsNullOrEmpty(fullPath))
+                return string.Empty;
+
+            string normalized = fullPath.Replace('\\', '/');
+            var builder = new StringBuilder("file://", normalized.Length + 16);
+            int restStart;
+            if (normalized.StartsWith("//", StringComparison.Ordinal))
+            {
+                int hostEnd = normalized.IndexOf('/', 2);
+                if (hostEnd < 0)
+                    hostEnd = normalized.Length;
+
+                builder.Append(normalized, 2, hostEnd - 2);
+                restStart = hostEnd;
+            }
+            else if (normalized.Length >= 2 && normalized[1] == ':' && IsAsciiLetter(normalized[0]))
+            {
+                builder.Append('/').Append(normalized, 0, 2);
+                restStart = 2;
+            }
+            else
+            {
+                restStart = 0;
+            }
+
+            int pos = restStart;
+            while (pos < normalized.Length)
+            {
+                int slash = normalized.IndexOf('/', pos);
+                int end = slash >= 0 ? slash : normalized.Length;
+                if (end > pos)
+                    builder.Append('/').Append(Uri.EscapeDataString(normalized.Substring(pos, end - pos)));
+
+                if (slash < 0)
+                    break;
+
+                pos = slash + 1;
+            }
+
+            return builder.ToString();
+        }
+
+        private static bool IsAsciiLetter(char c)
+            => (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
     }
 }

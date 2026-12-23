@@ -73,7 +73,7 @@ namespace GRC2.Harmony
             UnityWebRequest request = null;
             try
             {
-                string fileUri = new Uri(normalizedPath).AbsoluteUri;
+                string fileUri = PathHelper.ToFileUri(normalizedPath);
                 // 플레이 경로(BgmLoader)와 같은 확장자 → 형식 표를 씁니다(152차 감사). 예전에는 AudioType.UNKNOWN으로 FMOD의 추측에 맡겨,
                 // 확장자와 내용이 다른 파일이 미리듣기에서는 나오고 플레이에서는 안 나오는 식으로 두 경로가 갈릴 수 있었습니다.
                 request = UnityWebRequestMultimedia.GetAudioClip(fileUri, Injectors.BgmLoader.GetAudioType(normalizedPath));

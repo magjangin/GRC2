@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.11.5] - 2026-12-23
+
+### 159차 감사 (풀코스 1~5회차): `UnityWebRequest`용 `file://` URI의 `%XX` 오독 버그 수정
+- **경로 내 `%XX` 보존 (`PathHelper.ToFileUri`):** `new Uri(path).AbsoluteUri`는 폴더·파일 이름 안의 `%41` 같은 조각을 이스케이프로 풀어 버려 없는 파일을 요청하는 문제가 있었습니다(STARGAZER Dead End 23 교차 확인). 세그먼트별 `Uri.EscapeDataString` 인코딩(드라이브 문자·UNC 호스트 보존)으로 직접 URI를 만들도록 `CustomAssetManager`·`CustomBgmPlayer`·`BgmLoader` 3곳을 교체했습니다. (`BgaInjector`는 Unity 2021.3/WindowsMediaFoundation 특성상 기존 원본 절대 경로 방식을 유지합니다.)
+- **테스트:** `AuditRound159Tests` 7개 추가(총 1086개 통과, 게임 Mono 실행 포함).
+
+### 검증
+- Release 빌드(경고 0), 전체 테스트 1086개 통과(게임 Mono 실행 포함). **인게임 실행은 하지 않았습니다.**
+
 ## [0.11.4] - 2026-12-21
 
 ### 158차 감사 (풀코스 1~5회차): 폰트 누수 방지·BGA 생존 가드·아트워크 진단 로그·오버로드 해석 방어·커스텀 필터 할당 제거

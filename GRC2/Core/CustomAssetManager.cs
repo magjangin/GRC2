@@ -238,7 +238,7 @@ namespace GRC2.Core
                     UnityWebRequest request = null;
                     try
                     {
-                        request = UnityWebRequestTexture.GetTexture(new Uri(imagePath).AbsoluteUri, true);
+                        request = UnityWebRequestTexture.GetTexture(PathHelper.ToFileUri(imagePath), true);
                     }
                     catch (Exception ex)
                     {
