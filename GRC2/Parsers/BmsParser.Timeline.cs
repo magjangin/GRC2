@@ -228,6 +228,8 @@ namespace GRC2.Parsers
             BmsNoteDataParser.MisalignedLines misaligned = null)
         {
             int currentMeasure = 0;
+            int bpmIndexWidth = DetectIndexWidth(lines, "#BPM");
+            int stopIndexWidth = DetectIndexWidth(lines, "#STOP");
 
             foreach (var line in lines)
             {
@@ -259,15 +261,16 @@ namespace GRC2.Parsers
                         }
                         else if (channel == 0x09)
                         {
-                            // 정지 채널은 BmsStops가 읽습니다. 여기서는 길이만 봅니다(BPM 채널과 같은 2자리).
-                            misaligned?.Check(currentMeasure, channel, trimmed.Substring(MeasureHeaderLength).Trim(), BpmChannelValueWidth);
+                            // 정지 채널은 BmsStops가 읽습니다. 여기서는 길이만 봅니다.
+                            misaligned?.Check(currentMeasure, channel, trimmed.Substring(MeasureHeaderLength).Trim(), stopIndexWidth);
                         }
                         continue;
                     }
 
                     var data = trimmed.Substring(MeasureHeaderLength).Trim();
-                    // BPM 채널(03·08)은 3자리 모드에서도 표준대로 2자리입니다(H5: #BPMxx 인덱스·16진 BPM 값이 2자리, 채널 09도 같음).
-                    misaligned?.Check(currentMeasure, channel, data, isBpmChannel ? BpmChannelValueWidth : noteValueWidth);
+                    // BPM 채널의 폭은 #WAV 폭과 따로입니다(H5): 03은 16진 2자리, 08은 #BPM 정의가 3자리일 때만 3자리(H5c).
+                    int bpmValueWidth = channel == 0x08 ? bpmIndexWidth : BpmChannelValueWidth;
+                    misaligned?.Check(currentMeasure, channel, data, isBpmChannel ? bpmValueWidth : noteValueWidth);
 
                     float startTick = (measureStartTicks != null && currentMeasure >= 0 && currentMeasure < measureStartTicks.Length)
                         ? measureStartTicks[currentMeasure]
@@ -279,7 +282,7 @@ namespace GRC2.Parsers
                     // BPM 변화 처리 (채널 03은 직접 BPM 값, 채널 08은 #BPMxx 인덱스. 04~07 BGA 채널은 건너뜁니다)
                     if (isBpmChannel)
                     {
-                        ProcessBpmChange(channel, data, currentMeasure, bpmIndexTable, bpmChanges, startTick, lengthMultiplier);
+                        ProcessBpmChange(channel, data, currentMeasure, bpmIndexTable, bpmChanges, startTick, lengthMultiplier, bpmValueWidth);
                     }
                     else
                     {
@@ -307,14 +310,15 @@ namespace GRC2.Parsers
             Dictionary<int, float> bpmIndexTable,
             List<BpmChange> bpmChanges,
             float measureStartTick = -1f,
-            float measureLengthMultiplier = 1.0f)
+            float measureLengthMultiplier = 1.0f,
+            int indexWidth = BpmChannelValueWidth)
         {
             if (channel != 0x03 && channel != 0x08) return;
 
             // 채널 03만 16진수입니다. 채널 08 인덱스는 #BPMxx 정의와 같이 36진수로 읽습니다(E6).
             var values = channel == 0x03
                 ? BmsNoteDataParser.ParseHexData(data, BpmChannelValueWidth)
-                : BmsNoteDataParser.ParseBase36Data(data, BpmChannelValueWidth);
+                : BmsNoteDataParser.ParseBase36Data(data, indexWidth);
             var measureLength = values.Count;
             if (measureLength == 0) return;
 
@@ -335,7 +339,7 @@ namespace GRC2.Parsers
                     // 미정의 #BPMxx 인덱스일 때 baseBpm으로 리셋하면 선행 변속 타이밍이 모두 어긋나므로 경고 후 건너뜁니다.
                     if (bpmIndexTable == null || !bpmIndexTable.TryGetValue(value, out bpmValue))
                     {
-                        SafeLogWarning($"[BmsParser] 마디 {currentMeasure} 채널 08에서 정의되지 않은 #BPM{BmsNoteDataParser.FormatBase36(value)} 인덱스를 참조해 건너뜁니다.");
+                        SafeLogWarning($"[BmsParser] 마디 {currentMeasure} 채널 08에서 정의되지 않은 #BPM{BmsNoteDataParser.FormatBase36(value, indexWidth)} 인덱스를 참조해 건너뜁니다.");
                         continue;
                     }
                 }

@@ -20,7 +20,7 @@ namespace GRC2.Parsers
         private static readonly Regex BpmRegex = new Regex(@"^#BPM(?>\s*:\s*|\s+)(\S+)", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         // #BPMxx 뒤의 콜론은 있어도 되고 없어도 됩니다(표준은 공백 구분, E1).
         // 인덱스 xx는 표준대로 36진수(01~ZZ)입니다. 예전에는 16진수만 받아 #BPM0G~#BPMZZ 정의가 조용히 버려졌습니다(E6).
-        private static readonly Regex BpmIndexRegex = new Regex(@"^#BPM([0-9A-Za-z]{2})(?>\s*:\s*|\s+)(\S+)", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        private static readonly Regex BpmIndexRegex = new Regex(@"^#BPM([0-9A-Za-z]{2,3})(?>\s*:\s*|\s+)(\S+)", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         private static readonly Regex WavKeyRegex = new Regex(@"^#WAV([0-9A-Fa-f]{2,3})(?:\s|:)", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         // 36진 3자리 키(#WAV0GZ)도 3자리로 봅니다(2026-12-06, 30차 감사, E6b). #WAVCMD처럼 같은 모양의 다른 명령과 구분하려고
         // 값이 오디오 파일 이름(.wav/.ogg/.mp3/.flac)일 때만 셉니다. 16진 3자리 키는 위 정규식이 값과 상관없이 잡습니다(예전 동작 그대로).
@@ -167,10 +167,53 @@ namespace GRC2.Parsers
         }
 
         /// <summary>
-        /// BPM·정지 채널(03·08·09)의 칸 폭. 3자리 모드(<c>#WAV</c> 키가 3자리)에서도 2자리입니다(알려진_문제 H5, 120차에 결정).
-        /// 표준 BMS에서 채널 03은 16진 BPM 값(00~FF), 08·09는 2자리 <c>#BPMxx</c>/<c>#STOPxx</c> 인덱스이고, 3자리 키는 <c>#WAV</c>에만 씁니다.
+        /// BPM·정지 채널(03·08·09)의 기본 칸 폭. 3자리 모드(<c>#WAV</c> 키가 3자리)에서도 2자리입니다(알려진_문제 H5, 120차에 결정).
+        /// 채널 03은 16진 BPM 값(00~FF)이라 언제나 2자리이고, 08·09는 정의 줄이 3자리일 때만 3자리입니다(<see cref="DetectIndexWidth"/>).
         /// </summary>
         internal const int BpmChannelValueWidth = 2;
+
+        /// <summary>
+        /// 채널 08·09의 칸 폭(160차 감사, 알려진_문제 H5c). <c>#BPM001 180</c>·<c>#STOP001 48</c>처럼 정의가 3자리로만 적힌 차트는 3,
+        /// 그 밖에는(정의가 없거나 2자리 정의가 하나라도 있으면) 2입니다. <c>#WAV</c> 폭과는 따로 봅니다.
+        /// 예전에는 3자리 정의를 통째로 무시해, 같은 차트를 다른 모드에서는 맞게 읽는데 여기서는 변속·정지가 모두 빠졌습니다.
+        /// </summary>
+        internal static int DetectIndexWidth(string[] lines, string command)
+        {
+            bool threeDigits = false;
+            if (lines == null)
+                return BpmChannelValueWidth;
+            foreach (var line in lines)
+            {
+                if (string.IsNullOrEmpty(line))
+                    continue;
+                string trimmed = line.TrimStart();
+                if (!trimmed.StartsWith(command, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                int end = command.Length;
+                while (end < trimmed.Length && IsAsciiLetterOrDigit(trimmed[end]))
+                    end++;
+                int keyLength = end - command.Length;
+                if (keyLength != 2 && keyLength != 3 || end == trimmed.Length)
+                    continue;
+                // #BPMMAX·#BPMMIN은 표시용 명령입니다.
+                if (string.Compare(trimmed, command.Length, "MAX", 0, 3, StringComparison.OrdinalIgnoreCase) == 0 ||
+                    string.Compare(trimmed, command.Length, "MIN", 0, 3, StringComparison.OrdinalIgnoreCase) == 0)
+                    continue;
+                string value = trimmed.Substring(end).TrimStart(IndexSeparators);
+                int stop = value.IndexOfAny(IndexSeparators);
+                if (!float.TryParse(stop < 0 ? value : value.Substring(0, stop), NumberStyles.Float, CultureInfo.InvariantCulture, out _))
+                    continue;
+                if (keyLength == 2)
+                    return 2;
+                threeDigits = true;
+            }
+            return threeDigits ? 3 : BpmChannelValueWidth;
+        }
+
+        private static readonly char[] IndexSeparators = { ' ', '\t', ':' };
+
+        private static bool IsAsciiLetterOrDigit(char c) =>
+            (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
 
         /// <summary>
         /// 마디 길이 배율(채널 02)의 상한(123차 감사, 알려진_문제 E13). 표준에는 상한이 없지만, <c>#00102:1e38</c>처럼 큰 값은
@@ -388,6 +431,7 @@ namespace GRC2.Parsers
             Dictionary<int, float> bpmIndexTable)
         {
             if (bpmIndexTable == null) return;
+            int indexWidth = DetectIndexWidth(lines, "#BPM");
 
             foreach (var line in lines)
             {
@@ -416,7 +460,7 @@ namespace GRC2.Parsers
 
                     // BPM 인덱스 테이블 (#BPMXX: value) — measure 데이터에서 hexValue로 참조됨
                     var bpmMatch = BpmIndexRegex.Match(trimmed);
-                    if (bpmMatch.Success)
+                    if (bpmMatch.Success && bpmMatch.Groups[1].Length == indexWidth)
                     {
                         var bpmIndex = BmsNoteDataParser.ParseBase36Index(bpmMatch.Groups[1].Value);
                         if (TryParseBpm(bpmMatch.Groups[2].Value, out var bpmValue))

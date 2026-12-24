@@ -49,7 +49,7 @@ GRC2 は、GUNVOLT RECORDS Cychronicle にカスタム譜面、BGM、BGA、ア�
 
 - メイン MOD のソース：`GRC2/`
 - テスト：`GRC2.Tests/`
-- `bin/obj` を除く現在管理している C# ソース：`GRC2` 99 個、`GRC2.Tests` 144 個
+- `bin/obj` を除く現在管理している C# ソース：`GRC2` 100 個、`GRC2.Tests` 148 個
 - SDK 形式のプロジェクト規則により、`GRC2/` および `GRC2.Tests/` 以下の `.cs` ソースは自動的にコンパイル対象に含まれます。
 - 現在のフックの所有構造は [`GRC 리드미/maintenance/HOOK_MAP.ja.md`](GRC%20리드미-ja/maintenance/HOOK_MAP.md) にまとめています。
 

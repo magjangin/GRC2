@@ -16,7 +16,7 @@ namespace GRC2.Parsers
     {
         // #STOP01 192 / #STOP01:192 / #stop0a 48.5 / #STOPZZ 96. 인덱스는 채널 08의 #BPMxx와 같이 표준대로 36진 2자리(01~ZZ)로 읽습니다(E6).
         private static readonly Regex StopDefinitionRegex =
-            new Regex(@"^#STOP([0-9A-Za-z]{2})(?>\s*:\s*|\s+)(\S+)", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            new Regex(@"^#STOP([0-9A-Za-z]{2,3})(?>\s*:\s*|\s+)(\S+)", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         /// <summary>두 tick을 같은 위치로 보는 허용 오차(마디 단위). 정지와 같은 위치의 노트를 밀지 않게 씁니다.</summary>
         internal const float TickEpsilon = 1e-6f;
@@ -84,6 +84,7 @@ namespace GRC2.Parsers
             var table = new Dictionary<int, float>();
             if (lines == null)
                 return table;
+            int indexWidth = BmsParser.DetectIndexWidth(lines, "#STOP");
             foreach (var line in lines)
             {
                 if (string.IsNullOrEmpty(line))
@@ -92,7 +93,7 @@ namespace GRC2.Parsers
                 if (trimmed.Length < 8 || !trimmed.StartsWith("#STOP", StringComparison.OrdinalIgnoreCase))
                     continue;
                 var match = StopDefinitionRegex.Match(trimmed);
-                if (!match.Success)
+                if (!match.Success || match.Groups[1].Length != indexWidth)
                     continue;
                 if (float.TryParse(match.Groups[2].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out float length) &&
                     length >= 0f && !float.IsInfinity(length))
@@ -113,6 +114,7 @@ namespace GRC2.Parsers
                 return None;
 
             var definitions = CollectDefinitions(lines);
+            int indexWidth = BmsParser.DetectIndexWidth(lines, "#STOP");
             var stops = new List<(float Tick, float Seconds)>();
             int undefined = 0;
 
@@ -129,7 +131,7 @@ namespace GRC2.Parsers
                         continue;
 
                     int measure = (trimmed[1] - '0') * 100 + (trimmed[2] - '0') * 10 + (trimmed[3] - '0');
-                    var values = BmsNoteDataParser.ParseBase36Data(trimmed.Substring(7).Trim());
+                    var values = BmsNoteDataParser.ParseBase36Data(trimmed.Substring(7).Trim(), indexWidth);
                     for (int i = 0; i < values.Count; i++)
                     {
                         if (values[i] == 0)

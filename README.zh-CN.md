@@ -49,7 +49,7 @@ GRC2 是一个 MelonLoader/Harmony 模组项目，用于向 GUNVOLT RECORDS Cych
 
 - 主模组源码：`GRC2/`
 - 测试：`GRC2.Tests/`
-- 不含 `bin/obj` 的当前维护中 C# 源码：`GRC2` 99 个，`GRC2.Tests` 144 个
+- 不含 `bin/obj` 的当前维护中 C# 源码：`GRC2` 100 个，`GRC2.Tests` 148 个
 - 根据 SDK 风格项目的规则，`GRC2/` 和 `GRC2.Tests/` 下的 `.cs` 源码会自动纳入编译。
 - 当前的 Hook 归属结构整理在 [`GRC 리드미/maintenance/HOOK_MAP.zh-CN.md`](GRC%20리드미-zh-CN/maintenance/HOOK_MAP.md) 中。
 

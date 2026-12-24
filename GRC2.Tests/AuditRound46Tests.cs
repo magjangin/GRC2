@@ -34,7 +34,6 @@ namespace GRC2.Tests
             {
                 "AGENTS.md",
                 "README.md",
-                "Decompiled-outline/README.md",
                 "GRC2/Harmony/README.md",
                 "GRC2/Harmony/README.en.md",
                 "GRC2/Harmony/README.ja.md",
@@ -44,6 +43,10 @@ namespace GRC2.Tests
                 "docs/handover/environment-and-hooks.md",
                 "docs/handover/rationale.md",
             };
+            // 디컴파일 결과는 게임 원본이라 git에 없습니다. 새로 받은 저장소에는 없는 것이 정상이므로 있을 때만 봅니다(160차).
+            const string outline = "Decompiled-outline/README.md";
+            if (File.Exists(Path.Combine(root, outline)))
+                docs.Add(outline);
             foreach (string folder in new[] { "GRC 리드미", "GRC 리드미-en", "GRC 리드미-ja", "GRC 리드미-zh-CN" })
             {
                 string readme = Path.Combine(root, folder);

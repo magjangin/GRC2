@@ -259,12 +259,15 @@ namespace GRC2.Core
             {
                 float ms = Mathf.Clamp(tick.OffsetMs, -maxMs, maxMs);
                 float alpha = Mathf.Clamp01(1f - (now - tick.TimeAdded) / HitFadeSeconds);
-                Color color = new Color(tick.Color.r, tick.Color.g, tick.Color.b, alpha * 0.9f);
+                // 방금 난 판정은 잠깐 밝고 길게 보입니다. 위치(오차)는 그대로입니다.
+                float pop = HudMotion.Pop(now - tick.TimeAdded);
+                float extend = 1f + HudMotion.PopLength * pop;
+                Color color = Highlight(tick.Color, alpha * 0.9f, pop);
 
                 if (vertical)
-                    DrawColorRect(new Rect(bar.x - 1f, center.y - ms * scale - 1.5f, bar.width + 2f, 3f), color);
+                    DrawColorRect(new Rect(bar.x - extend, center.y - ms * scale - 1.5f, bar.width + extend * 2f, 3f), color);
                 else
-                    DrawColorRect(new Rect(center.x + ms * scale - 1.5f, bar.y - 1f, 3f, bar.height + 2f), color);
+                    DrawColorRect(new Rect(center.x + ms * scale - 1.5f, bar.y - extend, 3f, bar.height + extend * 2f), color);
             }
 
             DrawHitLabel(bar, vertical, now);
@@ -308,7 +311,7 @@ namespace GRC2.Core
             GUI.Label(new Rect(labelRect.x - shadow, labelRect.y + shadow, labelRect.width, labelRect.height), _lastHitText, _labelStyle);
             GUI.Label(new Rect(labelRect.x + shadow, labelRect.y + shadow, labelRect.width, labelRect.height), _lastHitText, _labelStyle);
 
-            _labelStyle.normal.textColor = new Color(_lastHitColor.r, _lastHitColor.g, _lastHitColor.b, alpha);
+            _labelStyle.normal.textColor = Highlight(_lastHitColor, alpha, HudMotion.Pop(elapsed));
             GUI.Label(labelRect, _lastHitText, _labelStyle);
         }
 
@@ -320,6 +323,12 @@ namespace GRC2.Core
                 : new Rect(center.x - halfLength, bar.y + 1f, halfLength * 2f, bar.height - 2f);
 
             DrawShape(rect, color, capsule);
+        }
+
+        /// <summary>등급 색에 pop(1 → 0)만큼 흰빛을 섞습니다.</summary>
+        private static Color Highlight(Color color, float alpha, float pop)
+        {
+            return new Color(HudMotion.Whiten(color.r, pop), HudMotion.Whiten(color.g, pop), HudMotion.Whiten(color.b, pop), alpha);
         }
 
         private static Color Tint(Color color, float alpha)
