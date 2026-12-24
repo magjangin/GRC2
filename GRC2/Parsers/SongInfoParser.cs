@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -193,7 +194,7 @@ namespace GRC2.Parsers
 
             var difficultyNumberMatch = DifficultyNumberRegex.Match(ToAsciiDigits(trimmedLine));
             if (difficultyNumberMatch.Success &&
-                int.TryParse(difficultyNumberMatch.Groups[2].Value, out int difficultyNumber))
+                int.TryParse(difficultyNumberMatch.Groups[2].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int difficultyNumber))
             {
                 var difficultyName = CanonicalDifficultyKey(difficultyNumberMatch.Groups[1].Value);
                 songInfo.DifficultyNumbers[difficultyName] = difficultyNumber;

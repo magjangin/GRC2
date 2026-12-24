@@ -79,12 +79,13 @@ namespace GRC2.Parsers
         }
 
         /// <summary>#STOPxx 정의(인덱스 → 192분음 길이). 음수·숫자 아님·무한대는 버립니다. 0은 "정지 없음"으로 받습니다.</summary>
-        internal static Dictionary<int, float> CollectDefinitions(string[] lines)
+        internal static Dictionary<int, float> CollectDefinitions(string[] lines, int indexWidth = -1)
         {
             var table = new Dictionary<int, float>();
             if (lines == null)
                 return table;
-            int indexWidth = BmsParser.DetectIndexWidth(lines, "#STOP");
+            if (indexWidth < 0)
+                indexWidth = BmsParser.DetectIndexWidth(lines, "#STOP");
             foreach (var line in lines)
             {
                 if (string.IsNullOrEmpty(line))
@@ -96,7 +97,7 @@ namespace GRC2.Parsers
                 if (!match.Success || match.Groups[1].Length != indexWidth)
                     continue;
                 if (float.TryParse(match.Groups[2].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out float length) &&
-                    length >= 0f && !float.IsInfinity(length))
+                    length >= 0f && !float.IsInfinity(length) && !float.IsNaN(length))
                 {
                     table[BmsNoteDataParser.ParseBase36Index(match.Groups[1].Value)] = length;
                 }
@@ -108,13 +109,14 @@ namespace GRC2.Parsers
         /// 채널 09 이벤트를 모아 정지 시간표를 만듭니다. <paramref name="tickOf"/>는 (마디, 마디 안 위치 0~1) → tick(마디 길이 배율 반영),
         /// <paramref name="freqAt"/>은 tick → 그 위치의 60/BPM입니다.
         /// </summary>
-        internal static BmsStops Build(string[] lines, Func<int, float, float> tickOf, Func<float, float> freqAt)
+        internal static BmsStops Build(string[] lines, Func<int, float, float> tickOf, Func<float, float> freqAt, int indexWidth = -1)
         {
             if (tickOf == null || freqAt == null)
                 return None;
 
-            var definitions = CollectDefinitions(lines);
-            int indexWidth = BmsParser.DetectIndexWidth(lines, "#STOP");
+            if (indexWidth < 0)
+                indexWidth = BmsParser.DetectIndexWidth(lines, "#STOP");
+            var definitions = CollectDefinitions(lines, indexWidth);
             var stops = new List<(float Tick, float Seconds)>();
             int undefined = 0;
 

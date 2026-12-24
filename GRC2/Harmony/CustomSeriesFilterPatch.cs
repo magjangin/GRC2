@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using GRC2.Core;
 using GRC2.Helpers;
 using HarmonyLib;
@@ -56,7 +57,7 @@ namespace GRC2.Harmony
                 return 4;
             int max = 0;
             foreach (var value in Enum.GetValues(seriesEnum))
-                max = Math.Max(max, Convert.ToInt32(value));
+                max = Math.Max(max, Convert.ToInt32(value, CultureInfo.InvariantCulture));
             return max + 1;
         }
 

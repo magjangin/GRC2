@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using GRC2.Core;
 using GRC2.Helpers;
 using GRC2.Parsers;
@@ -319,7 +320,7 @@ namespace GRC2.Harmony
                 return false;
 
             int count = GameCompatibility.RuntimeEnumValueOr(typeof(PCD.MainCharactor), "Num", 3);
-            int value = Convert.ToInt32(artist);
+            int value = Convert.ToInt32(artist, CultureInfo.InvariantCulture);
             return value >= 0 && value < count;
         }
 

@@ -225,11 +225,15 @@ namespace GRC2.Parsers
             BmsNoteDataParser.IgnoredChannelNotes ignoredChannelNotes = null,
             BmsLongNoteChannels.Collector longNotes = null,
             BmsLnObj.Marker lnObj = null,
-            BmsNoteDataParser.MisalignedLines misaligned = null)
+            BmsNoteDataParser.MisalignedLines misaligned = null,
+            int bpmIndexWidth = -1,
+            int stopIndexWidth = -1)
         {
             int currentMeasure = 0;
-            int bpmIndexWidth = DetectIndexWidth(lines, "#BPM");
-            int stopIndexWidth = DetectIndexWidth(lines, "#STOP");
+            if (bpmIndexWidth < 0)
+                bpmIndexWidth = DetectIndexWidth(lines, "#BPM");
+            if (stopIndexWidth < 0)
+                stopIndexWidth = DetectIndexWidth(lines, "#STOP");
 
             foreach (var line in lines)
             {
@@ -370,7 +374,8 @@ namespace GRC2.Parsers
             string[] lines,
             Dictionary<int, float> measureLengths,
             float[] measureStartTicks,
-            string sourceName)
+            string sourceName,
+            int stopIndexWidth = -1)
         {
             // BPM 변화 리스트를 안정 정렬하고(이미 정렬돼 있거나 비어 있으면 할당 0),
             // 변화마다의 누적 시간을 미리 계산해 노트마다 이분 탐색합니다(P8).
@@ -380,7 +385,8 @@ namespace GRC2.Parsers
             // #STOP: 정지 위치보다 뒤의 노트를 정지 시간만큼 늦춥니다(E5). 정지가 없으면 모든 노트에 0을 더해 결과가 그대로입니다.
             var stops = BmsStops.Build(lines,
                 (measure, position) => TickOf(measure, position, measureLengths, measureStartTicks),
-                timeline.FreqAt);
+                timeline.FreqAt,
+                stopIndexWidth);
             ReportStops(stops, sourceName);
 
             foreach (var note in notes)

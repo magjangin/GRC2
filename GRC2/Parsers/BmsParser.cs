@@ -201,7 +201,23 @@ namespace GRC2.Parsers
                     continue;
                 string value = trimmed.Substring(end).TrimStart(IndexSeparators);
                 int stop = value.IndexOfAny(IndexSeparators);
-                if (!float.TryParse(stop < 0 ? value : value.Substring(0, stop), NumberStyles.Float, CultureInfo.InvariantCulture, out _))
+                string token = stop < 0 ? value : value.Substring(0, stop);
+                bool validValue;
+                if (string.Equals(command, "#BPM", StringComparison.OrdinalIgnoreCase))
+                {
+                    validValue = TryParseBpm(token, out _);
+                }
+                else if (string.Equals(command, "#STOP", StringComparison.OrdinalIgnoreCase))
+                {
+                    validValue = float.TryParse(token, NumberStyles.Float, CultureInfo.InvariantCulture, out float stopLength) &&
+                                 stopLength >= 0f && !float.IsInfinity(stopLength) && !float.IsNaN(stopLength);
+                }
+                else
+                {
+                    validValue = float.TryParse(token, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed) &&
+                                 !float.IsInfinity(parsed) && !float.IsNaN(parsed);
+                }
+                if (!validValue)
                     continue;
                 if (keyLength == 2)
                     return 2;
@@ -309,9 +325,11 @@ namespace GRC2.Parsers
                 float baseBpm = 120f;  // 기본 BPM
                 float baseFreq = 60f / baseBpm;
                 int noteValueWidth = DetectNoteDataValueWidth(lines);
+                int bpmIndexWidth = DetectIndexWidth(lines, "#BPM");
+                int stopIndexWidth = DetectIndexWidth(lines, "#STOP");
 
                 // 1단계: BPM 정보 수집 (기본 BPM + #BPMXX: value 인덱스 테이블)
-                CollectBpmInfo(lines, ref baseBpm, ref baseFreq, bpmIndexTable);
+                CollectBpmInfo(lines, ref baseBpm, ref baseFreq, bpmIndexTable, bpmIndexWidth);
 
                 // 1-1단계: 마디 길이 배율 채널 02 (#xxx02:factor) 수집 (E1 완전 수정)
                 var rejectedLengths = new List<string>();
@@ -330,7 +348,7 @@ namespace GRC2.Parsers
                 var lnObjValues = BmsLnObj.DetectValues(lines, out var rejectedLnObj);
                 var lnObj = lnObjValues.Count > 0 ? new BmsLnObj.Marker(lnObjValues) : null;
                 var misaligned = new BmsNoteDataParser.MisalignedLines();
-                ParseNotes(lines, notes, baseBpm, bpmIndexTable, bpmChanges, noteValueWidth, measureLengths, measureStartTicks, unmappedNoteValues, ignoredChannelNotes, longNotes, lnObj, misaligned);
+                ParseNotes(lines, notes, baseBpm, bpmIndexTable, bpmChanges, noteValueWidth, measureLengths, measureStartTicks, unmappedNoteValues, ignoredChannelNotes, longNotes, lnObj, misaligned, bpmIndexWidth, stopIndexWidth);
                 ReportMisalignedLines(misaligned, noteValueWidth, sourceName);
                 AddLongNotes(longNotes, notes, baseBpm, lnType, sourceName);
                 ReportUnmappedNoteValues(unmappedNoteValues, sourceName);
@@ -353,7 +371,7 @@ namespace GRC2.Parsers
                 FairyNoteProcessor.MatchFairyNotes(notes);
 
                 // 5단계: 시간 계산
-                CalculateNoteTimes(notes, baseFreq, bpmChanges, lines, measureLengths, measureStartTicks, sourceName);
+                CalculateNoteTimes(notes, baseFreq, bpmChanges, lines, measureLengths, measureStartTicks, sourceName, stopIndexWidth);
 
                 // 6단계: 페어리 노트 2차 보정 (시간 기반)
                 FairyNoteProcessor.ReconcileFairyNotes(notes);
@@ -428,10 +446,11 @@ namespace GRC2.Parsers
         /// BPM 정보 수집: 기본 BPM + #BPMXX: value 인덱스 테이블 (채널 03-08 데이터에서 인덱스로 참조)
         /// </summary>
         private static void CollectBpmInfo(string[] lines, ref float baseBpm, ref float baseFreq,
-            Dictionary<int, float> bpmIndexTable)
+            Dictionary<int, float> bpmIndexTable, int indexWidth = -1)
         {
             if (bpmIndexTable == null) return;
-            int indexWidth = DetectIndexWidth(lines, "#BPM");
+            if (indexWidth < 0)
+                indexWidth = DetectIndexWidth(lines, "#BPM");
 
             foreach (var line in lines)
             {

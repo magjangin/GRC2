@@ -4,6 +4,18 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.12.1] - 2026-12-24
+
+### 161차 감사 (풀코스 10회차): `DetectIndexWidth` 무효 BPM/STOP 방어·문화권 독립 파싱·중복 스캔 제거·타임아웃 Abort
+- **파서 정의 폭 판별 보강 (`BmsParser.DetectIndexWidth`):** `#BPM` 정의는 `TryParseBpm`, `#STOP` 정의는 유한한 0 이상 실수로 검증합니다. `#BPM01 -120`·`#STOP01 NaN` 같은 무효한 2자리 줄이 유효한 3자리 정의(`#BPM001`·`#STOP001`)를 무시시키거나 무효 3자리 줄을 정상 정의로 세던 틈을 막았습니다.
+- **문화권 독립 파싱 통일:** `SongInfoParser` 난이도 숫자 `int.TryParse`에 `NumberStyles.None, CultureInfo.InvariantCulture`를 명시하고, `CustomSeriesFilterPatch.ComputeCustomValue`와 `MusicScrollViewHooks.TryResolveCharacter`의 `Convert.ToInt32`에도 `CultureInfo.InvariantCulture`를 명시했습니다.
+- **파서 중복 스캔 제거:** `ParseBmsText`에서 `DetectIndexWidth("#BPM")`·`DetectIndexWidth("#STOP")`를 1회씩만 계산해 `CollectBpmInfo`·`ParseNotes`·`BmsStops.Build`로 전달합니다(기존 5회 전체 스캔 → 2회, 기존 호출 호환 유지).
+- **리소스 수명 보강 (`BgmLoader`):** BGM 로딩 타임아웃 분기(`!request.isDone`)에서 `request.Abort()`를 명시적으로 호출해 `AbortActiveRequest`와 정리 순서를 맞췄습니다.
+- **테스트:** `AuditRound161Tests` 15개 추가(총 1123개).
+
+### 검증
+- Release 빌드(경고 0), 전체 테스트 1123개 통과(게임 Mono 실행 포함). **인게임 실행은 하지 않았습니다.**
+
 ## [0.12.0] - 2026-12-24
 
 ### 160차 감사 (풀코스 10회차): 3자리 변속·정지 정의, 판정바 반응

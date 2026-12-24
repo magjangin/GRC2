@@ -107,6 +107,7 @@ namespace GRC2.Injectors
 
                 if (!request.isDone)
                 {
+                    try { request.Abort(); } catch { }
                     MelonLogger.Error($"[BgmLoader] BGM 로딩 타임아웃 (최대 {maxWaitSeconds:F1}초)");
                     Report(onOutcome, BgmLoadOutcome.RetryLater);
                     yield break;
