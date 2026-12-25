@@ -41,6 +41,7 @@ namespace GRC2.Core
 
         private static readonly List<HitTick> HitHistory = new List<HitTick>();
         private static OffsetTrend _trend;
+        private static SteadyGlow _glow;
         private static float _lastHitTime = -999f;
         private static string _lastHitText;
         private static Color _lastHitColor = Color.white;
@@ -132,7 +133,9 @@ namespace GRC2.Core
                 if (HitHistory.Count >= 256)
                     HitHistory.RemoveAt(0);
                 HitHistory.Add(new HitTick { OffsetMs = ms, TimeAdded = now, Color = color });
-                _trend.Add(ms, HudMotion.Now());
+                double hitAt = HudMotion.Now();
+                _trend.Add(ms, hitAt);
+                _glow.Add(judgeIndex == 0, hitAt);
             }
 
             float displayMs = Mathf.Abs(ms) < 0.05f ? 0f : ms;
@@ -147,6 +150,7 @@ namespace GRC2.Core
             if (!CustomKeySettings.EnableJudgmentBar)
                 return;
 
+            _glow.Add(false, HudMotion.Now());
             SetLabel(JudgeNames[MissIndex], JudgeColors[MissIndex], Time.unscaledTime);
         }
 
@@ -195,6 +199,9 @@ namespace GRC2.Core
         {
             if (HitHistory.Count > 0)
                 HitHistory.Clear();
+            // 평균과 빛도 비웁니다. 남겨 두면 다음 곡의 첫 판정에 이전 곡의 치우침이 그대로 나타납니다.
+            _trend = default;
+            _glow = default;
             _lastHitTime = -999f;
         }
 
@@ -249,6 +256,13 @@ namespace GRC2.Core
             DrawRangeBox(bar, center, vertical, RangeMs[2] * scale, Tint(JudgeColors[2], 0.22f), capsule); // GOOD
             DrawRangeBox(bar, center, vertical, RangeMs[1] * scale, Tint(JudgeColors[1], 0.24f), capsule); // GREAT
             DrawRangeBox(bar, center, vertical, RangeMs[0] * scale, Tint(JudgeColors[0], 0.36f), capsule); // PERFECT
+
+            // 정확한 판정이 이어지면 기준선 뒤가 은은하게 밝아집니다.
+            float glowAlpha = _glow.Step(HudMotion.Now());
+            if (glowAlpha > 0f)
+                DrawColorRect(vertical
+                    ? new Rect(bar.x, center.y - SteadyGlow.Width / 2f, bar.width, SteadyGlow.Width)
+                    : new Rect(center.x - SteadyGlow.Width / 2f, bar.y, SteadyGlow.Width, bar.height), Highlight(JudgeColors[0], glowAlpha, 0.5f));
 
             // 0ms 기준선.
             if (vertical)
