@@ -40,6 +40,7 @@ namespace GRC2.Core
         private static readonly float[] RangeMs = { 33f, 66f, 99f, 132f };
 
         private static readonly List<HitTick> HitHistory = new List<HitTick>();
+        private static OffsetTrend _trend;
         private static float _lastHitTime = -999f;
         private static string _lastHitText;
         private static Color _lastHitColor = Color.white;
@@ -131,6 +132,7 @@ namespace GRC2.Core
                 if (HitHistory.Count >= 256)
                     HitHistory.RemoveAt(0);
                 HitHistory.Add(new HitTick { OffsetMs = ms, TimeAdded = now, Color = color });
+                _trend.Add(ms, HudMotion.Now());
             }
 
             float displayMs = Mathf.Abs(ms) < 0.05f ? 0f : ms;
@@ -268,6 +270,19 @@ namespace GRC2.Core
                     DrawColorRect(new Rect(bar.x - extend, center.y - ms * scale - 1.5f, bar.width + extend * 2f, 3f), color);
                 else
                     DrawColorRect(new Rect(center.x + ms * scale - 1.5f, bar.y - extend, 3f, bar.height + extend * 2f), color);
+            }
+
+            // 최근 판정 평균: 라벨 반대쪽 가장자리에서 부드럽게 따라갑니다.
+            float trendAlpha = _trend.Step(HudMotion.Now(), out float trendMs);
+            if (trendAlpha > 0f)
+            {
+                float along = Mathf.Clamp(trendMs, -maxMs, maxMs) * scale;
+                float outer = OffsetTrend.MarkGap + OffsetTrend.MarkLength;
+                Rect mark = vertical
+                    ? new Rect(CustomKeySettings.JudgmentBarLeft ? bar.x - outer : bar.xMax + OffsetTrend.MarkGap, center.y - along - OffsetTrend.MarkWidth / 2f, OffsetTrend.MarkLength, OffsetTrend.MarkWidth)
+                    : new Rect(center.x + along - OffsetTrend.MarkWidth / 2f, bar.yMax + OffsetTrend.MarkGap, OffsetTrend.MarkWidth, OffsetTrend.MarkLength);
+                DrawColorRect(new Rect(mark.x - OffsetTrend.MarkEdge, mark.y - OffsetTrend.MarkEdge, mark.width + 2f * OffsetTrend.MarkEdge, mark.height + 2f * OffsetTrend.MarkEdge), new Color(0f, 0f, 0f, trendAlpha * 0.6f));
+                DrawColorRect(mark, new Color(1f, 1f, 1f, trendAlpha * 0.9f));
             }
 
             DrawHitLabel(bar, vertical, now);
