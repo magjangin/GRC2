@@ -80,7 +80,7 @@ namespace GRC2.Harmony
             }
             catch (Exception ex)
             {
-                request?.Dispose();
+                try { request?.Dispose(); } catch { }
                 ModLog.Warning($"[CustomBgmPlayer] 프리뷰 요청 생성 실패 ({Path.GetFileName(normalizedPath)}): {ex.Message}", ex);
                 yield break;
             }

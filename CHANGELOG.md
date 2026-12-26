@@ -4,6 +4,16 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.15.1] - 2026-12-26
+
+### 165차 감사 (풀코스 10회차): 미리듣기 요청 `Dispose` 예외 격리·`CalculateTime` 비정상 `Freq` 방어
+- **리소스 정리 예외 격리 (`GRC2/Harmony/CustomBgmPlayer.cs`):** `DownloadAndPlayBgmCoroutine`의 요청 생성 `catch` 블록에서 `request?.Dispose()`를 `try-catch`로 감싸 `CustomAssetManager`·`BgmLoader`와 통일했습니다. `Dispose`가 예외를 던져도 원래 예외 경고 로그를 잃지 않습니다.
+- **기준 시간 계산 일관성 (`GRC2/Parsers/BmsParser.Timeline.cs`, `GRC2/Parsers/BpmTimeline.cs`):** `BpmTimeline.IsValidFreq`를 `internal static`으로 공유해 테스트 기준 구현 `BmsParser.CalculateTime`에도 비정상 `baseFreq` 폴백(`0.5f`)과 비정상 `change.Freq` 무시 가드를 적용했습니다(132차 감사에서 `BpmTimeline`만 적용됐던 불일치 해소).
+- **테스트:** `AuditRound165Tests` 3개를 추가했습니다(총 1133개).
+
+### 검증
+- Release 빌드(경고 0), 전체 테스트 1133개 통과(게임 Mono 실행 포함). **인게임 실행은 하지 않았습니다.**
+
 ## [0.15.0] - 2026-12-26
 
 ### 164차 감사 (풀코스 10회차): 판정바 평균 마커 선명도·곡이 바뀔 때 명시적 초기화

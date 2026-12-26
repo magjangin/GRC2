@@ -422,6 +422,9 @@ namespace GRC2.Parsers
             if (float.IsNaN(tick) || tick <= 0f)
                 return 0f;
 
+            if (!BpmTimeline.IsValidFreq(baseFreq))
+                baseFreq = 0.5f;
+
             // 실제 BPM 변화가 없는 경우(목록이 비어 있거나 기본 BPM과 동일한 값만 반복) → 기존 고정 공식 직행
             if (!BpmTimeline.HasEffectiveBpmChange(baseFreq, sortedBpmChanges))
             {
@@ -447,7 +450,8 @@ namespace GRC2.Parsers
                     time += offset * 4f * lastFreq;  // 1 measure = 4 beats
                     lastTick = change.Tick;
                 }
-                lastFreq = change.Freq;
+                if (BpmTimeline.IsValidFreq(change.Freq))
+                    lastFreq = change.Freq;
             }
 
             // 마지막 구간 (현재 tick까지)

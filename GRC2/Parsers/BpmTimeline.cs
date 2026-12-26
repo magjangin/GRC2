@@ -22,7 +22,7 @@ namespace GRC2.Parsers
         /// <summary>실제 BPM 변경이 감지되었는지 여부. false면 기존 고정 BPM 공식(tick * 4 * baseFreq)을 직접 사용한다.</summary>
         public bool HasVariableBpm => _changeTicks.Length > 0;
 
-        private static bool IsValidFreq(float freq) => freq > 0f && !float.IsNaN(freq) && !float.IsInfinity(freq);
+        internal static bool IsValidFreq(float freq) => freq > 0f && !float.IsNaN(freq) && !float.IsInfinity(freq);
 
         /// <summary>변속 목록에 기본 BPM과 다른 유효 변속이 하나라도 있는지 확인한다.</summary>
         internal static bool HasEffectiveBpmChange(float baseFreq, IReadOnlyList<BpmChange> sortedBpmChanges)
