@@ -10,7 +10,8 @@
 
 ### 7.1 상시 메모 (작업 전에 읽을 것)
 
-- v0.15.0 게시본은 2026-12-26 게임 자동 점검(`tools/playtest/run.py`) PASS: 노트 81개, 최대 오차 0.016ms, 놓침 0, 패치된 게임 메서드 47개(기대 47개).
+- v0.15.1 게시본은 2026-12-26 게임 자동 점검(`tools/playtest/run.py`) PASS: 노트 81개, 최대 오차 0.016ms, 놓침 0.
+- 2026-12-26 해석기 대조(v0.15.1): 무작위 채보 7,700개를 따로 만든 기준 계산과 비교해 시각 차이 0.01ms 이하, 공식 채보 244개(노트 76,609개)를 뷰어로 뽑아 다시 읽어 빠진 노트 0개·최대 1.04ms.
 - 작업 전 `tools\check_game_version.ps1`로(또는 [environment-and-hooks.md](environment-and-hooks.md) 1절의 Build ID와 현재 설치본 `.acf`의 `buildid`를 직접) 비교한다. 2026-11-24 기준 Build ID·MVID·MelonLoader 0.7.3·Unity 2021.3.31f1 모두 같음(이후 `release.ps1`이 릴리스마다 다시 확인 — 2026-12-18 v0.11.2까지 "기준 빌드와 같습니다", 다르면 `-Publish`가 멈춤). 다르면 **[업데이트_대응_가이드.md](../../GRC%20리드미/maintenance/업데이트_대응_가이드.md)** 순서를 따른다(테스트 → 훅 시그니처 확인 → 기준 빌드 갱신).
 - `dotnet test GRC2.Tests\GRC2.Tests.csproj`가 모두 통과해야 한다(2026-12-26 165차 감사 후 게임 PC 기준 1133개, 현재 계약 **필드 51개·상수 37개·씬 7개**, 패치된 게임 메서드 47개).
 - 릴리즈: `GRC2/Properties/AssemblyInfo.cs`(AssemblyVersion·AssemblyFileVersion·MelonInfo)와 `CHANGELOG.md` 최상단 `## [버전]`을 같이 올리고 main에 머지한 뒤 `.\tools\release.ps1 -Publish -Deploy`(게시 + `hwa` 사본 `Mods\` 배포·해시 확인, 게임이 꺼져 있어야 함, [build-and-release.md](build-and-release.md)). 첨부는 `GRC2.dll` 하나. **`gh release create`를 직접 부르지 않는다** — 86~100차(v0.9.65~v0.9.79)는 직접 게시해 노트에 SHA256·검증 빌드가 빠지고 `hwa` 사본에는 v0.9.64가 남았다(101차에서 발견·배포, `check_game_version.ps1`이 이제 `[주의]`로 알림). 버전 표기(AGENTS.md·README.md·environment-and-hooks.md 타임라인·CHANGELOG·아래 7.2 맨 위 항목)는 `AuditRound40Tests`가 AssemblyInfo와 같은지 검사한다.
