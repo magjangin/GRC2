@@ -38,19 +38,20 @@ namespace GRC2.Tests
                 Assert.True(full < 1f);
         }
 
-        /// <summary>누른 프레임에 바로 최대 밝기, 뗀 프레임에 바로 어두워지고 ReleaseSeconds 안에 0. 다시 누르면 즉시 최대.</summary>
+        /// <summary>누른 프레임에 바로 TapSteps, TapSeconds 뒤 KeySteps, 뗀 프레임에 바로 어두워지고 ReleaseSeconds 안에 0. 다시 누르면 즉시 TapSteps.</summary>
         [Fact]
         public void KeyGlow_PressIsInstant_ReleaseDropsAtOnceThenFades()
         {
             var glow = new KeyGlow();
             Assert.Equal(0, glow.Step(false, 10d));
-            Assert.Equal(HudMotion.KeySteps, glow.Step(true, 10.01d));
+            Assert.Equal(HudMotion.TapSteps, glow.Step(true, 10.01d));
+            Assert.Equal(HudMotion.KeySteps, glow.Step(true, 10.01d + HudMotion.TapSeconds));
             Assert.Equal(HudMotion.KeySteps, glow.Step(true, 12d));
             Assert.Equal(HudMotion.ReleaseStep, glow.Step(false, 12.01d));
             Assert.True(HudMotion.ReleaseStep < HudMotion.KeySteps);
             int middle = glow.Step(false, 12.01d + HudMotion.ReleaseSeconds / 2);
             Assert.InRange(middle, 1, HudMotion.ReleaseStep - 1);
-            Assert.Equal(HudMotion.KeySteps, glow.Step(true, 12.08d));
+            Assert.Equal(HudMotion.TapSteps, glow.Step(true, 12.08d));
             Assert.Equal(HudMotion.ReleaseStep, glow.Step(false, 12.09d));
             Assert.Equal(0, glow.Step(false, 12.09d + HudMotion.ReleaseSeconds));
             Assert.Equal(0, glow.Step(false, 12.10d));
@@ -81,6 +82,56 @@ namespace GRC2.Tests
             Assert.Equal(0.2f, HudMotion.KeyMix(0.2f, 0.9f, 0));
             Assert.Equal(0.9f, HudMotion.KeyMix(0.2f, 0.9f, HudMotion.KeySteps));
             Assert.InRange(HudMotion.KeyMix(0.2f, 0.9f, HudMotion.ReleaseStep), 0.2f, 0.9f);
+            float tap = HudMotion.KeyMix(0.2f, 0.9f, HudMotion.TapSteps);
+            Assert.Equal(0.9f + (1f - 0.9f) * 0.35f, tap, 5);
+            Assert.Equal(tap, HudMotion.KeyMix(0.2f, 0.9f, HudMotion.TapSteps + 5), 5);
+        }
+
+        [Fact]
+        public void StepWhileHeld_SettlesFromTapToHold()
+        {
+            Assert.Equal(HudMotion.TapSteps, HudMotion.StepWhileHeld(0d));
+            Assert.Equal(HudMotion.KeySteps, HudMotion.StepWhileHeld(-0.01d));
+            Assert.Equal(HudMotion.KeySteps, HudMotion.StepWhileHeld(double.NaN));
+            Assert.Equal(HudMotion.KeySteps, HudMotion.StepWhileHeld(HudMotion.TapSeconds));
+            Assert.Equal(HudMotion.KeySteps, HudMotion.StepWhileHeld(1d));
+            int mid = HudMotion.StepWhileHeld(HudMotion.TapSeconds * 0.5d);
+            Assert.InRange(mid, HudMotion.KeySteps, HudMotion.TapSteps);
+        }
+
+        [Fact]
+        public void OffsetTrend_TightnessAndReset()
+        {
+            var trend = new OffsetTrend();
+            Assert.Equal(0f, trend.Tightness);
+            for (int i = 0; i < OffsetTrend.MinHits; i++)
+                trend.Add(5f, 1d);
+            Assert.InRange(trend.Tightness, 0.95f, 1f);
+
+            for (int i = 0; i < 40; i++)
+                trend.Add(i % 2 == 0 ? 40f : -40f, 2d);
+            Assert.InRange(trend.Tightness, 0f, 0.2f);
+
+            trend.Reset();
+            Assert.Equal(0f, trend.Tightness);
+            Assert.Equal(0f, trend.Step(2d, out _));
+            Assert.Equal(default(OffsetTrend), trend);
+        }
+
+        [Fact]
+        public void SteadyGlowAndKeyGlow_ResetClearsState()
+        {
+            var sGlow = new SteadyGlow();
+            for (int i = 0; i < 30; i++) sGlow.Add(true, 1d);
+            sGlow.Reset();
+            Assert.Equal(default(SteadyGlow), sGlow);
+            Assert.Equal(0f, sGlow.Step(1d));
+
+            var kGlow = new KeyGlow();
+            Assert.Equal(HudMotion.TapSteps, kGlow.Step(true, 1d));
+            kGlow.Reset();
+            Assert.Equal(default(KeyGlow), kGlow);
+            Assert.Equal(0, kGlow.Step(false, 1.01d));
         }
 
         /// <summary>

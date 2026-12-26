@@ -4,6 +4,18 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.15.0] - 2026-12-26
+
+### 164차 감사 (풀코스 10회차): 키뷰어 탭 하이라이트·판정바 평균 마커 Tightness·명시적 Reset
+- **키 탭 하이라이트 (`GRC2/Core/HudMotion.cs`):** 누른 첫 순간을 홀드 유지 단계(`KeySteps = 8`)보다 선명한 `TapSteps = 10`(흰빛 강조)으로 띄운 뒤 `TapSeconds = 0.05s` 동안 `KeySteps`로 가라앉힙니다. (`StepWhileHeld` 추가, `KeyMix` 확장, `KeyGlow.Step` 갱신)
+- **판정바 평균 마커 선명도 (`GRC2/Core/HudMotion.cs`, `GRC2/Core/GameHud.cs`):** 최근 판정 오차의 흔들림(MAD) 기반 `OffsetTrend.Tightness`(0..1)를 평균 마커 밝기에 은은하게 반영합니다(`0.72 + 0.28 * Tightness`). 틱 위치는 움직이지 않습니다.
+- **명시적 초기화 (`Reset()`):** `OffsetTrend`·`SteadyGlow`·`KeyGlow`에 `Reset()` 메서드를 추가하고 `GameHud.ClearHits()`에서 명시적으로 호출합니다.
+- **5개 레포 공통 `HudMotion.cs` 해시 일치:** `STARTRAIL`·`sxtg2`와 `namespace` 외 바이트 단위 동일 구현.
+- **테스트:** `AuditRound160Tests`에 신규 3개를 추가하고 기존 `KeyGlow_PressIsInstant_ReleaseDropsAtOnceThenFades`·`KeyMix_EndsAreExact`를 갱신했습니다(총 1130개).
+
+### 검증
+- Release 빌드(경고 0), 전체 테스트 1130개 통과(게임 Mono 실행 포함).
+
 ## [0.14.0] - 2026-12-25
 
 ### 163차 감사: 이전 곡의 판정 평균이 남던 문제·정확한 판정이 이어질 때의 빛

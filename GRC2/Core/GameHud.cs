@@ -200,8 +200,8 @@ namespace GRC2.Core
             if (HitHistory.Count > 0)
                 HitHistory.Clear();
             // 평균과 빛도 비웁니다. 남겨 두면 다음 곡의 첫 판정에 이전 곡의 치우침이 그대로 나타납니다.
-            _trend = default;
-            _glow = default;
+            _trend.Reset();
+            _glow.Reset();
             _lastHitTime = -999f;
         }
 
@@ -295,8 +295,9 @@ namespace GRC2.Core
                 Rect mark = vertical
                     ? new Rect(CustomKeySettings.JudgmentBarLeft ? bar.x - outer : bar.xMax + OffsetTrend.MarkGap, center.y - along - OffsetTrend.MarkWidth / 2f, OffsetTrend.MarkLength, OffsetTrend.MarkWidth)
                     : new Rect(center.x + along - OffsetTrend.MarkWidth / 2f, bar.yMax + OffsetTrend.MarkGap, OffsetTrend.MarkWidth, OffsetTrend.MarkLength);
+                float markAlpha = trendAlpha * (0.72f + 0.28f * _trend.Tightness);
                 DrawColorRect(new Rect(mark.x - OffsetTrend.MarkEdge, mark.y - OffsetTrend.MarkEdge, mark.width + 2f * OffsetTrend.MarkEdge, mark.height + 2f * OffsetTrend.MarkEdge), new Color(0f, 0f, 0f, trendAlpha * 0.6f));
-                DrawColorRect(mark, new Color(1f, 1f, 1f, trendAlpha * 0.9f));
+                DrawColorRect(mark, new Color(1f, 1f, 1f, markAlpha));
             }
 
             DrawHitLabel(bar, vertical, now);
