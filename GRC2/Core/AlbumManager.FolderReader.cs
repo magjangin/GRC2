@@ -316,10 +316,13 @@ namespace GRC2.Core
 
         private static AlbumInfo FindOrScanAlbum(string albumFolderPath)
         {
+            string normalizedPath = string.IsNullOrEmpty(albumFolderPath)
+                ? albumFolderPath
+                : albumFolderPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
             AlbumInfo album = null;
             foreach (var a in _albums.Values)
             {
-                if (string.Equals(a.AlbumFolderPath, albumFolderPath, StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(a.AlbumFolderPath, normalizedPath, StringComparison.OrdinalIgnoreCase))
                 {
                     album = a;
                     break;

@@ -61,9 +61,18 @@ namespace GRC2.Parsers
                 // 파일 전체를 다 읽지 못한 경우 멀티바이트 문자 중간 절단을 피하기 위해 마지막 개행까지만 디코딩합니다.
                 if (fs.Length > bytesRead)
                 {
-                    bool isUtf16Le = bytesRead >= 2 && buffer[0] == 0xFF && buffer[1] == 0xFE;
-                    bool isUtf16Be = bytesRead >= 2 && buffer[0] == 0xFE && buffer[1] == 0xFF;
-                    if (isUtf16Le || isUtf16Be)
+                    bool isUtf32Le = bytesRead >= 4 && buffer[0] == 0xFF && buffer[1] == 0xFE && buffer[2] == 0x00 && buffer[3] == 0x00;
+                    bool isUtf32Be = bytesRead >= 4 && buffer[0] == 0x00 && buffer[1] == 0x00 && buffer[2] == 0xFE && buffer[3] == 0xFF;
+                    bool isUtf16Le = !isUtf32Le && bytesRead >= 2 && buffer[0] == 0xFF && buffer[1] == 0xFE;
+                    bool isUtf16Be = !isUtf32Be && bytesRead >= 2 && buffer[0] == 0xFE && buffer[1] == 0xFF;
+                    if (isUtf32Le || isUtf32Be)
+                    {
+                        bytesRead &= ~3;
+                        int lastUtf32Newline = FindLastUtf32NewlineByteEnd(buffer, bytesRead, isUtf32Le);
+                        if (lastUtf32Newline > 4)
+                            bytesRead = lastUtf32Newline;
+                    }
+                    else if (isUtf16Le || isUtf16Be)
                     {
                         bytesRead &= ~1;
                         int lastUtf16Newline = FindLastUtf16NewlineByteEnd(buffer, bytesRead, isUtf16Le);
@@ -102,6 +111,19 @@ namespace GRC2.Parsers
                 if ((buffer[i] == lfLo && buffer[i + 1] == lfHi) ||
                     (buffer[i] == crLo && buffer[i + 1] == crHi))
                     return i + 2;
+            }
+            return -1;
+        }
+
+        private static int FindLastUtf32NewlineByteEnd(byte[] buffer, int alignedLength, bool isLittleEndian)
+        {
+            for (int i = alignedLength - 4; i >= 4; i -= 4)
+            {
+                bool isNewline = isLittleEndian
+                    ? (buffer[i] == (byte)'\n' || buffer[i] == (byte)'\r') && buffer[i + 1] == 0 && buffer[i + 2] == 0 && buffer[i + 3] == 0
+                    : buffer[i] == 0 && buffer[i + 1] == 0 && buffer[i + 2] == 0 && (buffer[i + 3] == (byte)'\n' || buffer[i + 3] == (byte)'\r');
+                if (isNewline)
+                    return i + 4;
             }
             return -1;
         }
@@ -227,6 +249,11 @@ namespace GRC2.Parsers
         }
 
         private static readonly char[] IndexSeparators = { ' ', '\t', ':' };
+
+        private static bool IsDisplayBpmKey(string key) =>
+            key != null && key.Length == 3 &&
+            (string.Equals(key, "MAX", StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(key, "MIN", StringComparison.OrdinalIgnoreCase));
 
         private static bool IsAsciiLetterOrDigit(char c) =>
             (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
@@ -479,7 +506,7 @@ namespace GRC2.Parsers
 
                     // BPM 인덱스 테이블 (#BPMXX: value) — measure 데이터에서 hexValue로 참조됨
                     var bpmMatch = BpmIndexRegex.Match(trimmed);
-                    if (bpmMatch.Success && bpmMatch.Groups[1].Length == indexWidth)
+                    if (bpmMatch.Success && bpmMatch.Groups[1].Length == indexWidth && !IsDisplayBpmKey(bpmMatch.Groups[1].Value))
                     {
                         var bpmIndex = BmsNoteDataParser.ParseBase36Index(bpmMatch.Groups[1].Value);
                         if (TryParseBpm(bpmMatch.Groups[2].Value, out var bpmValue))

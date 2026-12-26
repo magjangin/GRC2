@@ -4,6 +4,17 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.15.2] - 2026-12-26
+
+### 166차 감사 (풀코스 10회차): `#BPMMAX`/`#BPMMIN` 오인 방지·UTF-32 BOM 지원·끝 구분자 캐시 적중
+- **파서 3자리 BPM 표시 헤더 방어 (`GRC2/Parsers/BmsParser.cs`):** 3자리 BPM 인덱스 모드(`#BPM001` 등)에서 `#BPMMAX`/`#BPMMIN`이 `BpmIndexRegex`에 걸려 `bpmIndexTable`에 잘못 들어가던 문제를 `IsDisplayBpmKey`로 차단했습니다(`DetectIndexWidth`와 규칙 통일).
+- **UTF-32 BOM 디코딩·헤더 절단 안전성 (`GRC2/Helpers/TextFileDecoder.cs`, `GRC2/Parsers/SongInfoParser.cs`, `GRC2/Parsers/BmsParser.cs`):** `TextFileDecoder`가 UTF-32 LE/BE BOM을 `UTF-32`로 인식하도록 보강하고(UTF-32 BE가 깨진 UTF-8로 떨어지던 문제 해결, C# 5 호환 유지), `SongInfoParser.ReadFileText`의 정상 인코딩 목록을 맞췄습니다. 또한 `BmsParser.ExtractHeaderMetadataFromFile`이 32KB를 넘는 UTF-32 LE/BE 파일에서 2바이트가 아닌 4바이트 경계와 4바이트 개행 기준으로 절단하도록 수정했습니다.
+- **경로 정규화 (`GRC2/Core/AlbumManager.FolderReader.cs`):** `FindOrScanAlbum`에서 끝 디렉터리 구분자를 제거해 비교하도록 고쳐 `SelectAlbum` 호출 시 불필요한 재스캔을 막았습니다.
+- **테스트:** `AuditRound166Tests` 7개를 추가했습니다(총 1140개).
+
+### 검증
+- Release 빌드(경고 0), 전체 테스트 1140개 통과(게임 Mono 실행 포함). **인게임 실행은 하지 않았습니다.**
+
 ## [0.15.1] - 2026-12-26
 
 ### 165차 감사 (풀코스 10회차): 미리듣기 요청 `Dispose` 예외 격리·`CalculateTime` 비정상 `Freq` 방어

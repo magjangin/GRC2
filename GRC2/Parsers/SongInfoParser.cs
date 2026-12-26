@@ -115,7 +115,7 @@ namespace GRC2.Parsers
         {
             // BOM이 있으면 그 인코딩을, 없으면 UTF-8·CP949·Shift-JIS 중 맞는 것을 씁니다(TextFileDecoder, G2).
             string text = Helpers.TextFileDecoder.DecodeWithName(File.ReadAllBytes(filePath), out string encodingName);
-            if (encodingName != Helpers.TextFileDecoder.Utf8Name && encodingName != Helpers.TextFileDecoder.Utf16Name)
+            if (encodingName != Helpers.TextFileDecoder.Utf8Name && encodingName != Helpers.TextFileDecoder.Utf16Name && encodingName != Helpers.TextFileDecoder.Utf32Name)
             {
                 string name = Path.GetFileName(Path.GetDirectoryName(filePath)) + "/" + Path.GetFileName(filePath);
                 const string advice = "메모장에서 '다른 이름으로 저장 → 인코딩 UTF-8'로 다시 저장하세요.";

@@ -17,6 +17,7 @@ namespace GRC2.Helpers
     {
         public const string Utf8Name = "UTF-8";
         public const string Utf16Name = "UTF-16";
+        public const string Utf32Name = "UTF-32";
         public const string KoreanName = "CP949";
         public const string JapaneseName = "Shift-JIS";
 
@@ -38,7 +39,7 @@ namespace GRC2.Helpers
         {
             string encodingName;
             string text = DecodeWithName(bytes, out encodingName);
-            isValidUtf8 = encodingName == Utf8Name || encodingName == Utf16Name;
+            isValidUtf8 = encodingName == Utf8Name || encodingName == Utf16Name || encodingName == Utf32Name;
             return text;
         }
 
@@ -82,6 +83,17 @@ namespace GRC2.Helpers
             encodingName = Utf8Name;
             if (bytes == null || bytes.Length == 0)
                 return string.Empty;
+
+            // UTF-32 BOM이면 StreamReader의 BOM 판별을 그대로 씁니다(UTF-16 LE와 앞 2바이트가 같아 먼저 확인).
+            if (bytes.Length >= 4 &&
+                ((bytes[0] == 0xFF && bytes[1] == 0xFE && bytes[2] == 0x00 && bytes[3] == 0x00) ||
+                 (bytes[0] == 0x00 && bytes[1] == 0x00 && bytes[2] == 0xFE && bytes[3] == 0xFF)))
+            {
+                encodingName = Utf32Name;
+                using (var ms = new MemoryStream(bytes))
+                using (var reader = new StreamReader(ms, Encoding.UTF8, true))
+                    return reader.ReadToEnd();
+            }
 
             // UTF-16 BOM이면 StreamReader의 BOM 판별을 그대로 씁니다(UTF-8 검사 대상 아님).
             if (bytes.Length >= 2 && ((bytes[0] == 0xFF && bytes[1] == 0xFE) || (bytes[0] == 0xFE && bytes[1] == 0xFF)))
