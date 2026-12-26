@@ -6,8 +6,8 @@
 
 ## [0.15.0] - 2026-12-26
 
-### 164차 감사 (풀코스 10회차): 키뷰어 탭 하이라이트·판정바 평균 마커 Tightness·명시적 Reset
-- **키 탭 하이라이트 (`GRC2/Core/HudMotion.cs`):** 누른 첫 순간을 홀드 유지 단계(`KeySteps = 8`)보다 선명한 `TapSteps = 10`(흰빛 강조)으로 띄운 뒤 `TapSeconds = 0.05s` 동안 `KeySteps`로 가라앉힙니다. (`StepWhileHeld` 추가, `KeyMix` 확장, `KeyGlow.Step` 갱신)
+### 164차 감사 (풀코스 10회차): 판정바 평균 마커 선명도·곡이 바뀔 때 명시적 초기화
+- **공통 파일 맞춤, 화면 변화 없음 (`GRC2/Core/HudMotion.cs`):** 이 모드에는 키뷰어가 없어 쓰이지 않습니다. 다섯 모드가 같은 파일을 쓰기 때문에 키 탭 하이라이트 계산도 함께 들어왔습니다. 누른 첫 순간을 홀드 유지 단계(`KeySteps = 8`)보다 선명한 `TapSteps = 10`(흰빛 강조)으로 띄운 뒤 `TapSeconds = 0.05s` 동안 `KeySteps`로 가라앉힙니다. (`StepWhileHeld` 추가, `KeyMix` 확장, `KeyGlow.Step` 갱신)
 - **판정바 평균 마커 선명도 (`GRC2/Core/HudMotion.cs`, `GRC2/Core/GameHud.cs`):** 최근 판정 오차의 흔들림(MAD) 기반 `OffsetTrend.Tightness`(0..1)를 평균 마커 밝기에 은은하게 반영합니다(`0.72 + 0.28 * Tightness`). 틱 위치는 움직이지 않습니다.
 - **명시적 초기화 (`Reset()`):** `OffsetTrend`·`SteadyGlow`·`KeyGlow`에 `Reset()` 메서드를 추가하고 `GameHud.ClearHits()`에서 명시적으로 호출합니다.
 - **5개 레포 공통 `HudMotion.cs` 해시 일치:** `STARTRAIL`·`sxtg2`와 `namespace` 외 바이트 단위 동일 구현.
