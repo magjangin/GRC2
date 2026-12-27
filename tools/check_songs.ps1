@@ -194,7 +194,8 @@ function Get-UnsupportedNotes([System.IO.FileInfo[]]$files, [hashtable]$has) {
 $songCount = 0
 $problemCount = 0
 foreach ($album in $albums) {
-    $files = @(Get-ChildItem $album.Dir.FullName -File)
+    # macOS 부속 파일(._이름)은 모드도 곡 파일로 치지 않음(AlbumManager.IsMacSidecarFile).
+    $files = @(Get-ChildItem $album.Dir.FullName -File | Where-Object { -not $_.Name.StartsWith('._') })
     $bms = First-ByName $files @('.bms', '.bme', '.bml')
     $bga = First-ByName $files @('.mp4')
     $image = First-ByName $files @('.png', '.jpg', '.jpeg')
@@ -207,7 +208,7 @@ foreach ($album in $albums) {
         # (zip을 풀 때 폴더가 한 겹 더 생긴 "곡\곡\hwa2.bms", 모드의 AlbumManager.FindNestedSongFolder와 같은 규칙, 128차 G6).
         if ($album.Label -ne '(hwa 루트)') {
             $inner = Get-FirstByName @(Get-ChildItem $album.Dir.FullName -Directory | Where-Object {
-                @(Get-ChildItem $_.FullName -File | Where-Object { $songExtensions -contains $_.Extension.ToLowerInvariant() }).Count -gt 0 })
+                @(Get-ChildItem $_.FullName -File | Where-Object { -not $_.Name.StartsWith('._') -and $songExtensions -contains $_.Extension.ToLowerInvariant() }).Count -gt 0 })
             if ($inner) {
                 $songCount++
                 $problemCount++
