@@ -145,8 +145,18 @@ namespace GRC2.Core
             }
         }
 
+        /// <summary>
+        /// macOS가 USB(exFAT)·네트워크 폴더에 복사할 때 파일마다 만드는 부속 파일(<c>._이름</c>). 확장자는 진짜와 같고 이름순으로 맨 앞이라,
+        /// <c>._hwa2.bms</c>·<c>._cover.png</c>가 진짜 대신 골라져 노트 없는 곡이나 깨진 자켓이 됐습니다(2026-12-27).
+        /// </summary>
+        internal static bool IsMacSidecarFile(string filePath) =>
+            Path.GetFileName(filePath).StartsWith("._", StringComparison.Ordinal);
+
         private static void AddAlbumFile(AlbumInfo albumInfo, string filePath)
         {
+            if (IsMacSidecarFile(filePath))
+                return;
+
             var ext = Path.GetExtension(filePath);
 
             if (BmsExtensions.Contains(ext))
