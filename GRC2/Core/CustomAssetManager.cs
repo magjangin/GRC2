@@ -59,7 +59,7 @@ namespace GRC2.Core
             bool ownershipTransferred = false;
             try
             {
-                byte[] imageData = File.ReadAllBytes(normalizedPath);
+                byte[] imageData = Helpers.TextFileDecoder.ReadAllBytesShared(normalizedPath);
                 texture = new Texture2D(2, 2);
                 // CPU 측 비압축 픽셀 버퍼를 즉시 해제해 RAM 점유를 줄입니다(비동기 경로와 동일).
                 if (!texture.LoadImage(imageData, true))

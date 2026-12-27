@@ -175,6 +175,32 @@ namespace GRC2.Tests
             }
         }
 
+        /// <summary>편집기가 쓰기로 열어 둔 채보·곡 정보도 읽습니다. 전에는 "다른 프로세스에서 사용 중"으로 노트를 모두 버렸습니다.</summary>
+        [Fact]
+        public void SongFiles_AreReadWhileAnotherProgramKeepsThemOpen()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "grc2-open-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            try
+            {
+                string bms = Path.Combine(folder, "a.bms"), info = Path.Combine(folder, "info.txt");
+                File.WriteAllText(bms, "#BPM 120\r\n#WAV01 tap.wav\r\n#00111:01\r\n");
+                File.WriteAllText(info, "제목: 봄바람 피아노\r\n");
+                int expected = BmsParser.ParseBmsFile(bms, false).Count;
+                Assert.Equal(1, expected);
+                using (new FileStream(bms, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite))
+                using (new FileStream(info, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite))
+                {
+                    Assert.Equal(expected, BmsParser.ParseBmsFile(bms, false).Count);
+                    Assert.Equal("봄바람 피아노", SongInfoParser.ParseTxtFile(info).Title);
+                }
+            }
+            finally
+            {
+                Directory.Delete(folder, true);
+            }
+        }
+
         /// <summary>info.txt 전체 경로: CP949로 저장한 파일의 제목·작곡가·난이도가 UTF-8일 때와 같습니다.</summary>
         [Fact]
         public void SongInfo_FromAnsiFile_MatchesUtf8File()

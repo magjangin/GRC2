@@ -4,6 +4,12 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [Unreleased]
+
+### 수정
+- **다른 프로그램이 열어 둔 곡 파일을 못 읽던 문제 (`GRC2/Helpers/TextFileDecoder.cs`):** 편집기나 변환기가 채보·곡 정보·아트워크를 쓰기로 열어 둔 채 곡을 고르면 "다른 프로세스에서 사용 중"으로 실패해 노트를 모두 버리거나 그림이 나오지 않았습니다. 이제 열려 있어도 읽습니다. `config.txt`는 전처럼 저장이 끝난 뒤에 읽습니다(반쯤 저장된 파일을 읽으면 아직 안 쓰인 설정이 기본값으로 바뀝니다).
+- **테스트:** 1개를 추가했습니다(총 1161개).
+
 ## [0.15.3] - 2026-12-27
 
 ### 설정 파일의 켜기/끄기 낱말과 구분자를 다른 커스텀 모드와 맞춤

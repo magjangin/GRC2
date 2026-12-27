@@ -315,7 +315,7 @@ namespace GRC2.Parsers
             {
                 ModLog.Verbose($"[BmsParser] BMS 파일 파싱 시작: {filePath}");
 
-                byte[] bytes = File.ReadAllBytes(filePath);
+                byte[] bytes = TextFileDecoder.ReadAllBytesShared(filePath);
                 // 노트 줄은 ASCII라 인코딩과 무관합니다. Shift-JIS BMS는 흔하므로 제대로 읽었으면 알리지 않습니다(G2).
                 string text = TextFileDecoder.DecodeWithName(bytes, out string encodingName);
                 if (!TextFileDecoder.IsReadable(encodingName))

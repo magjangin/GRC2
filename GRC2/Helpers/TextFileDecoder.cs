@@ -34,6 +34,20 @@ namespace GRC2.Helpers
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
         private static extern int MultiByteToWideChar(uint codePage, uint flags, byte[] bytes, int byteCount, [Out] char[] chars, int charCount);
 
+        /// <summary>
+        /// 곡 파일(채보·이미지·info.txt)을 읽습니다. File.ReadAllBytes는 쓰기 공유를 허용하지 않아, 편집기나 변환기가 파일을 열어 둔 동안
+        /// 곡을 고르면 "다른 프로세스에서 사용 중"으로 실패했습니다. 설정 파일에는 쓰지 마세요: 저장하는 중에 반쯤 읽으면 값이 기본값으로 돌아갑니다.
+        /// </summary>
+        public static byte[] ReadAllBytesShared(string path)
+        {
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var buffer = new MemoryStream((int)Math.Min(stream.Length, int.MaxValue)))
+            {
+                stream.CopyTo(buffer);
+                return buffer.Length == buffer.Capacity ? buffer.GetBuffer() : buffer.ToArray();
+            }
+        }
+
         /// <summary><paramref name="isValidUtf8"/>는 파일이 UTF-8/UTF-16이었는지입니다. false여도 CP949·Shift-JIS로 제대로 읽었을 수 있습니다.</summary>
         public static string Decode(byte[] bytes, out bool isValidUtf8)
         {
