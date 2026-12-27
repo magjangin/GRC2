@@ -162,5 +162,16 @@ namespace Playtest
         {
             private static bool Prefix() => false;
         }
+
+        /// <summary>연주 중에 창이 뒤로 가면 게임이 일시정지해 점검이 끝나지 않는다. 다른 창을 써도 끝까지 돌도록 이 신호를 무시한다.</summary>
+        [HarmonyPatch(typeof(IntiCreates.cRythmGameManager), "OnApplicationFocus")]
+        private static class IgnoreFocusLoss
+        {
+            private static bool Prefix(bool __0)
+            {
+                if (!__0) MelonLogger.Msg("[playtest] 창이 뒤로 감: 게임의 일시정지를 막음");
+                return __0;
+            }
+        }
     }
 }
