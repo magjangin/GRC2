@@ -6,6 +6,34 @@ namespace GRC2.Tests
     public class CustomKeySettingsTests
     {
         [Theory]
+        [InlineData("켬", true)]
+        [InlineData("사용", true)]
+        [InlineData("활성", true)]
+        [InlineData("예", true)]
+        [InlineData("开", true)]
+        [InlineData("启用", true)]
+        [InlineData("有効", true)]
+        [InlineData("t", true)]
+        [InlineData("끔", false)]
+        [InlineData("사용안함", false)]
+        [InlineData("사용 안 함", false)]
+        [InlineData("미사용", false)]
+        [InlineData("아니오", false)]
+        [InlineData("关", false)]
+        [InlineData("禁用", false)]
+        [InlineData("無効", false)]
+        [InlineData("f", false)]
+        public void ParseBool_AcceptsWordsTheOtherModsAccept(string raw, bool expected)
+            => Assert.Equal(expected, CustomKeySettings.ParseBool(raw, fallback: !expected));
+
+        [Theory]
+        [InlineData("AutoPlay: 1")]
+        [InlineData("AutoPlay＝1")]
+        [InlineData("AutoPlay：1 // 메모")]
+        public void ParseLines_AcceptsColonAndFullWidthSeparators(string line)
+            => Assert.Equal("1", CustomKeySettings.ParseLines(line, out _)["AutoPlay"]);
+
+        [Theory]
         [InlineData("true", true)]
         [InlineData("트루", true)]
         [InlineData("참", true)]

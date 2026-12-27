@@ -213,7 +213,7 @@ namespace GRC2.Core
                         trimmed.StartsWith("//", StringComparison.Ordinal))
                         continue;
 
-                    var idx = trimmed.IndexOf('=');
+                    var idx = trimmed.IndexOfAny(KeyValueSeparators);
                     if (idx <= 0)
                         continue;
 
@@ -299,14 +299,23 @@ namespace GRC2.Core
             return TryParseBoolKeyword(raw, out bool value) ? value : fallback;
         }
 
+        // info.txt와 같은 구분자. "AutoPlay: 1"은 예전에 조용히 무시됐습니다.
+        private static readonly char[] KeyValueSeparators = { '=', ':', '＝', '：' };
+
+        /// <summary>커스텀 모드들이 같은 뜻으로 읽는 낱말. 한 모드의 config.txt에서 되던 낱말이 다른 모드에서 "알 수 없는 값"이 되지 않게 목록을 맞춘다.</summary>
         private static readonly Dictionary<string, bool> BoolKeywords = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase)
         {
-            { "1", true }, { "true", true }, { "트루", true }, { "참", true },
-            { "켜기", true }, { "켜짐", true }, { "활성화", true }, { "on", true },
-            { "enable", true }, { "enabled", true }, { "y", true }, { "yes", true },
-            { "0", false }, { "false", false }, { "폴스", false }, { "거짓", false },
-            { "비활성화", false }, { "끄기", false }, { "꺼짐", false }, { "off", false },
-            { "disable", false }, { "disabled", false }, { "n", false }, { "no", false }
+            { "1", true }, { "true", true }, { "t", true }, { "on", true }, { "yes", true },
+            { "y", true }, { "enable", true }, { "enabled", true }, { "켜기", true }, { "켜짐", true },
+            { "켬", true }, { "사용", true }, { "활성", true }, { "활성화", true }, { "참", true },
+            { "트루", true }, { "예", true }, { "是", true }, { "开", true }, { "开启", true },
+            { "启用", true }, { "对", true }, { "オン", true }, { "有効", true },
+            { "0", false }, { "false", false }, { "f", false }, { "off", false }, { "no", false },
+            { "n", false }, { "disable", false }, { "disabled", false }, { "끄기", false }, { "꺼짐", false },
+            { "끔", false }, { "미사용", false }, { "사용안함", false }, { "사용 안함", false }, { "사용 안 함", false },
+            { "비활성", false }, { "비활성화", false }, { "거짓", false }, { "폴스", false }, { "아니오", false },
+            { "아니요", false }, { "否", false }, { "关", false }, { "关闭", false }, { "禁用", false },
+            { "错", false }, { "オフ", false }, { "無効", false },
         };
 
         private static bool TryParseBoolKeyword(string raw, out bool value)

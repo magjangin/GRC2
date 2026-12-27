@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.15.3] - 2026-12-27
+
+### 설정 파일의 켜기/끄기 낱말과 구분자를 다른 커스텀 모드와 맞춤
+- **설정 파일의 켜기/끄기 낱말과 구분자를 다른 커스텀 모드와 맞춤 (`GRC2/Core/CustomKeySettings.Parsing.cs`):** 모드마다 받는 낱말이 달라, 한 모드에서 되던 `사용`·`켬`·`启用` 같은 값이 다른 모드에서는 기본값으로 돌아갔습니다. 이제 일곱 모드가 같은 낱말 목록을 쓰고, `AutoPlay: 1`과 전각 `＝`·`：`도 읽습니다. 전에는 `=`이 없는 줄을 조용히 무시했습니다.
+- **테스트:** `CustomKeySettingsTests` 20개를 추가했습니다(총 1160개).
+
+### 검증
+- 무작위 변속·정지·마디 길이 채보 4,000개를 따로 만든 계산식과 대조해 가장 큰 오차 0.008ms, 깨뜨린 채보 71,000회에서 예외 0.
+
 ## [0.15.2] - 2026-12-26
 
 ### 166차 감사 (풀코스 10회차): `#BPMMAX`/`#BPMMIN` 오인 방지·UTF-32 BOM 지원·끝 구분자 캐시 적중
