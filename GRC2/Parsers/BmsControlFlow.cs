@@ -1,3 +1,4 @@
+#nullable disable
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -5,63 +6,91 @@ using System.Globalization;
 namespace GRC2.Parsers
 {
     /// <summary>
-    /// BMS 제어 구문(<c>#RANDOM</c>·<c>#SETRANDOM</c>·<c>#IF</c>·<c>#ELSEIF</c>·<c>#ELSE</c>·<c>#ENDIF</c>·<c>#ENDRANDOM</c>)을 풀어
-    /// 고른 분기의 줄만 남깁니다(2026-12-06, 26차 감사, 알려진_문제 E4).
-    /// <c>#SWITCH</c>·<c>#SETSWITCH</c>·<c>#CASE</c>·<c>#SKIP</c>·<c>#DEF</c>·<c>#ENDSW</c>도 같은 방식으로 풉니다(2026-12-07, 35차 감사, E4b).
-    /// C의 switch처럼 맞는 <c>#CASE</c>부터 <c>#SKIP</c>까지(그 사이의 다른 <c>#CASE</c>를 지나) 읽고, 맞는 것이 없으면 <c>#DEF</c>부터 읽습니다.
-    /// 값은 <c>#SETSWITCH n</c>이면 n, 아니면 RANDOM과 같은 기본 분기입니다.
+    /// BMS 제어 구문을 풀어 고른 갈래의 줄만 남깁니다. 리듬게임 모드 여덟 곳이 namespace만 다른 같은 파일을 씁니다(한 곳만 고치지 말 것).
+    /// 받는 것: <c>#RANDOM</c>·<c>#SETRANDOM</c>·<c>#IF</c>·<c>#ELSEIF</c>·<c>#ELSE</c>·<c>#ENDIF</c>(<c>#IFEND</c>·<c>#END IF</c>)·<c>#ENDRANDOM</c>,
+    /// <c>#SWITCH</c>·<c>#SETSWITCH</c>·<c>#CASE</c>·<c>#SKIP</c>·<c>#DEF</c>·<c>#ENDSW</c>.
     ///
-    /// 예전 파서는 제어 구문을 몰라 모든 분기의 마디 줄을 읽었고, 분기가 있는 BMS는 노트가 겹쳐 들어갔습니다(같은 레인·같은 시각의
-    /// 중복 노트, 홀드 짝이 엉킴). 무작위 대신 항상 같은 분기를 고릅니다: <c>#SETRANDOM n</c>이 있으면 n, 없으면 1.
-    /// 커스텀 곡은 플레이마다 같은 차트가 나와야 기록·연습이 의미 있기 때문입니다. 버린 줄은 빈 문자열로 바꿔 줄 위치는 유지합니다.
-    /// 중첩된 분기는 바깥 분기가 버려졌으면 안쪽도 모두 버립니다(beatoraja처럼 마지막 조건만 보면 바깥이 거짓인데 안쪽 줄이 살아남음).
+    /// 풀지 않으면 모든 갈래의 마디 줄이 한꺼번에 들어가 노트가 겹치고 롱노트 짝이 엉킵니다. 무작위 대신 늘 같은 갈래를 고릅니다
+    /// (<c>#SETRANDOM n</c>·<c>#SETSWITCH n</c>이면 n, 아니면 1). 커스텀 곡은 플레이마다 같은 차트가 나와야 기록과 연습에 의미가 있기 때문입니다.
+    /// SWITCH는 C처럼 맞는 CASE부터 SKIP까지 읽고, 맞는 것이 없으면 DEF부터 읽습니다. 바깥 갈래가 버려졌으면 안쪽도 모두 버립니다.
+    /// 버린 줄은 빈 문자열로 바꿔 줄 위치를 지키고, 제어 구문이 없으면 받은 것을 그대로 돌려줍니다(할당 없음).
     /// </summary>
     internal static class BmsControlFlow
     {
+        /// <summary>늘 고르는 갈래 번호(<c>#SETRANDOM</c>·<c>#SETSWITCH</c>가 없을 때).</summary>
+        internal const int DefaultBranch = 1;
+
         internal sealed class Report
         {
-            /// <summary>만난 <c>#RANDOM</c>/<c>#SETRANDOM</c> 수.</summary>
+            /// <summary>읽은 갈래 안에서 만난 <c>#RANDOM</c>/<c>#SETRANDOM</c> 수.</summary>
             public int RandomBlocks;
-            /// <summary>분기가 버려져 지운 줄 수(빈 줄·주석 제외).</summary>
+            /// <summary>읽은 갈래 안에서 만난 <c>#SWITCH</c>/<c>#SETSWITCH</c> 수.</summary>
+            public int SwitchBlocks;
+            /// <summary>그 가운데 고를 번호를 차트가 정해 주지 않은 것(<c>#RANDOM</c>·<c>#SWITCH</c>). 다른 플레이어에서는 다른 갈래가 나올 수 있습니다.</summary>
+            public int UnpinnedBlocks;
+            /// <summary>파일 끝까지 닫히지 않은 <c>#IF</c>·<c>#SWITCH</c> 수(<see cref="Mismatches"/>에도 들어갑니다).</summary>
+            public int UnclosedBlocks;
+            /// <summary>갈래가 버려져 지운 명령 줄 수(빈 줄·주석 제외).</summary>
             public int SkippedLines;
             /// <summary>짝이 맞지 않는 <c>#IF</c>/<c>#ENDIF</c> 등(파일 끝까지 열린 블록 포함).</summary>
             public int Mismatches;
-            /// <summary>만난 <c>#SWITCH</c>/<c>#SETSWITCH</c> 수(E4b).</summary>
-            public int SwitchBlocks;
 
             public bool HasControlFlow => RandomBlocks > 0 || SwitchBlocks > 0 || SkippedLines > 0 || Mismatches > 0;
+
+            /// <summary>로그에 남길 한 줄 설명. 제어 구문이 없으면 null입니다.</summary>
+            public string Describe()
+            {
+                if (!HasControlFlow)
+                    return null;
+                string text = "#RANDOM/#IF 갈래가 있어 " + DefaultBranch.ToString(CultureInfo.InvariantCulture) +
+                    "번(#SETRANDOM이면 그 값) 갈래만 읽습니다(다른 갈래의 줄 " + SkippedLines.ToString(CultureInfo.InvariantCulture) + "개 제외)";
+                return Mismatches > 0
+                    ? text + ". #IF/#ENDIF 짝이 " + Mismatches.ToString(CultureInfo.InvariantCulture) + "곳 맞지 않습니다"
+                    : text;
+            }
         }
 
-        /// <summary>열린 <c>#IF</c> 또는 <c>#SWITCH</c> 블록. 안쪽 줄을 읽을지(<see cref="IsActive"/>)는 바깥 블록까지 반영한 값입니다.</summary>
-        private abstract class Frame
+        private enum Command { None, Random, SetRandom, EndRandom, If, ElseIf, Else, EndIf, Switch, SetSwitch, Case, Skip, Def, EndSwitch }
+
+        /// <summary>열린 <c>#IF</c> 또는 <c>#SWITCH</c>. <see cref="IsActive"/>는 바깥 블록까지 반영한 값입니다.</summary>
+        private sealed class Frame
         {
+            public bool IsSwitch;
             public bool ParentActive;
-            public abstract bool IsActive { get; }
-        }
-
-        private sealed class IfFrame : Frame
-        {
-            public bool BranchTaken;
-            public bool Active;
-            public override bool IsActive => Active;
-        }
-
-        private sealed class SwitchFrame : Frame
-        {
-            public int Value;
-            /// <summary>이미 어떤 <c>#CASE</c>(또는 <c>#DEF</c>)로 들어갔는지. 들어간 뒤의 <c>#DEF</c>는 새로 시작하지 않습니다.</summary>
-            public bool Matched;
-            /// <summary>지금 읽는 중인지(맞는 CASE 뒤, SKIP 전).</summary>
-            public bool Executing;
+            /// <summary>이미 어떤 갈래(IF·CASE·DEF)로 들어갔는지.</summary>
+            public bool Taken;
+            /// <summary>지금 이 갈래를 읽는 중인지.</summary>
+            public bool Reading;
             /// <summary><c>#SKIP</c>을 만나 <c>#ENDSW</c>까지 버리는 중인지.</summary>
             public bool Skipped;
-            public override bool IsActive => ParentActive && Executing && !Skipped;
+            /// <summary>SWITCH가 고른 값.</summary>
+            public int Value;
+            /// <summary>열릴 때의 RANDOM 깊이. 안쪽 RANDOM이 <c>#ENDRANDOM</c> 없이 끝나도 바깥 값으로 돌아오게 합니다.</summary>
+            public int RandomDepth;
+            public bool IsActive => ParentActive && Reading && !Skipped;
         }
 
-        /// <summary>항상 고르는 분기 번호(<c>#SETRANDOM</c>이 없을 때).</summary>
-        internal const int DefaultBranch = 1;
+        private struct RandomValue
+        {
+            public int Value;
+            /// <summary>RANDOM이 열릴 때의 블록 깊이. <c>#ENDRANDOM</c>에서 <c>#ENDIF</c>를 빠뜨린 IF를 함께 닫습니다.</summary>
+            public int FrameDepth;
+        }
 
-        /// <summary>제어 구문을 풀어 새 줄 배열을 돌려줍니다. 제어 구문이 없으면 입력 배열을 그대로 돌려줍니다(할당 없음).</summary>
+        private static readonly string[] LineSeparators = { "\r\n", "\n", "\r" };
+
+        /// <summary>파일 내용 전체를 받는 꼴. 제어 구문이 없으면 받은 문자열을 그대로 돌려줍니다.</summary>
+        internal static string Apply(string content, out Report report)
+        {
+            if (string.IsNullOrEmpty(content) || !ContainsControlFlow(content))
+            {
+                report = new Report();
+                return content;
+            }
+            return string.Join("\n", Apply(content.Split(LineSeparators, StringSplitOptions.None), out report));
+        }
+
+        /// <summary>줄 배열을 받는 꼴. 제어 구문이 없으면 받은 배열을 그대로 돌려줍니다.</summary>
         internal static string[] Apply(string[] lines, out Report report)
         {
             report = new Report();
@@ -69,165 +98,149 @@ namespace GRC2.Parsers
                 return lines;
 
             var result = new string[lines.Length];
-            // RANDOM 값과, 그 RANDOM이 열릴 때의 IF 깊이(ENDRANDOM에서 ENDIF를 빠뜨린 IF를 함께 닫으려고).
-            var randomValues = new Stack<(int Value, int IfDepth)>();
-            var ifFrames = new Stack<Frame>();
+            var randoms = new Stack<RandomValue>();
+            var frames = new Stack<Frame>();
 
             for (int i = 0; i < lines.Length; i++)
             {
                 string line = lines[i];
-                string trimmed = line?.TrimStart();
-                bool active = ifFrames.Count == 0 || ifFrames.Peek().IsActive;
-
-                if (string.IsNullOrEmpty(trimmed) || trimmed[0] != '#')
+                bool active = frames.Count == 0 || frames.Peek().IsActive;
+                int start = line == null ? -1 : CommandStart(line, 0, line.Length);
+                int argumentAt = 0;
+                Command command = start < 0 ? Command.None : ReadCommand(line, start, line.Length, out argumentAt);
+                if (command == Command.None)
                 {
                     result[i] = active ? line : string.Empty;
+                    if (!active && start >= 0)
+                        report.SkippedLines++;
                     continue;
                 }
 
-                if (TryCommand(trimmed, "RANDOM", out string arg) || TryCommand(trimmed, "SETRANDOM", out arg))
-                {
-                    result[i] = string.Empty;
-                    // 버려진 분기 안의 RANDOM도 짝(ENDRANDOM)이 바깥 값을 꺼내지 않게 똑같이 쌓습니다. 세는 것만 살아 있는 분기에서 합니다.
-                    if (active)
-                        report.RandomBlocks++;
-                    bool isSet = trimmed.StartsWith("#SETRANDOM", StringComparison.OrdinalIgnoreCase);
-                    randomValues.Push((isSet && TryParsePositive(arg, out int set) ? set : DefaultBranch, ifFrames.Count));
-                    continue;
-                }
-
-                if (TryCommand(trimmed, "IF", out arg))
-                {
-                    result[i] = string.Empty;
-                    // RANDOM 없는 IF는 잘못된 파일이지만 beatoraja처럼 내용을 살립니다(버리면 노트가 통째로 사라짐).
-                    bool matches = randomValues.Count == 0 ||
-                        (TryParsePositive(arg, out int value) && value == randomValues.Peek().Value);
-                    if (randomValues.Count == 0)
-                        report.Mismatches++;
-                    ifFrames.Push(new IfFrame { ParentActive = active, BranchTaken = matches, Active = active && matches });
-                    continue;
-                }
-
-                if (TryCommand(trimmed, "ELSEIF", out arg))
-                {
-                    result[i] = string.Empty;
-                    if (!(ifFrames.Count > 0 && ifFrames.Peek() is IfFrame frame)) { report.Mismatches++; continue; }
-                    bool matches = !frame.BranchTaken && randomValues.Count > 0 && TryParsePositive(arg, out int value) && value == randomValues.Peek().Value;
-                    frame.Active = frame.ParentActive && matches;
-                    frame.BranchTaken |= matches;
-                    continue;
-                }
-
-                if (IsBareCommand(trimmed, "ELSE"))
-                {
-                    result[i] = string.Empty;
-                    if (!(ifFrames.Count > 0 && ifFrames.Peek() is IfFrame frame)) { report.Mismatches++; continue; }
-                    frame.Active = frame.ParentActive && !frame.BranchTaken;
-                    frame.BranchTaken = true;
-                    continue;
-                }
-
-                if (IsBareCommand(trimmed, "ENDIF") || IsBareCommand(trimmed, "IFEND"))
-                {
-                    result[i] = string.Empty;
-                    if (ifFrames.Count > 0 && ifFrames.Peek() is IfFrame) ifFrames.Pop();
-                    else report.Mismatches++;
-                    continue;
-                }
-
-                if (TryCommand(trimmed, "SWITCH", out arg) || TryCommand(trimmed, "SETSWITCH", out arg))
-                {
-                    result[i] = string.Empty;
-                    if (active)
-                        report.SwitchBlocks++;
-                    bool isSet = trimmed.StartsWith("#SETSWITCH", StringComparison.OrdinalIgnoreCase);
-                    ifFrames.Push(new SwitchFrame { ParentActive = active, Value = isSet && TryParsePositive(arg, out int set) ? set : DefaultBranch });
-                    continue;
-                }
-
-                if (TryCommand(trimmed, "CASE", out arg))
-                {
-                    result[i] = string.Empty;
-                    if (!(ifFrames.Count > 0 && ifFrames.Peek() is SwitchFrame sw)) { report.Mismatches++; continue; }
-                    // 이미 읽는 중이면 다음 CASE를 지나 계속 읽습니다(fall-through).
-                    if (!sw.Skipped && !sw.Executing && TryParsePositive(arg, out int value) && value == sw.Value)
-                    {
-                        sw.Executing = true;
-                        sw.Matched = true;
-                    }
-                    continue;
-                }
-
-                if (IsBareCommand(trimmed, "SKIP"))
-                {
-                    result[i] = string.Empty;
-                    if (!(ifFrames.Count > 0 && ifFrames.Peek() is SwitchFrame sw)) { report.Mismatches++; continue; }
-                    if (sw.Executing)
-                        sw.Skipped = true;
-                    continue;
-                }
-
-                if (IsBareCommand(trimmed, "DEF"))
-                {
-                    result[i] = string.Empty;
-                    if (!(ifFrames.Count > 0 && ifFrames.Peek() is SwitchFrame sw)) { report.Mismatches++; continue; }
-                    // 보통 맨 끝에 둡니다. 앞에서 맞는 CASE가 없었을 때만 여기서 시작합니다(뒤쪽 CASE는 미리 보지 않음).
-                    if (!sw.Skipped && !sw.Matched)
-                    {
-                        sw.Executing = true;
-                        sw.Matched = true;
-                    }
-                    continue;
-                }
-
-                if (IsBareCommand(trimmed, "ENDSW") || IsBareCommand(trimmed, "ENDSWITCH"))
-                {
-                    result[i] = string.Empty;
-                    if (!ContainsSwitch(ifFrames)) { report.Mismatches++; continue; }
-                    // ENDIF를 빠뜨린 IF는 이 SWITCH에 속한 것으로 보고 함께 닫습니다.
-                    while (!(ifFrames.Pop() is SwitchFrame))
-                        report.Mismatches++;
-                    continue;
-                }
-
-                if (IsBareCommand(trimmed, "ENDRANDOM"))
-                {
-                    result[i] = string.Empty;
-                    // 열린 IF가 남아 있으면 이 RANDOM에 속한 것으로 보고 함께 닫습니다(ENDIF를 빠뜨린 파일).
-                    if (randomValues.Count == 0)
-                    {
-                        report.Mismatches++;
-                        continue;
-                    }
-                    int depth = randomValues.Pop().IfDepth;
-                    while (ifFrames.Count > depth)
-                    {
-                        ifFrames.Pop();
-                        report.Mismatches++;
-                    }
-                    continue;
-                }
-
-                if (active)
-                {
-                    result[i] = line;
-                }
-                else
-                {
-                    result[i] = string.Empty;
-                    report.SkippedLines++;
-                }
+                result[i] = string.Empty;
+                Step(command, ReadPositive(line, argumentAt), active, frames, randoms, report);
             }
 
-            report.Mismatches += ifFrames.Count;
+            report.UnclosedBlocks = frames.Count;
+            report.Mismatches += frames.Count;
             return result;
+        }
+
+        private static void Step(Command command, int argument, bool active, Stack<Frame> frames, Stack<RandomValue> randoms, Report report)
+        {
+            Frame top = frames.Count > 0 ? frames.Peek() : null;
+            switch (command)
+            {
+                case Command.Random:
+                case Command.SetRandom:
+                    // 버려진 갈래 안의 RANDOM도 짝(ENDRANDOM)이 바깥 값을 꺼내지 않게 똑같이 쌓습니다.
+                    if (active)
+                    {
+                        report.RandomBlocks++;
+                        if (command == Command.Random)
+                            report.UnpinnedBlocks++;
+                    }
+                    randoms.Push(new RandomValue
+                    {
+                        Value = command == Command.SetRandom && argument > 0 ? argument : DefaultBranch,
+                        FrameDepth = frames.Count,
+                    });
+                    return;
+
+                case Command.EndRandom:
+                    if (randoms.Count == 0)
+                    {
+                        report.Mismatches++;
+                        return;
+                    }
+                    int depth = randoms.Pop().FrameDepth;
+                    while (frames.Count > depth)
+                    {
+                        frames.Pop();
+                        report.Mismatches++;
+                    }
+                    return;
+
+                case Command.If:
+                    // RANDOM 없는 IF는 잘못된 파일이지만 내용을 살립니다(버리면 노트가 통째로 사라짐).
+                    bool matches = randoms.Count == 0 || argument == randoms.Peek().Value;
+                    if (randoms.Count == 0)
+                        report.Mismatches++;
+                    frames.Push(new Frame { ParentActive = active, Taken = matches, Reading = matches, RandomDepth = randoms.Count });
+                    return;
+
+                case Command.ElseIf:
+                case Command.Else:
+                case Command.EndIf:
+                    if (top == null || top.IsSwitch)
+                    {
+                        report.Mismatches++;
+                        return;
+                    }
+                    while (randoms.Count > top.RandomDepth)
+                        randoms.Pop();
+                    if (command == Command.EndIf)
+                    {
+                        frames.Pop();
+                        return;
+                    }
+                    top.Reading = !top.Taken && (command == Command.Else || (randoms.Count > 0 && argument == randoms.Peek().Value));
+                    top.Taken |= top.Reading || command == Command.Else;
+                    return;
+
+                case Command.Switch:
+                case Command.SetSwitch:
+                    if (active)
+                    {
+                        report.SwitchBlocks++;
+                        if (command == Command.Switch)
+                            report.UnpinnedBlocks++;
+                    }
+                    frames.Push(new Frame
+                    {
+                        IsSwitch = true,
+                        ParentActive = active,
+                        Value = command == Command.SetSwitch && argument > 0 ? argument : DefaultBranch,
+                        RandomDepth = randoms.Count,
+                    });
+                    return;
+
+                case Command.Case:
+                case Command.Def:
+                    if (top == null || !top.IsSwitch)
+                        report.Mismatches++;
+                    // 이미 읽는 중이면 다음 CASE를 지나 계속 읽습니다. DEF는 앞에서 맞는 CASE가 없었을 때만 여기서 시작합니다.
+                    else if (!top.Taken && (command == Command.Def || argument == top.Value))
+                        top.Taken = top.Reading = true;
+                    return;
+
+                case Command.Skip:
+                    if (top == null || !top.IsSwitch)
+                        report.Mismatches++;
+                    else if (top.Reading)
+                        top.Skipped = true;
+                    return;
+
+                case Command.EndSwitch:
+                    if (!ContainsSwitch(frames))
+                    {
+                        report.Mismatches++;
+                        return;
+                    }
+                    // ENDIF를 빠뜨린 IF는 이 SWITCH에 속한 것으로 보고 함께 닫습니다.
+                    Frame closed;
+                    while (!(closed = frames.Pop()).IsSwitch)
+                        report.Mismatches++;
+                    while (randoms.Count > closed.RandomDepth)
+                        randoms.Pop();
+                    return;
+            }
         }
 
         private static bool ContainsSwitch(Stack<Frame> frames)
         {
-            foreach (var frame in frames)
+            foreach (Frame frame in frames)
             {
-                if (frame is SwitchFrame)
+                if (frame.IsSwitch)
                     return true;
             }
             return false;
@@ -235,54 +248,113 @@ namespace GRC2.Parsers
 
         private static bool ContainsControlFlow(string[] lines)
         {
-            foreach (var line in lines)
+            foreach (string line in lines)
             {
-                if (string.IsNullOrEmpty(line))
+                if (line == null)
                     continue;
-                string trimmed = line.TrimStart();
-                if (trimmed.Length < 3 || trimmed[0] != '#')
-                    continue;
-                if (TryCommand(trimmed, "RANDOM", out _) || TryCommand(trimmed, "SETRANDOM", out _) || TryCommand(trimmed, "IF", out _) ||
-                    TryCommand(trimmed, "SWITCH", out _) || TryCommand(trimmed, "SETSWITCH", out _))
+                int start = CommandStart(line, 0, line.Length);
+                if (start >= 0 && ReadCommand(line, start, line.Length, out _) != Command.None)
                     return true;
             }
             return false;
         }
 
-        private static readonly char[] SpaceOrTab = { ' ', '\t' };
-
-        /// <summary>"#NAME 값" 형식이면 값을 돌려줍니다. "#IFX"처럼 이름 뒤에 다른 글자가 붙으면 아닙니다.</summary>
-        private static bool TryCommand(string trimmed, string name, out string argument)
+        private static bool ContainsControlFlow(string content)
         {
-            argument = null;
-            int length = name.Length + 1;
-            if (trimmed.Length <= length || trimmed[0] != '#' ||
-                string.Compare(trimmed, 1, name, 0, name.Length, StringComparison.OrdinalIgnoreCase) != 0)
-                return false;
-            char next = trimmed[length];
-            if (next != ' ' && next != '\t')
-                return false;
-            argument = trimmed.Substring(length).Trim();
-            return argument.Length > 0;
+            int at = 0;
+            while (at < content.Length)
+            {
+                int end = content.IndexOfAny(NewLines, at);
+                if (end < 0)
+                    end = content.Length;
+                int start = CommandStart(content, at, end);
+                if (start >= 0 && ReadCommand(content, start, end, out _) != Command.None)
+                    return true;
+                at = end + 1;
+            }
+            return false;
         }
 
-        /// <summary>"#ENDIF"처럼 값 없는 명령(뒤에 공백·주석만 허용).</summary>
-        private static bool IsBareCommand(string trimmed, string name)
+        private static readonly char[] NewLines = { '\r', '\n' };
+
+        /// <summary>줄 앞의 빈칸(과 BOM)을 지나 <c>#</c>의 자리. 명령 줄이 아니면 -1.</summary>
+        private static int CommandStart(string text, int from, int end)
         {
-            int length = name.Length + 1;
-            if (trimmed.Length < length || trimmed[0] != '#' ||
-                string.Compare(trimmed, 1, name, 0, name.Length, StringComparison.OrdinalIgnoreCase) != 0)
-                return false;
-            return trimmed.Length == length || char.IsWhiteSpace(trimmed[length]);
+            while (from < end && (char.IsWhiteSpace(text[from]) || text[from] == '\uFEFF'))
+                from++;
+            return from < end && text[from] == '#' ? from : -1;
         }
 
-        private static bool TryParsePositive(string text, out int value)
+        private static Command ReadCommand(string text, int start, int end, out int argumentAt)
         {
-            string token = text;
-            int space = token.IndexOfAny(SpaceOrTab);
-            if (space > 0)
-                token = token.Substring(0, space);
-            return int.TryParse(token, NumberStyles.None, CultureInfo.InvariantCulture, out value) && value > 0;
+            int nameAt = start + 1;
+            argumentAt = nameAt;
+            if (nameAt >= end)
+                return Command.None;
+            // 마디 줄(#00116:…)과 대부분의 헤더는 첫 글자로 바로 거릅니다.
+            switch (text[nameAt])
+            {
+                case 'R': case 'r': case 'S': case 's': case 'I': case 'i':
+                case 'E': case 'e': case 'C': case 'c': case 'D': case 'd':
+                    break;
+                default:
+                    return Command.None;
+            }
+
+            int nameEnd = nameAt;
+            while (nameEnd < end && !char.IsWhiteSpace(text[nameEnd]))
+                nameEnd++;
+            argumentAt = nameEnd;
+            while (argumentAt < end && char.IsWhiteSpace(text[argumentAt]))
+                argumentAt++;
+            bool hasArgument = argumentAt < end;
+
+            foreach (KeyValuePair<string, Command> pair in Commands)
+            {
+                if (pair.Key.Length != nameEnd - nameAt ||
+                    string.Compare(text, nameAt, pair.Key, 0, pair.Key.Length, StringComparison.OrdinalIgnoreCase) != 0)
+                    continue;
+                // 값이 있어야 하는 명령에 값이 없으면 명령으로 보지 않습니다.
+                return hasArgument || !NeedsArgument(pair.Value) ? pair.Value : Command.None;
+            }
+            return Command.None;
+        }
+
+        private static readonly KeyValuePair<string, Command>[] Commands =
+        {
+            new KeyValuePair<string, Command>("RANDOM", Command.Random),
+            new KeyValuePair<string, Command>("SETRANDOM", Command.SetRandom),
+            new KeyValuePair<string, Command>("ENDRANDOM", Command.EndRandom),
+            new KeyValuePair<string, Command>("IF", Command.If),
+            new KeyValuePair<string, Command>("ELSEIF", Command.ElseIf),
+            new KeyValuePair<string, Command>("ELSE", Command.Else),
+            new KeyValuePair<string, Command>("ENDIF", Command.EndIf),
+            new KeyValuePair<string, Command>("IFEND", Command.EndIf),
+            new KeyValuePair<string, Command>("END", Command.EndIf),
+            new KeyValuePair<string, Command>("SWITCH", Command.Switch),
+            new KeyValuePair<string, Command>("SETSWITCH", Command.SetSwitch),
+            new KeyValuePair<string, Command>("CASE", Command.Case),
+            new KeyValuePair<string, Command>("SKIP", Command.Skip),
+            new KeyValuePair<string, Command>("DEF", Command.Def),
+            new KeyValuePair<string, Command>("ENDSW", Command.EndSwitch),
+            new KeyValuePair<string, Command>("ENDSWITCH", Command.EndSwitch),
+        };
+
+        private static bool NeedsArgument(Command command)
+        {
+            return command == Command.Random || command == Command.SetRandom || command == Command.If || command == Command.ElseIf ||
+                command == Command.Switch || command == Command.SetSwitch || command == Command.Case;
+        }
+
+        /// <summary>값의 첫 낱말을 0보다 큰 정수로 읽습니다. 아니면 -1(어느 갈래와도 맞지 않음).</summary>
+        private static int ReadPositive(string line, int at)
+        {
+            int end = at;
+            while (end < line.Length && !char.IsWhiteSpace(line[end]))
+                end++;
+            return end > at && int.TryParse(line.Substring(at, end - at), NumberStyles.None, CultureInfo.InvariantCulture, out int value) && value > 0
+                ? value
+                : -1;
         }
     }
 }

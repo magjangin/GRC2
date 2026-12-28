@@ -209,19 +209,23 @@ namespace GRC2.Helpers
             }
             catch (Exception ex)
             {
-                bool definitive = IsDefinitive(ex);
-                string problem = $"{type.Name}: {ex.Message}";
-                if (definitive)
-                {
-                    if (!ctx.BrokenTypes.ContainsKey(type))
-                        ctx.BrokenTypes[type] = problem;
-                    RecordProblem(ctx, null, problem, definitive: true);
-                }
-                else
-                {
-                    ctx.Result.UnknownErrors++;
-                }
+                RecordTypeProblem(ctx, type, ex);
             }
+        }
+
+        /// <summary>타입 자체를 읽지 못한 것을 적습니다. 확실한 깨짐이 아니면(환경 문제 등) 수만 셉니다.</summary>
+        private static void RecordTypeProblem(Context ctx, Type type, Exception ex)
+        {
+            if (!IsDefinitive(ex))
+            {
+                ctx.Result.UnknownErrors++;
+                return;
+            }
+
+            string problem = $"{type.Name}: {ex.Message}";
+            if (!ctx.BrokenTypes.ContainsKey(type))
+                ctx.BrokenTypes[type] = problem;
+            RecordProblem(ctx, null, problem, definitive: true);
         }
 
         private static IEnumerable<MethodBase> GetDeclaredMethods(Type type, Context ctx = null)
@@ -236,20 +240,7 @@ namespace GRC2.Helpers
             catch (Exception ex)
             {
                 if (ctx != null)
-                {
-                    bool definitive = IsDefinitive(ex);
-                    string problem = $"{type.Name}: {ex.Message}";
-                    if (definitive)
-                    {
-                        if (!ctx.BrokenTypes.ContainsKey(type))
-                            ctx.BrokenTypes[type] = problem;
-                        RecordProblem(ctx, null, problem, definitive: true);
-                    }
-                    else
-                    {
-                        ctx.Result.UnknownErrors++;
-                    }
-                }
+                    RecordTypeProblem(ctx, type, ex);
                 yield break;
             }
 
