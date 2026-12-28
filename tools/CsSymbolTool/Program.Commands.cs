@@ -391,43 +391,11 @@ internal partial class Program
             }
 
             if (updated.ExpressionBody != null)
-            {
-                var getter = SyntaxFactory.AccessorDeclaration(
-                    SyntaxKind.GetAccessorDeclaration,
-                    SyntaxFactory.Block(SyntaxFactory.ParseStatement("throw null;")));
+                return updated.WithExpressionBody(null).WithSemicolonToken(default).WithAccessorList(ThrowingGetter());
 
-                return updated
-                    .WithExpressionBody(null)
-                    .WithSemicolonToken(default)
-                    .WithAccessorList(SyntaxFactory.AccessorList(SyntaxFactory.SingletonList(getter)));
-            }
-
-            if (updated.AccessorList != null)
-            {
-                var accessors = updated.AccessorList.Accessors.Select(a =>
-                {
-                    if (a.Body != null || a.ExpressionBody != null)
-                    {
-                        if (a.Kind() == SyntaxKind.GetAccessorDeclaration)
-                        {
-                            return a.WithExpressionBody(null)
-                                    .WithBody(SyntaxFactory.Block(SyntaxFactory.ParseStatement("throw null;")))
-                                    .WithSemicolonToken(default);
-                        }
-                        else
-                        {
-                            return a.WithExpressionBody(null)
-                                    .WithBody(SyntaxFactory.Block())
-                                    .WithSemicolonToken(default);
-                        }
-                    }
-                    return a;
-                });
-
-                return updated.WithAccessorList(SyntaxFactory.AccessorList(SyntaxFactory.List(accessors)));
-            }
-
-            return updated;
+            return updated.AccessorList != null
+                ? updated.WithAccessorList(StripAccessorBodies(updated.AccessorList))
+                : updated;
         }
 
         public override SyntaxNode? VisitIndexerDeclaration(IndexerDeclarationSyntax node)
@@ -435,44 +403,29 @@ internal partial class Program
             var updated = (IndexerDeclarationSyntax)base.VisitIndexerDeclaration(node)!;
 
             if (updated.ExpressionBody != null)
-            {
-                var getter = SyntaxFactory.AccessorDeclaration(
-                    SyntaxKind.GetAccessorDeclaration,
-                    SyntaxFactory.Block(SyntaxFactory.ParseStatement("throw null;")));
+                return updated.WithExpressionBody(null).WithSemicolonToken(default).WithAccessorList(ThrowingGetter());
 
-                return updated
-                    .WithExpressionBody(null)
-                    .WithSemicolonToken(default)
-                    .WithAccessorList(SyntaxFactory.AccessorList(SyntaxFactory.SingletonList(getter)));
-            }
-
-            if (updated.AccessorList != null)
-            {
-                var accessors = updated.AccessorList.Accessors.Select(a =>
-                {
-                    if (a.Body != null || a.ExpressionBody != null)
-                    {
-                        if (a.Kind() == SyntaxKind.GetAccessorDeclaration)
-                        {
-                            return a.WithExpressionBody(null)
-                                    .WithBody(SyntaxFactory.Block(SyntaxFactory.ParseStatement("throw null;")))
-                                    .WithSemicolonToken(default);
-                        }
-                        else
-                        {
-                            return a.WithExpressionBody(null)
-                                    .WithBody(SyntaxFactory.Block())
-                                    .WithSemicolonToken(default);
-                        }
-                    }
-                    return a;
-                });
-
-                return updated.WithAccessorList(SyntaxFactory.AccessorList(SyntaxFactory.List(accessors)));
-            }
-
-            return updated;
+            return updated.AccessorList != null
+                ? updated.WithAccessorList(StripAccessorBodies(updated.AccessorList))
+                : updated;
         }
+
+        /// <summary><c>=&gt; 식</c>이던 속성·인덱서에 넣을 <c>get { throw null; }</c>.</summary>
+        private static AccessorListSyntax ThrowingGetter() =>
+            SyntaxFactory.AccessorList(SyntaxFactory.SingletonList(SyntaxFactory.AccessorDeclaration(
+                SyntaxKind.GetAccessorDeclaration,
+                SyntaxFactory.Block(SyntaxFactory.ParseStatement("throw null;")))));
+
+        private static AccessorListSyntax StripAccessorBodies(AccessorListSyntax list) =>
+            SyntaxFactory.AccessorList(SyntaxFactory.List(list.Accessors.Select(a =>
+            {
+                if (a.Body == null && a.ExpressionBody == null)
+                    return a;
+                var body = a.Kind() == SyntaxKind.GetAccessorDeclaration
+                    ? SyntaxFactory.Block(SyntaxFactory.ParseStatement("throw null;"))
+                    : SyntaxFactory.Block();
+                return a.WithExpressionBody(null).WithBody(body).WithSemicolonToken(default);
+            })));
     }
 
     #endregion

@@ -111,7 +111,7 @@ namespace GRC2.Processors
 
                     var end = unmatchedEnds[endIdx];
                     bool usedForcedMatch = !IsWithinPreferredWindow(start, end, timeTolerance, PreferredMatchWindowSeconds);
-                    LinkFairyPair(start, end, useTimeDuration: true, timeTolerance);
+                    LinkFairyPair(start, end, useTimeDuration: true);
                     usedEnds[endIdx] = true;
 
                     if (usedForcedMatch) forced++;
@@ -174,7 +174,7 @@ namespace GRC2.Processors
                 if (note.Tick <= openStarts.Peek().Tick) continue;
 
                 var start = openStarts.Dequeue();
-                LinkFairyPair(start, note, useTimeDuration: false, timeTolerance: 0f);
+                LinkFairyPair(start, note, useTimeDuration: false);
             }
         }
 
@@ -268,7 +268,7 @@ namespace GRC2.Processors
             return delta >= -timeTolerance && delta <= preferredWindow;
         }
 
-        private static void LinkFairyPair(BmsNote start, BmsNote end, bool useTimeDuration, float timeTolerance)
+        private static void LinkFairyPair(BmsNote start, BmsNote end, bool useTimeDuration)
         {
             if (start == null || end == null) return;
 

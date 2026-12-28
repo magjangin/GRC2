@@ -163,7 +163,7 @@ namespace GRC2.Processors
             SafeLogError($"[HoldNoteProcessor] 이는 BmsNoteConverter에서 이미 체크되었지만, 매칭 과정에서 문제가 발생했을 수 있습니다.");
             foreach (var list in holdStartMap.Values)
             {
-                foreach (var (noteObj, holdStartBms) in list)
+                foreach (var (_, holdStartBms) in list)
                 {
                     SafeLogError($"[HoldNoteProcessor]   홀드 시작: Time={holdStartBms.Time:F3}초, Lane={holdStartBms.Lane}, IsLeft={holdStartBms.IsLeft}, Duration={holdStartBms.Duration:F3}초");
                 }
