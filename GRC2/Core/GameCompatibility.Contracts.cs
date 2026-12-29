@@ -333,8 +333,6 @@ namespace GRC2.Core
         /// <summary>실제로 패치된 게임 메서드의 <c>형식.메서드</c> 이름(서수 정렬). <see cref="RecordPatchedMethods"/> 전에는 비어 있습니다.</summary>
         public static IReadOnlyList<string> PatchedMethodNames => _patchedMethodNames;
 
-        public static void RecordPatchedMethodCount(int count) => PatchedMethodCount = count;
-
         /// <summary>Harmony가 실제로 패치한 메서드 목록을 이름과 수로 기록합니다(R29). null이면 아무것도 바꾸지 않습니다.</summary>
         public static void RecordPatchedMethods(IEnumerable<MethodBase> methods)
         {
