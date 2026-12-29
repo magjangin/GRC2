@@ -8,6 +8,7 @@
 
 ### 변경
 - **분기 처리 파일을 여덟 모드 공용으로 맞춤 (`GRC2/Parsers/BmsControlFlow.cs`):** `#END IF` 표기를 받고, 안쪽 `#RANDOM`이 `#ENDRANDOM` 없이 끝나도 바깥 분기 값이 유지됩니다. 다른 모드 일곱 곳도 이제 같은 파일을 씁니다.
+- 쓰지 않는 함수 `RecordPatchedMethodCount`를 지웠습니다(`GRC2/Core/GameCompatibility.Contracts.cs`).
 - 쓰지 않는 인자와 겹친 코드 세 곳을 정리했습니다(`FairyNoteProcessor`, `ModReferenceScanner`, `tools/CsSymbolTool`). 게임 안 동작은 같습니다.
 
 ## [0.15.5] - 2026-12-27
