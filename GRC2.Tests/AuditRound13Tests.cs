@@ -139,7 +139,7 @@ namespace GRC2.Tests
                     .Invoke(null, new[] { customId, album });
                 typeof(AlbumManager).GetMethod("SelectAlbumByMusicID", BindingFlags.Public | BindingFlags.Static)
                     .Invoke(null, new[] { customId });
-                typeof(MusicScrollViewHooks).GetMethod("RegisterTemplateSongForTest", BindingFlags.NonPublic | BindingFlags.Static)
+                typeof(MusicScrollViewHooks).GetMethod("RememberTemplateSong", BindingFlags.NonPublic | BindingFlags.Static)
                     .Invoke(null, new[] { customId, templateId, originalTitle });
 
                 CustomAssetManager.SetCustomChartSelected(true);

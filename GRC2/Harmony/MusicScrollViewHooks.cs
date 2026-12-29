@@ -240,14 +240,7 @@ namespace GRC2.Harmony
                 templateTitle = artistSong.Value.title;
             }
 
-            TemplateSongs[customMusicId] = new TemplateSong
-            {
-                MusicId = templateMusicId,
-                Title = templateTitle
-            };
-
-            if (!string.IsNullOrWhiteSpace(templateTitle))
-                AlbumManager.RegisterOriginalTitle(templateMusicId, templateTitle);
+            RememberTemplateSong(customMusicId, templateMusicId, templateTitle);
         }
 
         private static void ApplyTitleFields(ref MusicSelectData data, string title)
@@ -340,10 +333,8 @@ namespace GRC2.Harmony
                 : new ResultClearBadge[data.clearBadgeArray?.Length ?? len];
         }
 
-        internal static void RegisterTemplateSongForTest(
-            MusicID customMusicId,
-            MusicID templateMusicId,
-            string templateTitle)
+        /// <summary>커스텀 곡이 자리를 빌린 원본 곡을 기억합니다.</summary>
+        internal static void RememberTemplateSong(MusicID customMusicId, MusicID templateMusicId, string templateTitle)
         {
             TemplateSongs[customMusicId] = new TemplateSong
             {

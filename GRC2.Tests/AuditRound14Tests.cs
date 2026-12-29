@@ -163,7 +163,7 @@ namespace GRC2.Tests
 
                 var registerAlbum = typeof(AlbumManager).GetMethod("RegisterMusicIDToAlbum", BindingFlags.Public | BindingFlags.Static);
                 var selectAlbum = typeof(AlbumManager).GetMethod("SelectAlbumByMusicID", BindingFlags.Public | BindingFlags.Static);
-                var registerTemplate = typeof(MusicScrollViewHooks).GetMethod("RegisterTemplateSongForTest", BindingFlags.NonPublic | BindingFlags.Static);
+                var registerTemplate = typeof(MusicScrollViewHooks).GetMethod("RememberTemplateSong", BindingFlags.NonPublic | BindingFlags.Static);
                 var registerTitle = typeof(AlbumManager).GetMethod("RegisterOriginalTitle", BindingFlags.Public | BindingFlags.Static);
 
                 registerAlbum.Invoke(null, new[] { idA, albumA });
