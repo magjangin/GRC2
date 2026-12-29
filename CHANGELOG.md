@@ -4,7 +4,9 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
-## [Unreleased]
+## [0.15.6] - 2026-12-29
+
+지금 곡의 노트와 플레이 동작은 그대로입니다. 분기 표기를 조금 더 너그럽게 읽고, 코드 구조를 정리했습니다.
 
 ### 변경
 - **분기 처리 파일을 여덟 모드 공용으로 맞춤 (`GRC2/Parsers/BmsControlFlow.cs`):** `#END IF` 표기를 받고, 안쪽 `#RANDOM`이 `#ENDRANDOM` 없이 끝나도 바깥 분기 값이 유지됩니다. 다른 모드 일곱 곳도 이제 같은 파일을 씁니다.
@@ -14,6 +16,9 @@
 ### 리팩토링
 - 한 덩어리로 길던 시작 점검(`GameCompatibility.Report.cs`)을 항목별 함수로, 곡 폴더 스캔(`AlbumManager.Scanning.cs`)을 단계별 함수로 나눴습니다. 로그 문구와 보고서 내용은 같습니다.
 - 템플릿 곡을 기억하는 코드 두 벌을 `RememberTemplateSong` 하나로 합쳤습니다(`MusicScrollViewHooks.cs`).
+
+### 검증
+- **게임에서 확인(2026-12-29):** 시험 곡을 직접 치는 자동 점검 PASS(노트 81개, 시각 오차 최대 0.016ms, 놓침 0). 네 번 돌려 처음 한 번은 노트 7개를 놓쳤고 이어서 세 번은 놓침이 없었습니다. 시험 곡과 실제 곡 5개의 채보 값은 v0.15.5와 1바이트까지 같습니다.
 
 ## [0.15.5] - 2026-12-27
 
