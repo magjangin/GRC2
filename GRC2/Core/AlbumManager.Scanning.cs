@@ -41,40 +41,11 @@ namespace GRC2.Core
                 bool sameRoot = !string.IsNullOrEmpty(_hwaRootPath) &&
                     !string.IsNullOrEmpty(hwaFolderPath) &&
                     string.Equals(_hwaRootPath, hwaFolderPath, StringComparison.OrdinalIgnoreCase);
-
                 if (sameRoot)
-                {
-                    foreach (var kvp in _musicIdToAlbumMap)
-                    {
-                        if (kvp.Value != null && !string.IsNullOrEmpty(kvp.Value.AlbumFolderPath))
-                        {
-                            string key = GetAlbumKey(kvp.Value.AlbumFolderPath, _hwaRootPath);
-                            previousIdsByKey[key] = kvp.Key;
-                        }
-                    }
+                    previousSelectedKey = RememberMusicIds(previousIdsByKey);
 
-                    if (_currentAlbum != null && !string.IsNullOrEmpty(_currentAlbum.AlbumFolderPath))
-                        previousSelectedKey = GetAlbumKey(_currentAlbum.AlbumFolderPath, _hwaRootPath);
-                }
-
-                _albums.Clear();
-                AlbumsVersion++;
-                _currentAlbum = null;
-                _musicIdToAlbumMap.Clear();
-                _musicIdToOriginalTitleMap.Clear();
-                _artistIdToFirstSong.Clear();
-                _allOriginalTitles.Clear();
-                _albumToMusicId.Clear();
-
+                ResetScanState(hwaFolderPath, keepCache: sameRoot);
                 SafeLogMsg("[AlbumManager] 앨범 폴더 스캔 시작");
-
-                _hwaRootPath = hwaFolderPath;
-                _lastReusedFolders.Clear();
-                _lastNestedSongFolders.Clear();
-                _lastUnsupportedWarnings.Clear();
-                LastScanCounts = (0, 0);
-                if (!sameRoot)
-                    _scanCache.Clear();
                 if (!Directory.Exists(hwaFolderPath))
                 {
                     _scanCache.Clear();
@@ -102,19 +73,7 @@ namespace GRC2.Core
                     {
                         string[] knownFileNames = null;
                         folderFileNames?.TryGetValue(albumKey, out knownFileNames);
-                        albumInfo = ScanAlbumFolder(albumFolder, knownFileNames);
-                        if (albumInfo != null)
-                        {
-                            WarnIfUnsupportedFiles(albumFolder, albumInfo);
-                        }
-                        else if (!string.Equals(albumKey, RootAlbumKey, StringComparison.Ordinal))
-                        {
-                            // 곡이 아닌 폴더: 한 겹 아래에 곡이 있거나(G6) 읽지 않는 형식만 있는지(G7) 알립니다. 드문 경로라 파일을 다시 셉니다.
-                            WarnIfSongFilesAreNested(albumFolder);
-                            var probe = new AlbumInfo { AlbumFolderPath = albumFolder };
-                            if (TryPopulateAlbumFiles(probe, knownFileNames))
-                                WarnIfUnsupportedFiles(albumFolder, probe);
-                        }
+                        albumInfo = ReadAlbumFolder(albumFolder, albumKey, knownFileNames);
                         if (hasSignature)
                             _scanCache[albumKey] = (signature, albumInfo);
                         else
@@ -124,43 +83,96 @@ namespace GRC2.Core
                     RegisterAlbumInfo(albumKey, albumInfo);
                 }
 
-                // 사라진 폴더의 결과는 버립니다(같은 이름으로 다시 생기면 새로 읽음).
-                if (_scanCache.Count > seenKeys.Count)
-                {
-                    var stale = new List<string>();
-                    foreach (var key in _scanCache.Keys)
-                    {
-                        if (!seenKeys.Contains(key))
-                            stale.Add(key);
-                    }
-                    for (int i = 0; i < stale.Count; i++)
-                        _scanCache.Remove(stale[i]);
-                }
-
+                ForgetMissingFolders(seenKeys);
                 LastScanCounts = (rescanned, reused);
                 if (reused > 0)
                     SafeLogMsg($"[AlbumManager] 폴더 {rescanned + reused}개 중 바뀐 {rescanned}개만 다시 읽었습니다(나머지 {reused}개는 이전 결과).");
 
-                foreach (var kvp in previousIdsByKey)
-                {
-                    if (_albums.TryGetValue(kvp.Key, out var rescannedAlbum))
-                        RegisterMusicIDToAlbum(kvp.Value, rescannedAlbum);
-                }
-
-                if (!string.IsNullOrEmpty(previousSelectedKey) &&
-                    _albums.TryGetValue(previousSelectedKey, out var previousAlbum))
-                {
-                    SelectAlbum(previousAlbum.AlbumFolderPath);
-                }
-                else
-                {
-                    SelectDefaultAlbum();
-                }
+                RestoreMusicIds(previousIdsByKey, previousSelectedKey);
             }
             catch (Exception ex)
             {
                 SafeLogError($"[AlbumManager] 앨범 스캔 오류: {ex.Message}", ex);
                 SafeLogError(ex.StackTrace);
+            }
+        }
+
+        /// <summary>지금 등록된 (앨범 키 -> MusicID)를 <paramref name="idsByKey"/>에 담고, 선택된 앨범의 키(없으면 null)를 돌려줍니다.</summary>
+        private static string RememberMusicIds(Dictionary<string, MusicID> idsByKey)
+        {
+            foreach (var kvp in _musicIdToAlbumMap)
+            {
+                if (kvp.Value != null && !string.IsNullOrEmpty(kvp.Value.AlbumFolderPath))
+                    idsByKey[GetAlbumKey(kvp.Value.AlbumFolderPath, _hwaRootPath)] = kvp.Key;
+            }
+
+            return _currentAlbum != null && !string.IsNullOrEmpty(_currentAlbum.AlbumFolderPath)
+                ? GetAlbumKey(_currentAlbum.AlbumFolderPath, _hwaRootPath)
+                : null;
+        }
+
+        private static void RestoreMusicIds(Dictionary<string, MusicID> idsByKey, string selectedKey)
+        {
+            foreach (var kvp in idsByKey)
+            {
+                if (_albums.TryGetValue(kvp.Key, out var rescannedAlbum))
+                    RegisterMusicIDToAlbum(kvp.Value, rescannedAlbum);
+            }
+
+            if (!string.IsNullOrEmpty(selectedKey) && _albums.TryGetValue(selectedKey, out var selectedAlbum))
+                SelectAlbum(selectedAlbum.AlbumFolderPath);
+            else
+                SelectDefaultAlbum();
+        }
+
+        private static void ResetScanState(string hwaFolderPath, bool keepCache)
+        {
+            _albums.Clear();
+            AlbumsVersion++;
+            _currentAlbum = null;
+            _musicIdToAlbumMap.Clear();
+            _musicIdToOriginalTitleMap.Clear();
+            _artistIdToFirstSong.Clear();
+            _allOriginalTitles.Clear();
+            _albumToMusicId.Clear();
+
+            _hwaRootPath = hwaFolderPath;
+            _lastReusedFolders.Clear();
+            _lastNestedSongFolders.Clear();
+            _lastUnsupportedWarnings.Clear();
+            LastScanCounts = (0, 0);
+            if (!keepCache)
+                _scanCache.Clear();
+        }
+
+        /// <summary>폴더 하나를 읽고, 읽지 못하는 파일이나 잘못 놓인 곡이 있으면 알립니다. 곡이 아니면 null.</summary>
+        private static AlbumInfo ReadAlbumFolder(string albumFolder, string albumKey, string[] knownFileNames)
+        {
+            var albumInfo = ScanAlbumFolder(albumFolder, knownFileNames);
+            if (albumInfo != null)
+            {
+                WarnIfUnsupportedFiles(albumFolder, albumInfo);
+            }
+            else if (!string.Equals(albumKey, RootAlbumKey, StringComparison.Ordinal))
+            {
+                // 곡이 아닌 폴더: 한 겹 아래에 곡이 있거나(G6) 읽지 않는 형식만 있는지(G7) 알립니다. 드문 경로라 파일을 다시 셉니다.
+                WarnIfSongFilesAreNested(albumFolder);
+                var probe = new AlbumInfo { AlbumFolderPath = albumFolder };
+                if (TryPopulateAlbumFiles(probe, knownFileNames))
+                    WarnIfUnsupportedFiles(albumFolder, probe);
+            }
+            return albumInfo;
+        }
+
+        /// <summary>사라진 폴더의 결과는 버립니다(같은 이름으로 다시 생기면 새로 읽음).</summary>
+        private static void ForgetMissingFolders(HashSet<string> seenKeys)
+        {
+            if (_scanCache.Count <= seenKeys.Count)
+                return;
+            foreach (var key in new List<string>(_scanCache.Keys))
+            {
+                if (!seenKeys.Contains(key))
+                    _scanCache.Remove(key);
             }
         }
 

@@ -34,163 +34,24 @@ namespace GRC2.Core
             try { report.ModVersion = ToThreePartVersion(typeof(GameCompatibility).Assembly.GetName().Version); }
             catch { /* 버전 없이 계속 */ }
 
-            void Problem(bool error, string message)
-            {
-                if (error)
-                    MelonLogger.Error(message);
-                else
-                    MelonLogger.Warning(message);
-                report.AddProblem(message);
-            }
+            var checks = new StartupChecks(report, gameFolder);
+            checks.Run("훅 실패 목록", checks.CheckHooks);
+            checks.Run("패치된 메서드 수", checks.CheckPatchedMethods);
+            checks.Run("Steam Build ID", checks.CheckBuildId);
+            checks.Run("MelonLoader/Unity 버전", checks.CheckRuntimeVersions);
+            checks.Run("어셈블리 MVID", checks.CheckAssembly);
+            checks.Run("필드 계약", checks.CheckFields);
+            checks.Run("상수 계약", checks.CheckConstants);
+            checks.Run("커스텀 MusicID 시작 번호", checks.CheckCustomMusicIdStart);
+            checks.Run("씬 이름", checks.CheckScenes);
+            // 코드로 직접 쓴 게임 멤버(필드 계약 밖)가 아직 있는지(2026-11-29, R12).
+            checks.Run("모드 참조", () => LogModReferenceScan(report));
+            LogSummary(report);
+            AdoptReport(report, r => WriteReportFile(r, gameFolder));
+        }
 
-            void RunStep(string label, Action step)
-            {
-                try { step(); }
-                catch (Exception ex)
-                {
-                    Problem(false, $"[호환성] {label} 점검 중 예외(무시하고 계속): {ex.Message}");
-                }
-            }
-
-            RunStep("훅 실패 목록", () =>
-            {
-                foreach (var failure in _hookFailures)
-                    Problem(true, $"[호환성] 훅 적용 실패: {failure} - 이 기능이 꺼졌습니다(대상 메서드 이름·시그니처 변경 의심, HOOK_MAP.md).");
-                foreach (var note in _hookNotes)
-                {
-                    MelonLogger.Warning($"[호환성] {note}.");
-                    report.AddNote(note);
-                }
-            });
-
-            RunStep("패치된 메서드 수", () =>
-            {
-                report.PatchedMethods = PatchedMethodCount;
-                report.SetPatchedMethodNames(_patchedMethodNames);
-                // 이름 목록이 있으면 빠진 훅을 이름으로 적습니다(R29). 목록을 못 얻은 경우에만 예전 개수 문구를 씁니다.
-                string missingNames = _patchedMethodNames.Count > 0
-                    ? DescribeMissingPatchedMethods(FindMissingPatchedMethods(ExpectedPatchedMethods, _patchedMethodNames))
-                    : null;
-                string shortfall = DescribePatchedMethodShortfall(PatchedMethodCount, ExpectedPatchedMethodCount);
-                if (missingNames != null)
-                    Problem(true, missingNames);
-                else if (shortfall != null)
-                    Problem(true, shortfall);
-                else if (PatchedMethodCount.HasValue && PatchedMethodCount.Value > ExpectedPatchedMethodCount)
-                    report.AddNote($"패치된 게임 메서드 {PatchedMethodCount.Value}개(검증 {ExpectedPatchedMethodCount}개보다 많음 - 훅을 새로 넣고 기대값을 고치지 않았을 수 있음)");
-            });
-
-            RunStep("Steam Build ID", () =>
-            {
-                var buildId = SteamBuildInfo.ReadInstalledBuildId(gameFolder);
-                report.BuildId = buildId;
-                if (buildId == null)
-                {
-                    MelonLogger.Msg("[호환성] Steam Build ID를 읽지 못했습니다(비 Steam 설치이거나 .acf 없음). 어셈블리 MVID로만 점검합니다.");
-                    report.AddNote("Steam Build ID를 읽지 못함(비 Steam 설치이거나 .acf 없음) - MVID로만 점검");
-                }
-                else if (buildId != TestedBuildId)
-                {
-                    Problem(false, $"[호환성] 게임이 업데이트되었을 수 있습니다: 설치 Build ID {buildId} (검증 {TestedBuildId}).");
-                }
-                else
-                {
-                    MelonLogger.Msg($"[호환성] Steam Build ID {buildId} - 검증된 빌드와 같습니다.");
-                }
-            });
-
-            RunStep("MelonLoader/Unity 버전", () =>
-            {
-                // 게임 파일이 그대로여도 MelonLoader·Unity가 바뀌면 훅·TMP·영상 동작이 달라질 수 있습니다(2026-11-24).
-                string melonVersion = RuntimeMelonLoaderVersion();
-                report.MelonLoaderVersion = melonVersion;
-                if (melonVersion != null && melonVersion != TestedMelonLoaderVersion)
-                    Problem(false, $"[호환성] MelonLoader {melonVersion}가 검증 버전 {TestedMelonLoaderVersion}과 다릅니다. 훅이 두 번 걸리거나 빠지는지 로그로 확인하세요.");
-
-                string unityVersion = UnityEngine.Application.unityVersion;
-                report.UnityVersion = unityVersion;
-                if (!string.IsNullOrEmpty(unityVersion) && unityVersion != TestedUnityVersion)
-                    Problem(false, $"[호환성] Unity {unityVersion}가 검증 버전 {TestedUnityVersion}과 다릅니다(게임 엔진 업데이트).");
-            });
-
-            RunStep("어셈블리 MVID", () =>
-            {
-                var gameAsm = FindGameAssembly();
-                if (gameAsm == null)
-                {
-                    Problem(false, "[호환성] Assembly-CSharp 어셈블리를 찾지 못해 MVID를 확인할 수 없습니다.");
-                    return;
-                }
-
-                var mvid = gameAsm.ManifestModule.ModuleVersionId.ToString();
-                report.Mvid = mvid;
-                if (string.Equals(mvid, TestedAssemblyMvid, StringComparison.OrdinalIgnoreCase))
-                    return;
-                Problem(false, $"[호환성] Assembly-CSharp가 검증본과 다릅니다: MVID {mvid} (검증 {TestedAssemblyMvid}).");
-
-                // 훅은 걸렸는데 게임 쪽 내용이 바뀐 메서드(R47). 검증 빌드에서는 비교하지 않으므로 평소 시작 시간에는 영향이 없습니다.
-                var changed = Helpers.MethodFingerprint.FindChanged(_patchedMethods, Helpers.HookedMethodBodies.Tested);
-                if (changed.Count > 0)
-                {
-                    Problem(false, $"[호환성] 훅은 걸렸지만 게임 쪽 내용이 바뀐 메서드 {changed.Count}개: {string.Join(", ", changed)}. 이 훅의 기능부터 확인하세요(HOOK_MAP.md).");
-                }
-                else if (_patchedMethods.Count > 0)
-                {
-                    string same = $"훅을 건 게임 메서드 {_patchedMethods.Count}개의 내용은 검증 빌드와 같습니다";
-                    MelonLogger.Msg($"[호환성] {same}.");
-                    report.AddNote(same);
-                }
-            });
-
-            RunStep("필드 계약", () =>
-            {
-                report.FieldCount = FieldContracts.Length;
-                foreach (var message in FindBrokenFieldContracts())
-                    Problem(true, $"[호환성] 게임 필드 불일치: {message}");
-            });
-
-            RunStep("상수 계약", () =>
-            {
-                report.ConstantCount = ConstantContracts.Length;
-                foreach (var message in FindBrokenConstantContracts())
-                    Problem(true, $"[호환성] 게임 상수 불일치: {message}");
-            });
-
-            RunStep("커스텀 MusicID 시작 번호", () =>
-            {
-                // 커스텀 ID 시작 번호는 원본 곡 수에 따라 런타임에 정해집니다. 게임에 곡이 추가되면 모든 커스텀 곡 ID가 밀리고,
-                // 예전 커스텀 곡 기록(BlockSave=0)이 남은 세이브 칸을 새 원본 곡이 물려받습니다(알려진_문제 C4 남은 한계).
-                int customStart = CustomMusicIdRegistry.Start;
-                if (customStart != TestedCustomMusicIdStart)
-                {
-                    Problem(false, $"[호환성] 커스텀 MusicID 시작 번호가 {TestedCustomMusicIdStart} → {customStart}로 바뀌었습니다(원본 곡 추가). " +
-                        $"세이브 칸 {TestedCustomMusicIdStart}~{customStart - 1}에 예전 커스텀 곡 기록이 남아 있으면 새 원본 곡 기록처럼 보일 수 있습니다.");
-                }
-            });
-
-            RunStep("씬 이름", () =>
-            {
-                // 씬 이름은 분기 조건이라 바뀌면 BGM/BGA 주입·기록 차단·제목 치환이 조용히 꺼집니다(2026-11-25, R6).
-                report.SceneCount = GameSceneNames.ExactNames.Length + 1;
-                var buildScenes = ReadBuildSceneNames();
-                if (buildScenes.Count == 0)
-                {
-                    MelonLogger.Msg("[호환성] 빌드 설정의 씬 목록을 읽지 못해 씬 이름 점검을 건너뜁니다.");
-                    report.AddNote("빌드 설정의 씬 목록을 읽지 못해 씬 이름 점검을 건너뜀");
-                }
-                else
-                {
-                    foreach (var missing in GameSceneNames.FindMissing(buildScenes))
-                        Problem(true, $"[호환성] 게임 씬 '{missing}'이(가) 없습니다(이름 변경 의심). 이 씬에 걸린 분기가 꺼집니다. 현재 씬: {string.Join(", ", buildScenes)}");
-                }
-            });
-
-            RunStep("모드 참조", () =>
-            {
-                // 코드로 직접 쓴 게임 멤버(필드 계약 밖)가 아직 있는지(2026-11-29, R12).
-                LogModReferenceScan(report);
-            });
-
+        private static void LogSummary(CompatReport report)
+        {
             try
             {
                 if (report.ProblemCount == 0)
@@ -208,8 +69,170 @@ namespace GRC2.Core
             {
                 MelonLogger.Warning($"[호환성] 요약 로그 작성 중 예외(무시하고 계속): {ex.Message}");
             }
+        }
 
-            AdoptReport(report, r => WriteReportFile(r, gameFolder));
+        /// <summary>시작 점검 항목들. 한 항목이 예외로 실패해도 나머지는 계속합니다.</summary>
+        private sealed class StartupChecks
+        {
+            private readonly CompatReport _startup;
+            private readonly string _gameFolder;
+
+            public StartupChecks(CompatReport report, string gameFolder)
+            {
+                _startup = report;
+                _gameFolder = gameFolder;
+            }
+
+            public void Run(string label, Action check)
+            {
+                try { check(); }
+                catch (Exception ex)
+                {
+                    Problem(false, $"[호환성] {label} 점검 중 예외(무시하고 계속): {ex.Message}");
+                }
+            }
+
+            private void Problem(bool error, string message)
+            {
+                if (error)
+                    MelonLogger.Error(message);
+                else
+                    MelonLogger.Warning(message);
+                _startup.AddProblem(message);
+            }
+
+            public void CheckHooks()
+            {
+                foreach (var failure in _hookFailures)
+                    Problem(true, $"[호환성] 훅 적용 실패: {failure} - 이 기능이 꺼졌습니다(대상 메서드 이름·시그니처 변경 의심, HOOK_MAP.md).");
+                foreach (var note in _hookNotes)
+                {
+                    MelonLogger.Warning($"[호환성] {note}.");
+                    _startup.AddNote(note);
+                }
+            }
+
+            public void CheckPatchedMethods()
+            {
+                _startup.PatchedMethods = PatchedMethodCount;
+                _startup.SetPatchedMethodNames(_patchedMethodNames);
+                // 이름 목록이 있으면 빠진 훅을 이름으로 적습니다(R29). 목록을 못 얻은 경우에만 예전 개수 문구를 씁니다.
+                string missingNames = _patchedMethodNames.Count > 0
+                    ? DescribeMissingPatchedMethods(FindMissingPatchedMethods(ExpectedPatchedMethods, _patchedMethodNames))
+                    : null;
+                string shortfall = DescribePatchedMethodShortfall(PatchedMethodCount, ExpectedPatchedMethodCount);
+                if (missingNames != null)
+                    Problem(true, missingNames);
+                else if (shortfall != null)
+                    Problem(true, shortfall);
+                else if (PatchedMethodCount.HasValue && PatchedMethodCount.Value > ExpectedPatchedMethodCount)
+                    _startup.AddNote($"패치된 게임 메서드 {PatchedMethodCount.Value}개(검증 {ExpectedPatchedMethodCount}개보다 많음 - 훅을 새로 넣고 기대값을 고치지 않았을 수 있음)");
+            }
+
+            public void CheckBuildId()
+            {
+                var buildId = SteamBuildInfo.ReadInstalledBuildId(_gameFolder);
+                _startup.BuildId = buildId;
+                if (buildId == null)
+                {
+                    MelonLogger.Msg("[호환성] Steam Build ID를 읽지 못했습니다(비 Steam 설치이거나 .acf 없음). 어셈블리 MVID로만 점검합니다.");
+                    _startup.AddNote("Steam Build ID를 읽지 못함(비 Steam 설치이거나 .acf 없음) - MVID로만 점검");
+                }
+                else if (buildId != TestedBuildId)
+                {
+                    Problem(false, $"[호환성] 게임이 업데이트되었을 수 있습니다: 설치 Build ID {buildId} (검증 {TestedBuildId}).");
+                }
+                else
+                {
+                    MelonLogger.Msg($"[호환성] Steam Build ID {buildId} - 검증된 빌드와 같습니다.");
+                }
+            }
+
+            public void CheckRuntimeVersions()
+            {
+                // 게임 파일이 그대로여도 MelonLoader·Unity가 바뀌면 훅·TMP·영상 동작이 달라질 수 있습니다(2026-11-24).
+                string melonVersion = RuntimeMelonLoaderVersion();
+                _startup.MelonLoaderVersion = melonVersion;
+                if (melonVersion != null && melonVersion != TestedMelonLoaderVersion)
+                    Problem(false, $"[호환성] MelonLoader {melonVersion}가 검증 버전 {TestedMelonLoaderVersion}과 다릅니다. 훅이 두 번 걸리거나 빠지는지 로그로 확인하세요.");
+
+                string unityVersion = UnityEngine.Application.unityVersion;
+                _startup.UnityVersion = unityVersion;
+                if (!string.IsNullOrEmpty(unityVersion) && unityVersion != TestedUnityVersion)
+                    Problem(false, $"[호환성] Unity {unityVersion}가 검증 버전 {TestedUnityVersion}과 다릅니다(게임 엔진 업데이트).");
+            }
+
+            public void CheckAssembly()
+            {
+                var gameAsm = FindGameAssembly();
+                if (gameAsm == null)
+                {
+                    Problem(false, "[호환성] Assembly-CSharp 어셈블리를 찾지 못해 MVID를 확인할 수 없습니다.");
+                    return;
+                }
+
+                var mvid = gameAsm.ManifestModule.ModuleVersionId.ToString();
+                _startup.Mvid = mvid;
+                if (string.Equals(mvid, TestedAssemblyMvid, StringComparison.OrdinalIgnoreCase))
+                    return;
+                Problem(false, $"[호환성] Assembly-CSharp가 검증본과 다릅니다: MVID {mvid} (검증 {TestedAssemblyMvid}).");
+
+                // 훅은 걸렸는데 게임 쪽 내용이 바뀐 메서드(R47). 검증 빌드에서는 비교하지 않으므로 평소 시작 시간에는 영향이 없습니다.
+                var changed = Helpers.MethodFingerprint.FindChanged(_patchedMethods, Helpers.HookedMethodBodies.Tested);
+                if (changed.Count > 0)
+                {
+                    Problem(false, $"[호환성] 훅은 걸렸지만 게임 쪽 내용이 바뀐 메서드 {changed.Count}개: {string.Join(", ", changed)}. 이 훅의 기능부터 확인하세요(HOOK_MAP.md).");
+                }
+                else if (_patchedMethods.Count > 0)
+                {
+                    string same = $"훅을 건 게임 메서드 {_patchedMethods.Count}개의 내용은 검증 빌드와 같습니다";
+                    MelonLogger.Msg($"[호환성] {same}.");
+                    _startup.AddNote(same);
+                }
+            }
+
+            public void CheckFields()
+            {
+                _startup.FieldCount = FieldContracts.Length;
+                foreach (var message in FindBrokenFieldContracts())
+                    Problem(true, $"[호환성] 게임 필드 불일치: {message}");
+            }
+
+            public void CheckConstants()
+            {
+                _startup.ConstantCount = ConstantContracts.Length;
+                foreach (var message in FindBrokenConstantContracts())
+                    Problem(true, $"[호환성] 게임 상수 불일치: {message}");
+            }
+
+            public void CheckCustomMusicIdStart()
+            {
+                // 커스텀 ID 시작 번호는 원본 곡 수에 따라 런타임에 정해집니다. 게임에 곡이 추가되면 모든 커스텀 곡 ID가 밀리고,
+                // 예전 커스텀 곡 기록(BlockSave=0)이 남은 세이브 칸을 새 원본 곡이 물려받습니다(알려진_문제 C4 남은 한계).
+                int customStart = CustomMusicIdRegistry.Start;
+                if (customStart != TestedCustomMusicIdStart)
+                {
+                    Problem(false, $"[호환성] 커스텀 MusicID 시작 번호가 {TestedCustomMusicIdStart} → {customStart}로 바뀌었습니다(원본 곡 추가). " +
+                        $"세이브 칸 {TestedCustomMusicIdStart}~{customStart - 1}에 예전 커스텀 곡 기록이 남아 있으면 새 원본 곡 기록처럼 보일 수 있습니다.");
+                }
+            }
+
+            public void CheckScenes()
+            {
+                // 씬 이름은 분기 조건이라 바뀌면 BGM/BGA 주입·기록 차단·제목 치환이 조용히 꺼집니다(2026-11-25, R6).
+                _startup.SceneCount = GameSceneNames.ExactNames.Length + 1;
+                var buildScenes = ReadBuildSceneNames();
+                if (buildScenes.Count == 0)
+                {
+                    MelonLogger.Msg("[호환성] 빌드 설정의 씬 목록을 읽지 못해 씬 이름 점검을 건너뜁니다.");
+                    _startup.AddNote("빌드 설정의 씬 목록을 읽지 못해 씬 이름 점검을 건너뜀");
+                }
+                else
+                {
+                    foreach (var missing in GameSceneNames.FindMissing(buildScenes))
+                        Problem(true, $"[호환성] 게임 씬 '{missing}'이(가) 없습니다(이름 변경 의심). 이 씬에 걸린 분기가 꺼집니다. 현재 씬: {string.Join(", ", buildScenes)}");
+                }
+            }
         }
 
         /// <summary>

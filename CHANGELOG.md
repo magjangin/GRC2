@@ -11,6 +11,10 @@
 - 쓰지 않는 함수 `RecordPatchedMethodCount`를 지웠습니다(`GRC2/Core/GameCompatibility.Contracts.cs`).
 - 쓰지 않는 인자와 겹친 코드 세 곳을 정리했습니다(`FairyNoteProcessor`, `ModReferenceScanner`, `tools/CsSymbolTool`). 게임 안 동작은 같습니다.
 
+### 리팩토링
+- 한 덩어리로 길던 시작 점검(`GameCompatibility.Report.cs`)을 항목별 함수로, 곡 폴더 스캔(`AlbumManager.Scanning.cs`)을 단계별 함수로 나눴습니다. 로그 문구와 보고서 내용은 같습니다.
+- 템플릿 곡을 기억하는 코드 두 벌을 `RememberTemplateSong` 하나로 합쳤습니다(`MusicScrollViewHooks.cs`).
+
 ## [0.15.5] - 2026-12-27
 
 ### 수정
