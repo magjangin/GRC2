@@ -172,7 +172,7 @@ namespace GRC2.Tests
         {
             var timeline = new BpmTimeline(0.5f, Array.Empty<BpmChange>());
             Assert.Equal(0f, timeline.ToSeconds(float.NaN));
-            Assert.Equal(BmsParser.CalculateTime(float.NaN, 120f, 0.5f, new List<BpmChange>()), timeline.ToSeconds(float.NaN));
+            Assert.Equal(BmsParser.CalculateTime(float.NaN, 0.5f, new List<BpmChange>()), timeline.ToSeconds(float.NaN));
         }
 
         [Fact]

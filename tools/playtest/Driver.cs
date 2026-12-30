@@ -19,7 +19,7 @@ namespace Playtest
     /// <summary>
     /// 타이틀 → 메인 메뉴 → 곡 선택 → 시험 곡 → 결과 화면까지 스스로 넘어갑니다. 노트는 자동 재생이 아니라 게임의 입력 함수로 직접 치고,
     /// 일부러 앞 절반은 늦게(+20ms), 뒤 절반은 빠르게(-20ms) 쳐서 판정바까지 확인합니다.
-    /// 판정된 노트는 UserData\playtest-notes.txt에 "시각(초) 판정" 줄로 남깁니다. 저장 파일에는 아무것도 쓰지 않습니다.
+    /// 판정된 노트는 UserData\playtest-notes.txt에 "시각(초) 판정" 줄로 남기고, 놓침의 원인을 가리도록 "친 때(ms, 노트 기준) 그 프레임의 길이(ms)"를 덧붙입니다. 저장 파일에는 아무것도 쓰지 않습니다.
     /// </summary>
     public class Driver : MelonMod
     {
@@ -27,8 +27,10 @@ namespace Playtest
         private const float Lean = 0.02f, SampleRate = 48000f;
         private static readonly List<string> Notes = new List<string>();
         private static string _scene = "";
-        private static float _enteredAt, _nextTick, _middle = -1f;
-        private static int _step;
+        private static float _enteredAt, _nextTick, _middle = -1f, _lastReal;
+        private static int _step, _lastSample;
+        /// <summary>지금 치는 노트의 "친 때 프레임 길이"(ms). 치지 않았는데 판정되면(게임이 놓침 처리) NaN으로 남습니다.</summary>
+        private static string _press = "NaN NaN";
         private static MusicID _music;
         private static cFairyModeNotesManager _play;
         private static Traverse _created;
@@ -135,12 +137,22 @@ namespace Playtest
                 _middle = times.Max() / 2f;
             }
             int now = _play.getCurrentJudgeSample();
+            float frame = (now - _lastSample) * 1000f / SampleRate;
+            // 게임이 통째로 멈춘 때를 로그에 남깁니다. 멈춘 사이 지나간 노트는 칠 수 없습니다.
+            // Time.unscaledDeltaTime은 멈춘 다음 프레임에야 긴 값이 나오므로 실제 시계로 잽니다.
+            float real = Time.realtimeSinceStartup;
+            if (_lastReal > 0f && (real - _lastReal) * 1000f > 40f)
+                MelonLogger.Msg(string.Format(CultureInfo.InvariantCulture, "[playtest] 멈춤 {0:F3} {1:F0}", _lastSample / SampleRate, (real - _lastReal) * 1000f));
+            _lastReal = real;
+            _lastSample = now;
             foreach (var note in notes)
             {
                 if (note == null || note.isJudged || note.isRemoved || note.noteCreateData == null || note.noteCreateData.noteTypeID != NoteTypeId.Touch) continue;
                 float at = note.noteCreateData.perfectSample, lean = (at < _middle ? Lean : -Lean) * SampleRate;
                 if (now < at + lean || now > at + 0.1f * SampleRate) continue;
+                _press = string.Format(CultureInfo.InvariantCulture, "{0:F1} {1:F1}", (now - at) * 1000f / SampleRate, frame);
                 Traverse.Create(_play).Method("commonControllerTouchInputStart", note.noteCreateData.laneLeftRightID, 0).GetValue();
+                _press = "NaN NaN";
             }
         }
 
@@ -153,7 +165,7 @@ namespace Playtest
                 var created = __instance.getCreateParam();
                 var data = created?.createData;
                 if (data != null && _play != null && created.noteManager == _play)
-                    Notes.Add(string.Format(CultureInfo.InvariantCulture, "{0:R} {1}", data.perfectSample / (double)SampleRate, (int)judgeParam.judgeType));
+                    Notes.Add(string.Format(CultureInfo.InvariantCulture, "{0:R} {1} {2}", data.perfectSample / (double)SampleRate, (int)judgeParam.judgeType, _press));
             }
         }
 

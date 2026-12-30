@@ -98,7 +98,7 @@ function Get-TestedValue([string]$name) {
     return [regex]::Match($compatText, $name + '\s*=\s*"([^"]+)"').Groups[1].Value
 }
 $testedMelon = Get-TestedValue 'TestedMelonLoaderVersion'
-if ([string]::IsNullOrWhiteSpace($testedMelon)) { $testedMelon = '0.7.3' }
+if ([string]::IsNullOrWhiteSpace($testedMelon)) { $testedMelon = '0.7.5' }
 # 릴리즈마다 어떤 게임 빌드에서 검증했는지 남깁니다. 게임이 업데이트됐을 때 사용자가 이 DLL이 새 빌드용인지 알 수 있습니다(R26).
 $testedBuild = Get-TestedValue 'TestedBuildId'
 $testedMvid = Get-TestedValue 'TestedAssemblyMvid'

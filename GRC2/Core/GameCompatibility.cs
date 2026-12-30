@@ -27,7 +27,14 @@ namespace GRC2.Core
         /// 마지막으로 검증한 MelonLoader 버전(주.부.수). 게임이 그대로여도 MelonLoader를 올리면 Harmony 동작
         /// (예: <c>HarmonyDontPatchAll</c>, 자동 패치 규칙)과 Unity 바인딩이 바뀔 수 있어 따로 봅니다(2026-11-24).
         /// </summary>
-        public const string TestedMelonLoaderVersion = "0.7.3";
+        public const string TestedMelonLoaderVersion = "0.7.5";
+
+        /// <summary>그 앞에 검증한 MelonLoader 버전. 아직 이 버전을 쓰는 사람에게 틀린 경고를 띄우지 않습니다(2026-12-30).</summary>
+        public const string PreviousTestedMelonLoaderVersion = "0.7.3";
+
+        /// <summary>검증한 MelonLoader 버전인지 봅니다. 읽지 못했으면(null) 판단하지 않습니다.</summary>
+        public static bool IsTestedMelonLoader(string version) =>
+            version == null || version == TestedMelonLoaderVersion || version == PreviousTestedMelonLoaderVersion;
 
         /// <summary>마지막으로 검증한 Unity 엔진 버전(<c>Application.unityVersion</c>). 바뀌면 TMP·VideoPlayer·오디오 동작이 달라질 수 있습니다.</summary>
         public const string TestedUnityVersion = "2021.3.31f1";
