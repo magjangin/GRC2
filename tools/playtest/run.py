@@ -119,8 +119,8 @@ def main():
         print(f'  게임이 멈춤: {s:.3f}초부터 {ms:.0f}ms')
     worst = max(abs(g[0] - e) * 1000 for g, e in zip(got, expected))
     missed = [g for g in got if g[1] > WORST_JUDGE]
-    # 곡 앞(첫 노트 직전)에는 공식 곡도 70ms쯤 멈추고, 오랜만에 켠 첫 판은 더 길어지는지 그 사이 노트가 지나가곤 한다. 이때는 한 번 더 돌린다.
-    # 멈춘 적이 없는데 치기 전에 지나갔거나, 제때 쳤는데 놓쳤으면 모드를 볼 것.
+    # 플레이 중 멈춤이 찍히면 모드부터 볼 것. 공식 곡에서도 멈춘다고 게임 탓이 아니다(판정바는 공식 곡에도 뜬다).
+    # 0.15.7까지 첫 판정 때 70ms쯤 멈춘 것은 판정 라벨의 글꼴을 그때 처음 읽어서였다(GameHud.WarmUpLabel).
     for at, judge, pressed, frame in missed:
         print(f'  놓침 {at:.3f}초 판정 {int(judge)}: ' + ('치기 전에 지나감' if pressed != pressed else f'{pressed:+.1f}ms에 침, 그 프레임 길이 {frame:.1f}ms'))
     print(f'{"PASS" if worst <= MAX_ERROR_MS and not missed else "FAIL"} 노트 {len(got)}개, 시각 오차 최대 {worst:.3f}ms, 놓친 노트 {len(missed)}개')
