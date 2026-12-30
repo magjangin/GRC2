@@ -27,7 +27,7 @@ namespace Playtest
         private const float Lean = 0.02f, SampleRate = 48000f;
         private static readonly List<string> Notes = new List<string>();
         private static string _scene = "";
-        private static float _enteredAt, _nextTick, _middle = -1f;
+        private static float _enteredAt, _nextTick, _middle = -1f, _lastReal;
         private static int _step, _lastSample;
         /// <summary>지금 치는 노트의 "친 때 프레임 길이"(ms). 치지 않았는데 판정되면(게임이 놓침 처리) NaN으로 남습니다.</summary>
         private static string _press = "NaN NaN";
@@ -138,6 +138,12 @@ namespace Playtest
             }
             int now = _play.getCurrentJudgeSample();
             float frame = (now - _lastSample) * 1000f / SampleRate;
+            // 게임이 통째로 멈춘 때를 로그에 남깁니다. 멈춘 사이 지나간 노트는 칠 수 없습니다.
+            // Time.unscaledDeltaTime은 멈춘 다음 프레임에야 긴 값이 나오므로 실제 시계로 잽니다.
+            float real = Time.realtimeSinceStartup;
+            if (_lastReal > 0f && (real - _lastReal) * 1000f > 40f)
+                MelonLogger.Msg(string.Format(CultureInfo.InvariantCulture, "[playtest] 멈춤 {0:F3} {1:F0}", _lastSample / SampleRate, (real - _lastReal) * 1000f));
+            _lastReal = real;
             _lastSample = now;
             foreach (var note in notes)
             {
