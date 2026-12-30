@@ -119,71 +119,70 @@ namespace GRC2.Helpers
                 if (!isPatch)
                     continue;
 
-                string reason = null;
                 var outermost = Outermost(type);
-                var visited = new HashSet<int>();
-                var queue = new Queue<int>();
-                if (typesByOutermost.TryGetValue(outermost, out var groupTypes))
-                {
-                    foreach (var t in groupTypes)
-                    {
-                        if (!IsSameOrNested(t, type))
-                            continue;
-                        if (reason == null && ctx.BrokenTypes.TryGetValue(t, out var typeProblem))
-                            reason = typeProblem;
-                        if (ctx.MethodsByType.TryGetValue(t, out var methods))
-                        {
-                            foreach (var m in methods)
-                            {
-                                if (visited.Add(m.MetadataToken))
-                                    queue.Enqueue(m.MetadataToken);
-                            }
-                        }
-                    }
-                }
-
-                while (queue.Count > 0 && reason == null)
-                {
-                    int token = queue.Dequeue();
-                    if (ctx.BrokenMethods.TryGetValue(token, out var problem))
-                    {
-                        ctx.MethodsByToken.TryGetValue(token, out var brokenMethod);
-                        reason = (brokenMethod == null ? "" : $"{ctx.DeclaringTypes[token].Name}.{brokenMethod.Name}: ") + problem;
-                        break;
-                    }
-
-                    if (!ctx.Callees.TryGetValue(token, out var callees))
-                        continue;
-                    foreach (var callee in callees)
-                    {
-                        if (!ctx.DeclaringTypes.TryGetValue(callee, out var calleeType))
-                        {
-                            string missingReason = TryGetBrokenCalleeReason(ctx, callee, outermost);
-                            if (missingReason != null)
-                            {
-                                reason = missingReason;
-                                break;
-                            }
-                            continue;
-                        }
-
-                        if (Outermost(calleeType) != outermost)
-                            continue;
-
-                        if (TryGetBrokenHierarchyReason(ctx, calleeType, outermost, out var hierarchyReason))
-                        {
-                            reason = hierarchyReason;
-                            break;
-                        }
-
-                        if (visited.Add(callee))
-                            queue.Enqueue(callee);
-                    }
-                }
-
+                var ownTypes = typesByOutermost[outermost].FindAll(t => IsSameOrNested(t, type));
+                string reason = FindBrokenType(ctx, ownTypes) ?? FindBrokenReachableMethod(ctx, ownTypes, outermost);
                 if (reason != null)
                     ctx.Result.BlockedPatchTypes[type] = reason;
             }
+        }
+
+        private static string FindBrokenType(Context ctx, List<Type> ownTypes)
+        {
+            foreach (var t in ownTypes)
+            {
+                if (ctx.BrokenTypes.TryGetValue(t, out var problem))
+                    return problem;
+            }
+            return null;
+        }
+
+        /// <summary>패치 클래스의 메서드에서 시작해 같은 최상위 클래스 안의 호출을 따라가며(너비 우선) 처음 만난 확정 실패를 돌려줍니다.</summary>
+        private static string FindBrokenReachableMethod(Context ctx, List<Type> ownTypes, Type outermost)
+        {
+            var visited = new HashSet<int>();
+            var queue = new Queue<int>();
+            foreach (var t in ownTypes)
+            {
+                if (!ctx.MethodsByType.TryGetValue(t, out var methods))
+                    continue;
+                foreach (var m in methods)
+                {
+                    if (visited.Add(m.MetadataToken))
+                        queue.Enqueue(m.MetadataToken);
+                }
+            }
+
+            while (queue.Count > 0)
+            {
+                int token = queue.Dequeue();
+                if (ctx.BrokenMethods.TryGetValue(token, out var problem))
+                {
+                    ctx.MethodsByToken.TryGetValue(token, out var brokenMethod);
+                    return (brokenMethod == null ? "" : $"{ctx.DeclaringTypes[token].Name}.{brokenMethod.Name}: ") + problem;
+                }
+
+                if (!ctx.Callees.TryGetValue(token, out var callees))
+                    continue;
+                foreach (var callee in callees)
+                {
+                    if (!ctx.DeclaringTypes.TryGetValue(callee, out var calleeType))
+                    {
+                        string missingReason = TryGetBrokenCalleeReason(ctx, callee, outermost);
+                        if (missingReason != null)
+                            return missingReason;
+                        continue;
+                    }
+
+                    if (Outermost(calleeType) != outermost)
+                        continue;
+                    if (TryGetBrokenHierarchyReason(ctx, calleeType, outermost, out var hierarchyReason))
+                        return hierarchyReason;
+                    if (visited.Add(callee))
+                        queue.Enqueue(callee);
+                }
+            }
+            return null;
         }
 
         private static string TryGetBrokenCalleeReason(Context ctx, int calleeToken, Type outermost)

@@ -62,6 +62,17 @@ namespace GRC2.Tests
             Assert.Equal(expected, GameCompatibility.ToThreePartVersion(input == null ? null : new Version(input)));
         }
 
+        [Theory]
+        [InlineData("0.7.5", true)]
+        [InlineData("0.7.3", true)]
+        [InlineData(null, true)]
+        [InlineData("0.7.4", false)]
+        [InlineData("0.8.0", false)]
+        public void IsTestedMelonLoader_AcceptsOnlyVerifiedVersions(string version, bool expected)
+        {
+            Assert.Equal(expected, GameCompatibility.IsTestedMelonLoader(version));
+        }
+
         /// <summary>설치된 MelonLoader를 올리면 게임 파일이 그대로여도 여기서 먼저 알 수 있습니다(시작 점검과 같은 기준).</summary>
         [Fact]
         public void InstalledMelonLoader_MatchesTestedVersion()

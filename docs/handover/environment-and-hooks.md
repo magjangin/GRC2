@@ -32,7 +32,7 @@
 ## 2. 런타임 백엔드 및 디컴파일 경로
 
 - **GUNVOLT RECORDS Cychronicle:** Unity / **Mono** / Unity `2021.3.31f1` / x64 (실측)
-  - 설치된 MelonLoader: `0.7.3`. 폴더에 `net35`·`net6`가 같이 있고 이 게임(Mono)은 `net35`를 쓴다(2026-12-11 `Latest.log`의 `Runtime Type: net35`). 참조·리플렉션도 `MelonLoader\net35`의 DLL로 한다.
+  - 설치된 MelonLoader: `0.7.5`(2026-12-30 확인, 그 전은 `0.7.3`. 둘 다 검증 버전). 폴더에 `net35`·`net6`가 같이 있고 이 게임(Mono)은 `net35`를 쓴다(2026-12-11 `Latest.log`의 `Runtime Type: net35`). 참조·리플렉션도 `MelonLoader\net35`의 DLL로 한다.
   - 참조 어셈블리: `H:\GUNVOLT RECORDS Cychronicle hwa\GUNVOLT_RECORDS_Cychronicle_Data\Managed\`(독립 사본, 1절. 스팀 설치본과 같은 빌드)
 - 모드/앱 프로젝트 `GRC2\GRC2.csproj` 타깃 프레임워크: `net472` (SDK 스타일), `LangVersion` 10.0(보간 문자열 처리기용, [rationale.md](rationale.md) 참고)
 - 모드/앱 프로젝트 `GRC2.Tests\GRC2.Tests.csproj` 타깃 프레임워크: `net472` (SDK 스타일)

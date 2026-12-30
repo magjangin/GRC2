@@ -40,8 +40,8 @@ namespace GRC2.Tests
             };
 
             var timeline = new BpmTimeline(baseFreq, changes);
-            Assert.Equal(timeline.ToSeconds(4f), BmsParser.CalculateTime(4f, 120f, baseFreq, changes));
-            Assert.Equal(5.0f, BmsParser.CalculateTime(4f, 120f, baseFreq, changes), 5);
+            Assert.Equal(timeline.ToSeconds(4f), BmsParser.CalculateTime(4f, baseFreq, changes));
+            Assert.Equal(5.0f, BmsParser.CalculateTime(4f, baseFreq, changes), 5);
         }
 
         [Fact]
@@ -49,9 +49,9 @@ namespace GRC2.Tests
         {
             var changes = new List<BpmChange>();
             var timeline = new BpmTimeline(float.NaN, changes);
-            Assert.Equal(timeline.ToSeconds(1f), BmsParser.CalculateTime(1f, 0f, float.NaN, changes));
-            Assert.Equal(timeline.ToSeconds(1f), BmsParser.CalculateTime(1f, -120f, -0.5f, changes));
-            Assert.Equal(timeline.ToSeconds(1f), BmsParser.CalculateTime(1f, float.PositiveInfinity, float.PositiveInfinity, changes));
+            Assert.Equal(timeline.ToSeconds(1f), BmsParser.CalculateTime(1f, float.NaN, changes));
+            Assert.Equal(timeline.ToSeconds(1f), BmsParser.CalculateTime(1f, -0.5f, changes));
+            Assert.Equal(timeline.ToSeconds(1f), BmsParser.CalculateTime(1f, float.PositiveInfinity, changes));
         }
     }
 }

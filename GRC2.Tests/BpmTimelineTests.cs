@@ -17,7 +17,7 @@ namespace GRC2.Tests
 
             foreach (float tick in ticks)
             {
-                float expected = BmsParser.CalculateTime(tick, baseBpm, baseFreq, sorted);
+                float expected = BmsParser.CalculateTime(tick, baseFreq, sorted);
                 float actual = timeline.ToSeconds(tick);
                 // 덧셈 순서까지 같으므로 근사가 아니라 정확히 같아야 합니다.
                 Assert.True(BitConverter.ToInt32(BitConverter.GetBytes(expected), 0) == BitConverter.ToInt32(BitConverter.GetBytes(actual), 0),

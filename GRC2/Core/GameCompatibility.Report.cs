@@ -153,7 +153,7 @@ namespace GRC2.Core
                 // 게임 파일이 그대로여도 MelonLoader·Unity가 바뀌면 훅·TMP·영상 동작이 달라질 수 있습니다(2026-11-24).
                 string melonVersion = RuntimeMelonLoaderVersion();
                 _startup.MelonLoaderVersion = melonVersion;
-                if (melonVersion != null && melonVersion != TestedMelonLoaderVersion)
+                if (!IsTestedMelonLoader(melonVersion))
                     Problem(false, $"[호환성] MelonLoader {melonVersion}가 검증 버전 {TestedMelonLoaderVersion}과 다릅니다. 훅이 두 번 걸리거나 빠지는지 로그로 확인하세요.");
 
                 string unityVersion = UnityEngine.Application.unityVersion;

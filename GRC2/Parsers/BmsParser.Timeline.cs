@@ -229,7 +229,6 @@ namespace GRC2.Parsers
             int bpmIndexWidth = -1,
             int stopIndexWidth = -1)
         {
-            int currentMeasure = 0;
             if (bpmIndexWidth < 0)
                 bpmIndexWidth = DetectIndexWidth(lines, "#BPM");
             if (stopIndexWidth < 0)
@@ -242,63 +241,46 @@ namespace GRC2.Parsers
                 var trimmed = line.TrimStart();
                 if (trimmed.StartsWith("//", StringComparison.Ordinal) || !IsMeasureDataLine(trimmed))
                     continue;
-
                 // Measure 정의 (#XXXYY: ...)
-                if (TryReadMeasureHeader(trimmed, out int lineMeasure, out int channel))
-                {
-                    currentMeasure = lineMeasure;
-                    bool isBpmChannel = channel == 0x03 || channel == 0x08;
-                    bool isNoteChannel = BmsNoteDataParser.ChannelToLaneMap.ContainsKey(channel);
-                    if (!isBpmChannel && !isNoteChannel)
-                    {
-                        if (longNotes != null && BmsLongNoteChannels.IsLaneLongNoteChannel(channel))
-                        {
-                            string lnData = trimmed.Substring(MeasureHeaderLength).Trim();
-                            misaligned?.Check(currentMeasure, channel, lnData, noteValueWidth);
-                            float lnStartTick = TickOf(currentMeasure, 0f, measureLengths, measureStartTicks);
-                            float lnLength = measureLengths != null && measureLengths.TryGetValue(currentMeasure, out float lnLen) ? lnLen : 1.0f;
-                            longNotes.AddLine(channel, lnData, noteValueWidth, lnStartTick, lnLength);
-                        }
-                        else if (ignoredChannelNotes != null && BmsNoteDataParser.IsIgnoredPlayableChannel(channel))
-                        {
-                            ignoredChannelNotes.AddLine(channel, trimmed.Substring(MeasureHeaderLength), noteValueWidth);
-                        }
-                        else if (channel == 0x09)
-                        {
-                            // 정지 채널은 BmsStops가 읽습니다. 여기서는 길이만 봅니다.
-                            misaligned?.Check(currentMeasure, channel, trimmed.Substring(MeasureHeaderLength).Trim(), stopIndexWidth);
-                        }
-                        continue;
-                    }
+                if (!TryReadMeasureHeader(trimmed, out int measure, out int channel))
+                    continue;
 
-                    var data = trimmed.Substring(MeasureHeaderLength).Trim();
+                bool isBpmChannel = channel == 0x03 || channel == 0x08;
+                string rawData = trimmed.Substring(MeasureHeaderLength);
+                string data = rawData.Trim();
+                float startTick = measureStartTicks != null && measure >= 0 && measure < measureStartTicks.Length ? measureStartTicks[measure] : measure;
+                float length = measureLengths != null && measureLengths.TryGetValue(measure, out float len) ? len : 1.0f;
+
+                // BPM 변화 처리 (채널 03은 직접 BPM 값, 채널 08은 #BPMxx 인덱스. 04~07 BGA 채널은 건너뜁니다)
+                if (isBpmChannel)
+                {
                     // BPM 채널의 폭은 #WAV 폭과 따로입니다(H5): 03은 16진 2자리, 08은 #BPM 정의가 3자리일 때만 3자리(H5c).
                     int bpmValueWidth = channel == 0x08 ? bpmIndexWidth : BpmChannelValueWidth;
-                    misaligned?.Check(currentMeasure, channel, data, isBpmChannel ? bpmValueWidth : noteValueWidth);
-
-                    float startTick = (measureStartTicks != null && currentMeasure >= 0 && currentMeasure < measureStartTicks.Length)
-                        ? measureStartTicks[currentMeasure]
-                        : currentMeasure;
-                    float lengthMultiplier = (measureLengths != null && measureLengths.TryGetValue(currentMeasure, out float len))
-                        ? len
-                        : 1.0f;
-
-                    // BPM 변화 처리 (채널 03은 직접 BPM 값, 채널 08은 #BPMxx 인덱스. 04~07 BGA 채널은 건너뜁니다)
-                    if (isBpmChannel)
-                    {
-                        ProcessBpmChange(channel, data, currentMeasure, bpmIndexTable, bpmChanges, startTick, lengthMultiplier, bpmValueWidth);
-                    }
-                    else
-                    {
-                        // 노트 채널 처리 (11-12, 14-16, 18)
-                        var parsedNotes = BmsNoteDataParser.ParseNoteData(currentMeasure, channel, data, noteValueWidth, startTick, lengthMultiplier, unmappedNoteValues, lnObj);
-                        // ⚡ 파싱된 노트에 BaseBpm 설정 (매칭 시간 오차 범위 계산용)
-                        foreach (var note in parsedNotes)
-                        {
-                            note.BaseBpm = baseBpm;
-                        }
-                        notes.AddRange(parsedNotes);
-                    }
+                    misaligned?.Check(measure, channel, data, bpmValueWidth);
+                    ProcessBpmChange(channel, data, measure, bpmIndexTable, bpmChanges, startTick, length, bpmValueWidth);
+                }
+                else if (BmsNoteDataParser.ChannelToLaneMap.ContainsKey(channel))
+                {
+                    // 노트 채널 처리 (11-12, 14-16, 18)
+                    misaligned?.Check(measure, channel, data, noteValueWidth);
+                    var parsedNotes = BmsNoteDataParser.ParseNoteData(measure, channel, data, noteValueWidth, startTick, length, unmappedNoteValues, lnObj);
+                    foreach (var note in parsedNotes)
+                        note.BaseBpm = baseBpm; // 매칭 시간 오차 범위 계산용
+                    notes.AddRange(parsedNotes);
+                }
+                else if (longNotes != null && BmsLongNoteChannels.IsLaneLongNoteChannel(channel))
+                {
+                    misaligned?.Check(measure, channel, data, noteValueWidth);
+                    longNotes.AddLine(channel, data, noteValueWidth, startTick, length);
+                }
+                else if (ignoredChannelNotes != null && BmsNoteDataParser.IsIgnoredPlayableChannel(channel))
+                {
+                    ignoredChannelNotes.AddLine(channel, rawData, noteValueWidth);
+                }
+                else if (channel == 0x09)
+                {
+                    // 정지 채널은 BmsStops가 읽습니다. 여기서는 길이만 봅니다.
+                    misaligned?.Check(measure, channel, data, stopIndexWidth);
                 }
             }
         }
@@ -417,7 +399,7 @@ namespace GRC2.Parsers
         /// Tick을 시간(초)으로 변환합니다. 노트마다 변화 목록을 처음부터 훑는 기준 구현입니다.
         /// 파서는 같은 결과를 내는 <see cref="BpmTimeline"/>을 쓰고, 이 메서드는 그 기준값(테스트)으로 남겨 둡니다.
         /// </summary>
-        public static float CalculateTime(float tick, float baseBpm, float baseFreq, List<BpmChange> sortedBpmChanges)
+        public static float CalculateTime(float tick, float baseFreq, List<BpmChange> sortedBpmChanges)
         {
             if (float.IsNaN(tick) || tick <= 0f)
                 return 0f;

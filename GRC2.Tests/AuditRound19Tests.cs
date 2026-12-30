@@ -101,7 +101,7 @@ namespace GRC2.Tests
 
             var timeline = new BpmTimeline(0.5f, Array.Empty<BpmChange>());
             Assert.Equal(0f, timeline.ToSeconds(-1f));
-            Assert.Equal(0f, BmsParser.CalculateTime(-1f, 120f, 0.5f, new List<BpmChange>()));
+            Assert.Equal(0f, BmsParser.CalculateTime(-1f, 0.5f, new List<BpmChange>()));
         }
 
         [Fact]

@@ -115,9 +115,11 @@ def main():
         print('  게임에 두 번 나옴(초, 판정):', [(round(b[0], 3), int(a[1]), int(b[1])) for a, b in zip(got, got[1:]) if abs(a[0] - b[0]) < 0.002 and sum(abs(e - b[0]) < 0.002 for e in expected) < 2][:10])
         sys.exit(f'FAIL 노트 수가 다릅니다: 계산 {len(expected)}, 게임 {len(got)}')
     worst = max(abs(g[0] - e) * 1000 for g, e in zip(got, expected))
-    missed = sum(g[1] > WORST_JUDGE for g in got)
-    print(f'{"PASS" if worst <= MAX_ERROR_MS and not missed else "FAIL"} 노트 {len(got)}개, 시각 오차 최대 {worst:.3f}ms, 놓친 노트 {missed}개')
-    sys.exit(worst > MAX_ERROR_MS or missed > 0)
+    missed = [g for g in got if g[1] > WORST_JUDGE]
+    for at, judge, pressed, frame in missed:  # 친 때가 20ms에서 크게 벗어나고 프레임이 길면 PC가 끊긴 것, 제때 쳤는데 놓쳤으면 모드를 볼 것
+        print(f'  놓침 {at:.3f}초 판정 {int(judge)}: ' + ('치기 전에 지나감' if pressed != pressed else f'{pressed:+.1f}ms에 침, 그 프레임 길이 {frame:.1f}ms'))
+    print(f'{"PASS" if worst <= MAX_ERROR_MS and not missed else "FAIL"} 노트 {len(got)}개, 시각 오차 최대 {worst:.3f}ms, 놓친 노트 {len(missed)}개')
+    sys.exit(worst > MAX_ERROR_MS or bool(missed))
 
 
 if __name__ == '__main__':
