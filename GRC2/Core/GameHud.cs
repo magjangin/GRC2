@@ -49,6 +49,10 @@ namespace GRC2.Core
         private static Texture2D _whiteTex;
         private static GUIStyle _labelStyle;
 
+        /// <summary>판정 라벨에 나올 수 있는 글자 전부. <see cref="WarmUpLabel"/>이 미리 그립니다.</summary>
+        internal static readonly string LabelGlyphs = string.Join(" ", JudgeNames) + " (FAST) (LATE) +-.0123456789 ms ·";
+        private static bool _labelWarm;
+
         private static string _warningText;
         private static float _warningUntil = -1f;
         private static GUIStyle _warningStyle;
@@ -80,6 +84,7 @@ namespace GRC2.Core
                 if (CustomKeySettings.EnableJudgmentBar)
                 {
                     EnsureWhiteTexture();
+                    WarmUpLabel();
                     DrawJudgmentBar();
                 }
             }
@@ -138,10 +143,15 @@ namespace GRC2.Core
                 _glow.Add(judgeIndex == 0, hitAt);
             }
 
+            SetLabel(HitText(judgeIndex, ms), color, now);
+        }
+
+        internal static string HitText(int judgeIndex, float ms)
+        {
             float displayMs = Mathf.Abs(ms) < 0.05f ? 0f : ms;
             string sign = displayMs > 0f ? "+" : "";
             string tag = displayMs > 0f ? " (FAST)" : (displayMs < 0f ? " (LATE)" : "");
-            SetLabel(sign + displayMs.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + " ms · " + JudgeNames[judgeIndex] + tag, color, now);
+            return sign + displayMs.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + " ms · " + JudgeNames[judgeIndex] + tag;
         }
 
         /// <summary>MISS는 원본이 오차를 0으로 넘기므로 틱 없이 라벨만 띄웁니다.</summary>
@@ -169,6 +179,7 @@ namespace GRC2.Core
         {
             ClearHits();
             _lastHitText = null;
+            _labelWarm = false;
             ClearWarning();
         }
 
@@ -303,6 +314,28 @@ namespace GRC2.Core
             DrawHitLabel(bar, vertical, now);
         }
 
+        private static void EnsureLabelStyle()
+        {
+            if (_labelStyle == null)
+                _labelStyle = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, fontSize = 16 };
+        }
+
+        /// <summary>
+        /// 플레이 화면에 들어오면 곡이 시작되기 전에 라벨 글자를 투명하게 한 번 그려 둡니다.
+        /// 글꼴은 처음 그릴 때 읽히는데, 그대로 두면 첫 판정 순간에 게임 전체가 70ms쯤(오랜만에 켰을 때는 더 길게)
+        /// 멈춰 바로 뒤 노트를 놓칩니다(2026-12-30, 멈춘 순간의 스택으로 확인).
+        /// </summary>
+        private static void WarmUpLabel()
+        {
+            if (_labelWarm)
+                return;
+
+            _labelWarm = true;
+            EnsureLabelStyle();
+            _labelStyle.normal.textColor = Color.clear;
+            GUI.Label(new Rect(0f, 0f, Screen.width, Screen.height), LabelGlyphs, _labelStyle);
+        }
+
         /// <summary>마지막 판정의 오차(ms)·등급 텍스트. 그림자 4방향 + 메인 텍스트.</summary>
         private static void DrawHitLabel(Rect bar, bool vertical, float now)
         {
@@ -310,8 +343,7 @@ namespace GRC2.Core
             if (elapsed >= HitFadeSeconds || string.IsNullOrEmpty(_lastHitText))
                 return;
 
-            if (_labelStyle == null)
-                _labelStyle = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, fontSize = 16 };
+            EnsureLabelStyle();
 
             const float labelWidth = 260f;
             const float labelHeight = 24f;
