@@ -239,29 +239,46 @@ namespace GRC2.Core
         private static void DrawJudgmentBar()
         {
             float now = Time.unscaledTime;
-            int expiredCount = 0;
-            while (expiredCount < HitHistory.Count && now - HitHistory[expiredCount].TimeAdded > HitFadeSeconds)
-                expiredCount++;
-            if (expiredCount > 0)
-                HitHistory.RemoveRange(0, expiredCount);
+            PruneExpiredHits(now);
 
             bool vertical = CustomKeySettings.JudgmentBarVertical;
             bool capsule = CustomKeySettings.JudgmentBarCapsule;
-
-            Vector2 barSize = vertical ? new Vector2(28f, 320f) : new Vector2(320f, 28f);
-            const float edgeMargin = 24f;
-            Rect bar = vertical
-                ? new Rect(
-                    CustomKeySettings.JudgmentBarLeft ? edgeMargin : Screen.width - edgeMargin - barSize.x,
-                    (Screen.height - barSize.y) / 2f,
-                    barSize.x, barSize.y)
-                : new Rect((Screen.width - barSize.x) / 2f, Screen.height / 2f - barSize.y / 2f, barSize.x, barSize.y);
+            Rect bar = ComputeJudgmentBarRect(vertical);
 
             // 막대 끝 = BAD 경계. 그보다 큰 오차는 끝에 붙여 그립니다.
             float maxMs = RangeMs[3];
             float scale = (vertical ? bar.height : bar.width) / 2f / maxMs;
             Vector2 center = bar.center;
 
+            DrawBarTrackAndCenterLine(bar, center, vertical, capsule, scale);
+            DrawHitTicks(bar, center, vertical, maxMs, scale, now);
+            DrawTrendMarker(bar, center, vertical, maxMs, scale);
+            DrawHitLabel(bar, vertical, now);
+        }
+
+        private static void PruneExpiredHits(float now)
+        {
+            int expiredCount = 0;
+            while (expiredCount < HitHistory.Count && now - HitHistory[expiredCount].TimeAdded > HitFadeSeconds)
+                expiredCount++;
+            if (expiredCount > 0)
+                HitHistory.RemoveRange(0, expiredCount);
+        }
+
+        private static Rect ComputeJudgmentBarRect(bool vertical)
+        {
+            Vector2 barSize = vertical ? new Vector2(28f, 320f) : new Vector2(320f, 28f);
+            const float edgeMargin = 24f;
+            return vertical
+                ? new Rect(
+                    CustomKeySettings.JudgmentBarLeft ? edgeMargin : Screen.width - edgeMargin - barSize.x,
+                    (Screen.height - barSize.y) / 2f,
+                    barSize.x, barSize.y)
+                : new Rect((Screen.width - barSize.x) / 2f, Screen.height / 2f - barSize.y / 2f, barSize.x, barSize.y);
+        }
+
+        private static void DrawBarTrackAndCenterLine(Rect bar, Vector2 center, bool vertical, bool capsule, float scale)
+        {
             // 배경 트랙(±BAD)과 넓은 등급부터 겹쳐 그리는 판정 범위 박스.
             DrawShape(bar, new Color(0.08f, 0.08f, 0.10f, 0.70f), capsule);
             DrawRangeBox(bar, center, vertical, RangeMs[2] * scale, Tint(JudgeColors[2], 0.22f), capsule); // GOOD
@@ -280,7 +297,10 @@ namespace GRC2.Core
                 DrawColorRect(new Rect(bar.x - 2f, center.y - 1f, bar.width + 4f, 2f), Color.white);
             else
                 DrawColorRect(new Rect(center.x - 1f, bar.y - 2f, 2f, bar.height + 4f), Color.white);
+        }
 
+        private static void DrawHitTicks(Rect bar, Vector2 center, bool vertical, float maxMs, float scale, float now)
+        {
             // 틱: 세로는 위쪽 = FAST, 가로는 오른쪽 = FAST.
             foreach (HitTick tick in HitHistory)
             {
@@ -296,22 +316,23 @@ namespace GRC2.Core
                 else
                     DrawColorRect(new Rect(center.x + ms * scale - 1.5f, bar.y - extend, 3f, bar.height + extend * 2f), color);
             }
+        }
 
+        private static void DrawTrendMarker(Rect bar, Vector2 center, bool vertical, float maxMs, float scale)
+        {
             // 최근 판정 평균: 라벨 반대쪽 가장자리에서 부드럽게 따라갑니다.
             float trendAlpha = _trend.Step(HudMotion.Now(), out float trendMs);
-            if (trendAlpha > 0f)
-            {
-                float along = Mathf.Clamp(trendMs, -maxMs, maxMs) * scale;
-                float outer = OffsetTrend.MarkGap + OffsetTrend.MarkLength;
-                Rect mark = vertical
-                    ? new Rect(CustomKeySettings.JudgmentBarLeft ? bar.x - outer : bar.xMax + OffsetTrend.MarkGap, center.y - along - OffsetTrend.MarkWidth / 2f, OffsetTrend.MarkLength, OffsetTrend.MarkWidth)
-                    : new Rect(center.x + along - OffsetTrend.MarkWidth / 2f, bar.yMax + OffsetTrend.MarkGap, OffsetTrend.MarkWidth, OffsetTrend.MarkLength);
-                float markAlpha = trendAlpha * (0.72f + 0.28f * _trend.Tightness);
-                DrawColorRect(new Rect(mark.x - OffsetTrend.MarkEdge, mark.y - OffsetTrend.MarkEdge, mark.width + 2f * OffsetTrend.MarkEdge, mark.height + 2f * OffsetTrend.MarkEdge), new Color(0f, 0f, 0f, trendAlpha * 0.6f));
-                DrawColorRect(mark, new Color(1f, 1f, 1f, markAlpha));
-            }
+            if (trendAlpha <= 0f)
+                return;
 
-            DrawHitLabel(bar, vertical, now);
+            float along = Mathf.Clamp(trendMs, -maxMs, maxMs) * scale;
+            float outer = OffsetTrend.MarkGap + OffsetTrend.MarkLength;
+            Rect mark = vertical
+                ? new Rect(CustomKeySettings.JudgmentBarLeft ? bar.x - outer : bar.xMax + OffsetTrend.MarkGap, center.y - along - OffsetTrend.MarkWidth / 2f, OffsetTrend.MarkLength, OffsetTrend.MarkWidth)
+                : new Rect(center.x + along - OffsetTrend.MarkWidth / 2f, bar.yMax + OffsetTrend.MarkGap, OffsetTrend.MarkWidth, OffsetTrend.MarkLength);
+            float markAlpha = trendAlpha * (0.72f + 0.28f * _trend.Tightness);
+            DrawColorRect(new Rect(mark.x - OffsetTrend.MarkEdge, mark.y - OffsetTrend.MarkEdge, mark.width + 2f * OffsetTrend.MarkEdge, mark.height + 2f * OffsetTrend.MarkEdge), new Color(0f, 0f, 0f, trendAlpha * 0.6f));
+            DrawColorRect(mark, new Color(1f, 1f, 1f, markAlpha));
         }
 
         private static void EnsureLabelStyle()

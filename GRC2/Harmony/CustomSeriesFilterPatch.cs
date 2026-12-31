@@ -180,16 +180,7 @@ namespace GRC2.Harmony
                 return;
 
             int customValue = CustomValue;
-            int existingIndex = -1;
-            for (int i = 0; i < seriesToggles.Count; i++)
-            {
-                var toggle = seriesToggles[i];
-                if (toggle != null && toggle.mIndex == customValue)
-                {
-                    existingIndex = i;
-                    break;
-                }
-            }
+            int existingIndex = FindToggleIndex(seriesToggles, customValue);
             if (existingIndex >= 0)
             {
                 // 언어를 바꾼 뒤 다시 열 수 있으므로 라벨만 갱신합니다.
@@ -199,12 +190,7 @@ namespace GRC2.Harmony
                 return;
             }
 
-            var templateButton = seriesToggles[0] != null ? seriesToggles[0].GetComponentInParent<cUICommonButton>() : null;
-            var secondButton = seriesToggles[1] != null ? seriesToggles[1].GetComponentInParent<cUICommonButton>() : null;
-            var lastToggle = seriesToggles[seriesToggles.Count - 1];
-            var lastButton = lastToggle != null ? lastToggle.GetComponentInParent<cUICommonButton>() : null;
-            var row = templateButton != null ? templateButton.transform.parent as RectTransform : null;
-            if (templateButton == null || secondButton == null || lastButton == null || row == null)
+            if (!TryGetSeriesLayout(seriesToggles, out var templateButton, out var secondButton, out var lastButton, out var row))
             {
                 const string message = "[CustomSeriesFilter] 시리즈 줄 버튼 구조가 예상과 달라 커스텀 버튼을 붙이지 않습니다(게임 필터 창 구성 변경 의심).";
                 ModLog.WarningThrottled("custom-series-filter-layout", message);
@@ -223,12 +209,52 @@ namespace GRC2.Harmony
             LayoutClone((RectTransform)clone.transform, (RectTransform)templateButton.transform,
                 (RectTransform)secondButton.transform, (RectTransform)lastButton.transform, row, toggleManager);
 
+            if (!InitializeClonedButton(window, clone, lastButton, seriesToggles, toggleManager, customValue))
+                return;
+
+            MelonLogger.Msg($"[CustomSeriesFilter] 필터 창 시리즈 줄에 커스텀 버튼 추가 (값 {customValue})");
+        }
+
+        private static int FindToggleIndex(List<cUICommonToggleUI> toggles, int targetValue)
+        {
+            for (int i = 0; i < toggles.Count; i++)
+            {
+                var toggle = toggles[i];
+                if (toggle != null && toggle.mIndex == targetValue)
+                    return i;
+            }
+            return -1;
+        }
+
+        private static bool TryGetSeriesLayout(
+            List<cUICommonToggleUI> seriesToggles,
+            out cUICommonButton templateButton,
+            out cUICommonButton secondButton,
+            out cUICommonButton lastButton,
+            out RectTransform row)
+        {
+            templateButton = seriesToggles[0] != null ? seriesToggles[0].GetComponentInParent<cUICommonButton>() : null;
+            secondButton = seriesToggles[1] != null ? seriesToggles[1].GetComponentInParent<cUICommonButton>() : null;
+            var lastToggle = seriesToggles[seriesToggles.Count - 1];
+            lastButton = lastToggle != null ? lastToggle.GetComponentInParent<cUICommonButton>() : null;
+            row = templateButton != null ? templateButton.transform.parent as RectTransform : null;
+            return templateButton != null && secondButton != null && lastButton != null && row != null;
+        }
+
+        private static bool InitializeClonedButton(
+            cMusicSelectSortAndFilterUIWindowManager window,
+            GameObject clone,
+            cUICommonButton lastButton,
+            List<cUICommonToggleUI> seriesToggles,
+            cUICommonToggleUIManager toggleManager,
+            int customValue)
+        {
             var cloneButton = clone.GetComponent<cUICommonButton>();
             var cloneToggle = clone.GetComponentInChildren<cUICommonToggleUI>(true);
             if (cloneButton == null || cloneToggle == null)
             {
                 UnityEngine.Object.Destroy(clone);
-                return;
+                return false;
             }
 
             SetLabel(clone, cloneButton);
@@ -240,8 +266,7 @@ namespace GRC2.Harmony
 
             ConnectSelection(window, clone, lastButton);
             ConnectPush(window, cloneButton, cloneToggle, customValue);
-
-            MelonLogger.Msg($"[CustomSeriesFilter] 필터 창 시리즈 줄에 커스텀 버튼 추가 (값 {customValue})");
+            return true;
         }
 
         private static void SetLabel(GameObject clone, cUICommonButton cloneButton)
