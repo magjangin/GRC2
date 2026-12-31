@@ -82,7 +82,7 @@ namespace GRC2.Core
                     return;
 
                 Sprite customSprite = CustomAssetManager.GetCurrentAlbumArtwork();
-                if (!CustomAssetManager.IsSpriteAlive(customSprite))
+                if (customSprite == null || customSprite.texture == null)
                 {
                     return;
                 }

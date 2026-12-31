@@ -153,9 +153,8 @@ namespace GRC2.Injectors
             bool attached = false;
             try
             {
-                audioClip = ReadAndValidateAudioClip(request, bgmFilePath);
-                if (audioClip == null)
-                    return BgmLoadOutcome.GiveUp;
+                if (!TryReadAndValidateAudioClip(request, bgmFilePath, out audioClip, out BgmLoadOutcome failureOutcome))
+                    return failureOutcome;
 
                 var fileName = Path.GetFileNameWithoutExtension(bgmFilePath);
                 WarnIfSampleRateMismatch(audioClip, fileName);
@@ -189,22 +188,29 @@ namespace GRC2.Injectors
             }
         }
 
-        private static AudioClip ReadAndValidateAudioClip(UnityWebRequest request, string bgmFilePath)
+        private static bool TryReadAndValidateAudioClip(
+            UnityWebRequest request,
+            string bgmFilePath,
+            out AudioClip audioClip,
+            out BgmLoadOutcome failureOutcome)
         {
-            var audioClip = DownloadHandlerAudioClip.GetContent(request);
+            audioClip = DownloadHandlerAudioClip.GetContent(request);
             if (audioClip == null)
             {
                 // 예전에는 아무 로그 없이 돌아가 같은 파일을 다시 읽었습니다(R34).
                 MelonLogger.Warning($"[BgmLoader] 오디오를 해석하지 못했습니다(.wav/.ogg/.mp3인지, 파일이 깨지지 않았는지 확인): {Path.GetFileName(bgmFilePath)}");
-                return null;
+                failureOutcome = BgmLoadOutcome.GiveUp;
+                return false;
             }
 
             if (audioClip.samples <= 0 || audioClip.length <= 0f ||
                 float.IsNaN(audioClip.length) || float.IsInfinity(audioClip.length))
             {
                 UnityEngine.Object.Destroy(audioClip);
+                audioClip = null;
                 MelonLogger.Warning($"[BgmLoader] 빈 오디오 클립(0 샘플/비정상 길이)이라 주입을 건너뜁니다: {Path.GetFileName(bgmFilePath)}");
-                return null;
+                failureOutcome = BgmLoadOutcome.GiveUp;
+                return false;
             }
 
             var fileName = Path.GetFileNameWithoutExtension(bgmFilePath);
@@ -216,7 +222,8 @@ namespace GRC2.Injectors
 
             var clipNameForLog = string.IsNullOrEmpty(audioClip.name) ? fileName : audioClip.name;
             MelonLogger.Msg($"[BgmLoader] 주입할 BGM: {clipNameForLog}, 길이: {audioClip.length:F3}초 ({audioClip.samples} 샘플)");
-            return audioClip;
+            failureOutcome = BgmLoadOutcome.Injected;
+            return true;
         }
 
         private static void WarnIfSampleRateMismatch(AudioClip audioClip, string fileName)
