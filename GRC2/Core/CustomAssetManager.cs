@@ -16,6 +16,9 @@ namespace GRC2.Core
     {
         private const int MaxCachedArtwork = 12;
         private const float ArtworkSelectionDebounceSeconds = 0.08f;
+        private const float ArtworkPixelsPerUnit = 51.2f;
+
+        internal static bool IsSpriteAlive(Sprite sprite) => sprite != null && sprite.texture != null;
 
         private static readonly Dictionary<string, Sprite> ArtworkCache =
             new Dictionary<string, Sprite>(StringComparer.OrdinalIgnoreCase);
@@ -333,7 +336,7 @@ namespace GRC2.Core
                 texture,
                 new Rect(0, 0, texture.width, texture.height),
                 new Vector2(0.5f, 0.5f),
-                51.2f);
+                ArtworkPixelsPerUnit);
             if (sprite == null)
                 return null;
 

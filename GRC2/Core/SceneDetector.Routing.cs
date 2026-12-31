@@ -249,78 +249,102 @@ namespace GRC2.Core
         {
             if (sceneName == GameSceneNames.FairyMode)
             {
-                GameHud.Reset();
-                HandlePlayScene(sceneName);
-                BgmBgaInjector.StartInjection(isPlayScene: true);
-                BgmGameEndMonitor.AdjustMusicDataOnSceneLoad();
+                RouteFairyModeScene(sceneName);
                 return;
             }
 
             if (sceneName == GameSceneNames.PlayMovie)
             {
-                // PlayMovieScene은 플레이 중 BGA(부가 로드)와 MoviePlayer_MovieSelect의 단독 MV 재생 양쪽에서 씁니다.
-                // 플레이 씬 상태가 이미 켜져 있을 때만(FairyMode 동반 로드) 커스텀 주입을 유지합니다.
-                if (BgmBgaInjector.IsPlayScene())
-                {
-                    HandlePlayScene(sceneName);
-                    BgmBgaInjector.StartInjection(isPlayScene: true);
-                    BgmGameEndMonitor.AdjustMusicDataOnSceneLoad();
-                }
-                else
-                {
-                    ModLog.Verbose("[SceneDetector] 단독 PlayMovieScene 감지 (무비 플레이어) - 커스텀 주입 건너뜀");
-                }
+                RoutePlayMovieScene(sceneName);
                 return;
             }
 
             if (sceneName == GameSceneNames.RenderCutin)
             {
-                ModLog.Verbose("[SceneDetector] RenderCutinScene 로드 처리 시작 (플레이 씬 로딩)");
-                CustomBgmPlayer.Cleanup();
-                ModLog.Verbose("[SceneDetector] ✅ 로딩 씬 진입 - 커스텀 프리뷰 BGM 중지");
-                BgmBgaInjector.StartInjection(isPlayScene: true);
-                InjectCurrentAlbumIfCustomSelected();
+                RouteRenderCutinScene();
                 return;
             }
 
             if (sceneName == ResultSceneName)
             {
                 MelonLogger.Msg($"[SceneDetector] 결과 씬 감지: {sceneName} - BGM 주입 중지");
-                PlaySceneArtworkInjector.StopInjection();
-                BgmBgaInjector.StopInjection();
-                BgmBgaInjector.ResetPlaySceneState();
+                StopInjectionAndResetPlayScene();
                 return;
             }
 
             if (GameSceneNames.IsMusicSelect(sceneName))
             {
-                // 실제 씬 파일명은 "MusicSelectScene_Hasegawa"처럼 접미사가 붙어있어
-                // 정확히 일치하는 이름("MusicSelectScene")만 확인하면 이 분기가 절대
-                // 실행되지 않습니다. 그 결과 플레이 씬에서 일시정지 메뉴로 곡 선택
-                // 화면으로 돌아와도 _isPlayScene이 꺼지지 않아, 방금 플레이하던 곡의
-                // 제목/아트워크 강제 치환이 곡 선택 화면에서도 계속 적용됩니다.
-                MelonLogger.Msg($"[SceneDetector] 곡 선택 씬 감지: {sceneName} - 플레이 씬 상태 해제");
-                PlaySceneArtworkInjector.StopInjection();
-                BgmBgaInjector.StopInjection();
-                BgmBgaInjector.ResetPlaySceneState();
-                SafeResetAudioClipSelection();
-                RescanAlbumsIfChanged();
-                FontFallback.LogCoverageDiagnostics();
+                RouteMusicSelectScene(sceneName);
                 return;
             }
 
             if (GameSceneNames.IsInjectionDisallowed(sceneName))
             {
-                MelonLogger.Msg($"[SceneDetector] 씬 감지: {sceneName} - 커스텀 주입 비활성화 (플레이 씬 아님)");
-                PlaySceneArtworkInjector.StopInjection();
-                BgmBgaInjector.StopInjection();
-                BgmBgaInjector.ResetPlaySceneState();
-                SafeResetAudioClipSelection();
-                SafeDisableTextReplacement();
-                CustomAssetManager.SetCustomChartSelected(false);
+                RouteDisallowedScene(sceneName);
                 return;
             }
 
+            RouteDefaultScene(sceneName);
+        }
+
+        private void RouteFairyModeScene(string sceneName)
+        {
+            GameHud.Reset();
+            HandlePlayScene(sceneName);
+            BgmBgaInjector.StartInjection(isPlayScene: true);
+            BgmGameEndMonitor.AdjustMusicDataOnSceneLoad();
+        }
+
+        private void RoutePlayMovieScene(string sceneName)
+        {
+            // PlayMovieScene은 플레이 중 BGA(부가 로드)와 MoviePlayer_MovieSelect의 단독 MV 재생 양쪽에서 씁니다.
+            // 플레이 씬 상태가 이미 켜져 있을 때만(FairyMode 동반 로드) 커스텀 주입을 유지합니다.
+            if (BgmBgaInjector.IsPlayScene())
+            {
+                HandlePlayScene(sceneName);
+                BgmBgaInjector.StartInjection(isPlayScene: true);
+                BgmGameEndMonitor.AdjustMusicDataOnSceneLoad();
+            }
+            else
+            {
+                ModLog.Verbose("[SceneDetector] 단독 PlayMovieScene 감지 (무비 플레이어) - 커스텀 주입 건너뜀");
+            }
+        }
+
+        private void RouteRenderCutinScene()
+        {
+            ModLog.Verbose("[SceneDetector] RenderCutinScene 로드 처리 시작 (플레이 씬 로딩)");
+            CustomBgmPlayer.Cleanup();
+            ModLog.Verbose("[SceneDetector] ✅ 로딩 씬 진입 - 커스텀 프리뷰 BGM 중지");
+            BgmBgaInjector.StartInjection(isPlayScene: true);
+            InjectCurrentAlbumIfCustomSelected();
+        }
+
+        private void RouteMusicSelectScene(string sceneName)
+        {
+            // 실제 씬 파일명은 "MusicSelectScene_Hasegawa"처럼 접미사가 붙어있어
+            // 정확히 일치하는 이름("MusicSelectScene")만 확인하면 이 분기가 절대
+            // 실행되지 않습니다. 그 결과 플레이 씬에서 일시정지 메뉴로 곡 선택
+            // 화면으로 돌아와도 _isPlayScene이 꺼지지 않아, 방금 플레이하던 곡의
+            // 제목/아트워크 강제 치환이 곡 선택 화면에서도 계속 적용됩니다.
+            MelonLogger.Msg($"[SceneDetector] 곡 선택 씬 감지: {sceneName} - 플레이 씬 상태 해제");
+            StopInjectionAndResetPlayScene();
+            SafeResetAudioClipSelection();
+            RescanAlbumsIfChanged();
+            FontFallback.LogCoverageDiagnostics();
+        }
+
+        private void RouteDisallowedScene(string sceneName)
+        {
+            MelonLogger.Msg($"[SceneDetector] 씬 감지: {sceneName} - 커스텀 주입 비활성화 (플레이 씬 아님)");
+            StopInjectionAndResetPlayScene();
+            SafeResetAudioClipSelection();
+            SafeDisableTextReplacement();
+            CustomAssetManager.SetCustomChartSelected(false);
+        }
+
+        private void RouteDefaultScene(string sceneName)
+        {
             ModLog.Verbose($"[SceneDetector] 씬 확인: {sceneName} (일반 씬)");
             if (BgmBgaInjector.IsPlayScene())
             {
@@ -328,6 +352,13 @@ namespace GRC2.Core
                 if (CustomAssetManager.ShouldInjectCustomContent())
                     InjectCurrentAlbumIfCustomSelected();
             }
+        }
+
+        private static void StopInjectionAndResetPlayScene()
+        {
+            PlaySceneArtworkInjector.StopInjection();
+            BgmBgaInjector.StopInjection();
+            BgmBgaInjector.ResetPlaySceneState();
         }
 
         private void InjectCurrentAlbumIfCustomSelected()

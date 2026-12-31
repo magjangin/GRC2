@@ -15,6 +15,7 @@ namespace GRC2.Injectors
     {
         private const int MaxAttemptCount = 5;
         private const int MaxEmptySearchCount = 10;
+        private const float PlayStartVerifyDelaySeconds = 0.5f;
 
         private static bool _bgaInjected = false;
         private static int _bgaAttemptCount = 0;
@@ -69,7 +70,7 @@ namespace GRC2.Injectors
             MelonLogger.Msg("[BgaInjector] BGA 준비 완료, 재생 시작");
             StartPreparedVideoPlayers(activeVideoPlayers);
 
-            yield return new WaitForSecondsRealtime(0.5f);
+            yield return new WaitForSecondsRealtime(PlayStartVerifyDelaySeconds);
             if (generation != _generation)
                 yield break;
 

@@ -11,6 +11,7 @@ namespace GRC2.Core
     /// </summary>
     public static class PlaySceneArtworkInjector
     {
+        private const float PlaySceneApplyDelaySeconds = 0.05f;
         // ArtWork Image 캐시 (성능 최적화)
         private static UnityEngine.UI.Image _cachedArtWorkImage = null;
         private static int _lastSceneHash = 0;
@@ -37,7 +38,15 @@ namespace GRC2.Core
             }
 
             int generation = ++_injectionGeneration;
-            _artworkInjectionCoroutine = MelonLoader.MelonCoroutines.Start(InjectArtworkInPlaySceneCoroutine(generation));
+            try
+            {
+                _artworkInjectionCoroutine = MelonLoader.MelonCoroutines.Start(InjectArtworkInPlaySceneCoroutine(generation));
+            }
+            catch (Exception ex)
+            {
+                _artworkInjectionCoroutine = null;
+                Helpers.ErrorLogger.LogWarning(ex, "[PlaySceneArtworkInjector]", "아트워크 주입 코루틴 시작 실패");
+            }
         }
 
         public static void StopInjection()
@@ -113,7 +122,7 @@ namespace GRC2.Core
         {
             try
             {
-                yield return new WaitForSecondsRealtime(0.05f);
+                yield return new WaitForSecondsRealtime(PlaySceneApplyDelaySeconds);
 
                 if (generation != _injectionGeneration ||
                     !Injectors.BgmBgaInjector.IsPlayScene() ||
@@ -125,7 +134,7 @@ namespace GRC2.Core
                 try
                 {
                     Sprite customSprite = CustomAssetManager.GetCurrentAlbumArtwork();
-                    if (customSprite == null || customSprite.texture == null)
+                    if (!CustomAssetManager.IsSpriteAlive(customSprite))
                     {
                         yield break;
                     }

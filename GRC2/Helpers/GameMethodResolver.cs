@@ -77,13 +77,13 @@ namespace GRC2.Helpers
             if (method == null)
                 return string.Empty;
             ParameterInfo[] parameters = method.GetParameters();
-            if (parameters.Length == 0)
+            if (parameters == null || parameters.Length == 0)
                 return string.Empty;
             if (parameters.Length == 1)
-                return parameters[0].ParameterType.Name;
+                return parameters[0]?.ParameterType?.Name ?? string.Empty;
             string[] names = new string[parameters.Length];
             for (int i = 0; i < parameters.Length; i++)
-                names[i] = parameters[i].ParameterType.Name;
+                names[i] = parameters[i]?.ParameterType?.Name ?? string.Empty;
             return string.Join(",", names);
         }
 

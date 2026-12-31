@@ -33,14 +33,18 @@ namespace GRC2.Parsers
             {
                 if (string.IsNullOrEmpty(line))
                     continue;
-                var trimmed = line.TrimStart();
-                if (trimmed.Length < 7 || !trimmed.StartsWith("#LNOBJ", StringComparison.OrdinalIgnoreCase))
+                int start = 0;
+                while (start < line.Length && char.IsWhiteSpace(line[start]))
+                    start++;
+                if (line.Length - start < 7 || line[start] != '#')
                     continue;
-                char next = trimmed[6];
+                if (string.Compare(line, start, "#LNOBJ", 0, 6, StringComparison.OrdinalIgnoreCase) != 0)
+                    continue;
+                char next = line[start + 6];
                 if (next != ' ' && next != '\t' && next != ':')
                     continue;
 
-                var token = trimmed.Substring(7).Trim().TrimStart(':').Trim();
+                var token = line.Substring(start + 7).Trim().TrimStart(':').Trim();
                 int space = token.IndexOfAny(SpaceOrTab);
                 if (space >= 0)
                     token = token.Substring(0, space);

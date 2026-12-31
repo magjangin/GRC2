@@ -49,7 +49,7 @@ Paths are relative to the game folder (`GUNVOLT RECORDS Cychronicle\`).
 
 - Main mod source: `GRC2/`
 - Tests: `GRC2.Tests/`
-- Currently maintained C# sources excluding `bin/obj`: 100 in `GRC2`, 157 in `GRC2.Tests`
+- Currently maintained C# sources excluding `bin/obj`: 100 in `GRC2`, 158 in `GRC2.Tests`
 - Under SDK-style project rules, `.cs` sources under `GRC2/` and `GRC2.Tests/` are included in compilation automatically.
 - The current hook ownership structure is documented in [`GRC 리드미/maintenance/HOOK_MAP.en.md`](GRC%20리드미-en/maintenance/HOOK_MAP.md).
 
@@ -61,7 +61,7 @@ You can run the tests for the whole solution or for a specific test project.
 dotnet test GRC2.sln --logger "console;verbosity=normal"
 ```
 
-Alternatively, run `test_debug.bat` or specify the test project directly as below (as of v0.15.10 on 2026-12-31, including golden tests on real chart and song folders). Use `tools\check_game_version.ps1` to check, without starting the game, whether the installed game matches the verified build.
+Alternatively, run `test_debug.bat` or specify the test project directly as below (as of v0.15.11 on 2026-12-31, including golden tests on real chart and song folders). Use `tools\check_game_version.ps1` to check, without starting the game, whether the installed game matches the verified build.
 
 ```powershell
 dotnet test GRC2.Tests\GRC2.Tests.csproj --no-restore --logger "console;verbosity=normal"

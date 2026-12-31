@@ -4,6 +4,21 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.15.11] - 2026-12-31
+
+### 리팩토링
+- **긴 메서드 단계별 분리 (1~2회차):** `SceneDetector.OnInitializeMelon`, `SceneDetector.RouteSceneLoaded`, `BmsParser.ParseBmsText`, `SteamApiHijacker.InitializePostfix`, `BgmLoader.InjectLoadedClip`, `FallbackFontCandidates.Resolve`를 의미 단위 `private static` 헬퍼로 분리했습니다(`AuditRound58Tests` 종료 분기 4개 계약 유지).
+- **공통 가드·매직 상수 정리 (3회차):** `CustomAssetManager.IsSpriteAlive` 헬퍼와 `ArtworkPixelsPerUnit`·`PlaySceneApplyDelaySeconds`·`PlayStartVerifyDelaySeconds`·`ActivateTimeoutSeconds`·`CaptureDelaySeconds` 상수를 명명했습니다(`AuditRound140Tests` 소스 계약 유지).
+
+### 수정 · 감사 보강
+- **코루틴 예외 격리·Unity 생존 가드 (4회차):** `ResultScreenDiagnostics.Run`·`PlaySceneArtworkInjector.StartArtworkInjection`의 `MelonCoroutines.Start` 예외 시 상태 플래그/참조를 복구하고, `ResultScreenDiagnostics.LogAllTexts`의 `gameObject == null` 가드를 보강했습니다.
+- **업데이트 내성 보강 (5회차):** `MethodFingerprint.Mix`에 `method.Module == null`·`operand + 4 <= il.Length`·`member != null` 가드를, `GameMethodResolver.FormatParameters`에 `parameters`/`ParameterType` null 방어를 보강했습니다.
+- **성능·할당 최적화 (6회차):** `BmsLnObj.DetectValues`·`BmsLongNoteChannels.DetectLnType`에서 비매칭 줄의 `TrimStart` 할당을 제거했습니다.
+- **크로스플랫폼 경로·URI 보강 (7회차):** `PathHelper.ToFileUri`의 루트(`/`, `C:/`, `C:\`) 슬래시 보존을 고치고, `PathHelper.TrimTrailingSeparators`와 `PathHelper.IsMacSidecarFile`이 Linux CI에서도 Windows·POSIX 구분자 모두 동일하게 동작하도록 보강했습니다.
+
+### 테스트
+- `GRC2.Tests/AuditRound176Tests.cs` 17개 추가(총 1223개 통과, 게임 Mono 실행 포함). 다국어 README 테스트 파일 수(158개)를 동기화했습니다.
+
 ## [0.15.10] - 2026-12-31
 
 ### 리팩토링

@@ -24,6 +24,8 @@ namespace GRC2.Core
     {
         private const string Prefix = "[결과 화면 진단]";
         private const string CaptureFileName = "result_screen_last.png";
+        private const float ActivateTimeoutSeconds = 5f;
+        private const float CaptureDelaySeconds = 3f;
         private static bool _started;
 
         public static void Run(TextMeshProUGUI title)
@@ -32,13 +34,21 @@ namespace GRC2.Core
             // VerboseLog=1일 때만 진단을 수행합니다(알려진_문제 L2 조사 시 활성화).
             if (_started || !CustomKeySettings.VerboseLog) return;
             _started = true;
-            MelonCoroutines.Start(RunCoroutine(title));
+            try
+            {
+                MelonCoroutines.Start(RunCoroutine(title));
+            }
+            catch (Exception ex)
+            {
+                _started = false;
+                Helpers.ModLog.Warning($"{Prefix} 진단 코루틴 시작 실패: {ex.Message}", ex);
+            }
         }
 
         private static IEnumerator RunCoroutine(TextMeshProUGUI title)
         {
             // 제목이 페이드 연출 뒤에 켜질 수 있어 최대 5초까지 활성화를 기다린 뒤, 결과 연출이 자리 잡도록 3초 더 기다립니다.
-            float deadline = Time.realtimeSinceStartup + 5f;
+            float deadline = Time.realtimeSinceStartup + ActivateTimeoutSeconds;
             do { yield return null; }
             while (title != null && !title.isActiveAndEnabled && Time.realtimeSinceStartup < deadline);
 
@@ -48,7 +58,7 @@ namespace GRC2.Core
                 yield break;
             }
 
-            float captureAt = Time.realtimeSinceStartup + 3f;
+            float captureAt = Time.realtimeSinceStartup + CaptureDelaySeconds;
             while (title != null && Time.realtimeSinceStartup < captureAt)
                 yield return null;
 
@@ -75,7 +85,7 @@ namespace GRC2.Core
             int scanned = 0;
             foreach (var text in Resources.FindObjectsOfTypeAll<TMP_Text>())
             {
-                if (text == null || !text.gameObject.scene.isLoaded || !text.isActiveAndEnabled)
+                if (text == null || text.gameObject == null || !text.gameObject.scene.isLoaded || !text.isActiveAndEnabled)
                     continue;
                 string s = text.text;
                 if (string.IsNullOrEmpty(s) || !HasNonAscii(s))
@@ -102,7 +112,7 @@ namespace GRC2.Core
 
             foreach (var legacy in Resources.FindObjectsOfTypeAll<UnityEngine.UI.Text>())
             {
-                if (legacy == null || !legacy.gameObject.scene.isLoaded || !legacy.isActiveAndEnabled)
+                if (legacy == null || legacy.gameObject == null || !legacy.gameObject.scene.isLoaded || !legacy.isActiveAndEnabled)
                     continue;
                 if (string.IsNullOrEmpty(legacy.text) || !HasNonAscii(legacy.text))
                     continue;

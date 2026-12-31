@@ -127,40 +127,7 @@ namespace GRC2.Core
 
                 // 하위 단계 하나가 예외를 내도 _isInitialized가 켜지도록 감쌉니다(H12).
                 // Harmony 패치는 이미 적용된 상태라, 여기서 _isInitialized가 false로 남으면 패치만 돌고 씬 라우팅이 멈춥니다.
-                try
-                {
-                    if (!Directory.Exists(_hwaFolderPath))
-                    {
-                        Directory.CreateDirectory(_hwaFolderPath);
-                        MelonLogger.Msg($"[SceneDetector] hwa 폴더 생성: {_hwaFolderPath}");
-                    }
-
-                    CustomMusicIdRegistry.Initialize(gameFolder);
-
-                    // 지문을 먼저 구해 스캔에 넘깁니다. 스캔이 폴더별 결과를 지문과 함께 기억해 다음 재스캔에서 바뀌지 않은 폴더를 건너뜁니다(P42).
-                    // 스캔 도중 파일이 바뀌면 다음 진입 때 지문이 달라 그 폴더만 다시 읽습니다(예전 순서는 그 변경을 놓칠 수 있었음).
-                    var folderSignatures = new Dictionary<string, ulong>(StringComparer.OrdinalIgnoreCase);
-                    var folderFileNames = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
-                    _albumSignature = AlbumManager.ComputeFolderSignature(_hwaFolderPath, folderSignatures, folderFileNames);
-                    AlbumManager.ScanAlbums(_hwaFolderPath, folderSignatures, folderFileNames);
-                    Mark($"앨범 {AlbumManager.GetAllAlbums().Count}개");
-
-                    var currentSongInfo = AlbumManager.GetCurrentSongInfo();
-                    if (currentSongInfo != null)
-                        SongInfo = currentSongInfo;
-
-                    LoadCustomArtwork();
-                    Mark("아트워크");
-
-                    ScanAndParseBmsFiles();
-                    Mark("BMS");
-
-                    NoteArrayHooks.UpdateBmsNotes(ParsedBmsNotes);
-                }
-                catch (Exception stepEx)
-                {
-                    Helpers.ErrorLogger.LogException(stepEx, "[SceneDetector]", "초기 에셋 준비 오류 (모드는 계속 동작합니다)");
-                }
+                InitializeInitialAssets(gameFolder, Mark);
 
                 _isInitialized = true;
                 MelonLogger.Msg($"[SceneDetector] 모드 초기화 완료 {total.ElapsedMilliseconds}ms ({string.Join(", ", timings)})");
@@ -168,6 +135,44 @@ namespace GRC2.Core
             catch (Exception ex)
             {
                 Helpers.ErrorLogger.LogException(ex, "[SceneDetector]", "초기화 실패");
+            }
+        }
+
+        private void InitializeInitialAssets(string gameFolder, Action<string> mark)
+        {
+            try
+            {
+                if (!Directory.Exists(_hwaFolderPath))
+                {
+                    Directory.CreateDirectory(_hwaFolderPath);
+                    MelonLogger.Msg($"[SceneDetector] hwa 폴더 생성: {_hwaFolderPath}");
+                }
+
+                CustomMusicIdRegistry.Initialize(gameFolder);
+
+                // 지문을 먼저 구해 스캔에 넘깁니다. 스캔이 폴더별 결과를 지문과 함께 기억해 다음 재스캔에서 바뀌지 않은 폴더를 건너뜁니다(P42).
+                // 스캔 도중 파일이 바뀌면 다음 진입 때 지문이 달라 그 폴더만 다시 읽습니다(예전 순서는 그 변경을 놓칠 수 있었음).
+                var folderSignatures = new Dictionary<string, ulong>(StringComparer.OrdinalIgnoreCase);
+                var folderFileNames = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+                _albumSignature = AlbumManager.ComputeFolderSignature(_hwaFolderPath, folderSignatures, folderFileNames);
+                AlbumManager.ScanAlbums(_hwaFolderPath, folderSignatures, folderFileNames);
+                mark($"앨범 {AlbumManager.GetAllAlbums().Count}개");
+
+                var currentSongInfo = AlbumManager.GetCurrentSongInfo();
+                if (currentSongInfo != null)
+                    SongInfo = currentSongInfo;
+
+                LoadCustomArtwork();
+                mark("아트워크");
+
+                ScanAndParseBmsFiles();
+                mark("BMS");
+
+                NoteArrayHooks.UpdateBmsNotes(ParsedBmsNotes);
+            }
+            catch (Exception stepEx)
+            {
+                Helpers.ErrorLogger.LogException(stepEx, "[SceneDetector]", "초기 에셋 준비 오류 (모드는 계속 동작합니다)");
             }
         }
         public override void OnUpdate()
