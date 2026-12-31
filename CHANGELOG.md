@@ -4,7 +4,7 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
-## [Unreleased]
+## [0.15.11] - 2026-12-31
 
 ### 리팩토링
 - **긴 메서드 단계별 분리 (1~2회차):** `SceneDetector.OnInitializeMelon`, `SceneDetector.RouteSceneLoaded`, `BmsParser.ParseBmsText`, `SteamApiHijacker.InitializePostfix`, `BgmLoader.InjectLoadedClip`, `FallbackFontCandidates.Resolve`를 의미 단위 `private static` 헬퍼로 분리했습니다(`AuditRound58Tests` 종료 분기 4개 계약 유지).
