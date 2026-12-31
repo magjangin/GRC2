@@ -4,6 +4,21 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [Unreleased]
+
+### 리팩토링
+- **긴 메서드·중복 헬퍼 정리 (1~2회차):** 파서·롱노트·홀드/페어리 프로세서(`BmsParser.cs`, `BmsLongNoteChannels.cs`, `BmsLnObj.cs`, `HoldNoteProcessor.cs`, `FairyNoteProcessor.cs`)와 세이브차단·폰트진단·자막마스크(`RecordBlockPatch.cs`, `FontFallback.cs`, `TextMarquee.cs`)의 긴 메서드를 단계별 헬퍼로 분리하고, 중복 기준 BPM 조회를 `NoteProcessorHelper.FindBaseBpm`으로 통합했습니다.
+- **경로 정규화·매직 상수 정리 (3회차):** 4개 파일 10곳에 중복된 끝 구분자 제거를 루트 경로(`C:\`, `/`)를 보존하는 `PathHelper.TrimTrailingSeparators`로 통합하고, `CustomMusicIdRegistry.cs`와 `ResultSceneUpdaterPatch.cs`의 매직 숫자를 상수화했습니다.
+
+### 수정 · 감사 보강
+- **Unity 파괴·비정상 길이 가드 (4회차):** `BgmLoader.cs`, `BgaBgmSyncManager.cs`, `ArtworkUpdater.cs`, `CustomBgmPlayer.cs`의 `gameObject == null` 생존 가드와 오디오 클립 비유한(`NaN`/`Infinity`) 길이 방어를 보강했습니다.
+- **업데이트 내성 보강 (5회차):** `GameCompatibility.FindBrokenFieldContracts`의 빈 필드명·검사 예외 격리, `GameMethodResolver.Resolve`의 오버로드 인자 조회 예외 격리(`SafeFormatParameters`), `ModReferenceScanner.cs`의 IL 토큰 경계·모듈 null 가드를 보강했습니다.
+- **성능·할당 최적화 (6회차):** `BmsParser.Timeline.cs`에서 비연주 채널(01, 04~07 등)의 불필요한 `Substring`/`Trim` 할당을 생략하고, `BmsNoteDataParser.cs`의 빈 노트 줄 할당을 줄였으며, `FontFallback.cs` 정렬 비교자를 정적 필드로 승격했습니다.
+- **플랫폼·인코딩·AppleDouble 가드 (7회차):** `AlbumManager.Scanning.cs`의 스캔·지문 계산·중첩 폴더 탐색에서 macOS `._*` 부속 폴더를 제외하고, `CustomMusicIdRegistry.CleanupLegacyPreferencesSection`이 `TextFileDecoder.ReadAllBytesShared`로 공유 읽기하고 비-UTF-8 `MelonPreferences.cfg`를 건드리지 않도록 보강했습니다.
+
+### 테스트
+- `GRC2.Tests/AuditRound175Tests.cs` 21개 추가(총 1206개 통과, 게임 Mono 실행 포함). `README.md`(및 영/일/중 README)의 테스트 파일 수(157개)를 동기화했습니다.
+
 ## [0.15.9] - 2026-12-31
 
 ### 리팩토링
