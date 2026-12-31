@@ -169,18 +169,11 @@ namespace GRC2.Harmony
                     return;
                 }
 
-                // 작업 폴더 기준(Path.GetFullPath)으로 찾으면 런처나 바로가기로 실행할 때 DataAddon을 못 찾습니다.
-                // 게임 폴더(dataPath의 상위)를 기준으로 찾습니다(A6).
-                string dataPath = UnityEngine.Application.dataPath;
-                string gameFolder = string.IsNullOrEmpty(dataPath) ? null : Path.GetDirectoryName(dataPath);
-                if (string.IsNullOrEmpty(gameFolder))
-                {
-                    MelonLogger.Warning("[SteamApiHijacker] 게임 폴더를 확인할 수 없어 DLC를 등록하지 못했습니다.");
+                string dataAddonPath = ResolveDataAddonPath();
+                if (dataAddonPath == null)
                     return;
-                }
-                string dataAddonPath = Path.Combine(gameFolder, "DataAddon");
-                MelonLogger.Msg($"[SteamApiHijacker] cDlcDirector.Initialize Postfix - Scanning {dataAddonPath}...");
 
+                MelonLogger.Msg($"[SteamApiHijacker] cDlcDirector.Initialize Postfix - Scanning {dataAddonPath}...");
                 if (!Directory.Exists(dataAddonPath))
                 {
                     MelonLogger.Warning($"[SteamApiHijacker] DataAddon folder not found at: {dataAddonPath}");
@@ -190,38 +183,57 @@ namespace GRC2.Harmony
                     return;
                 }
 
-                var folders = SelectDlcFolders(Directory.GetDirectories(dataAddonPath));
-                var registered = new List<int>(folders.Count);
-                foreach (var folder in folders)
-                {
-                    // 폴더 하나가 실패해도 나머지 DLC 등록은 계속합니다(H6).
-                    try
-                    {
-                        string fullPath = Path.GetFullPath(folder.Value);
-                        dlcList[folder.Key] = new cDlcDirector.cDlcInfo { mMountPath = fullPath };
-                        registered.Add(folder.Key);
-                        ModLog.Verbose($"[SteamApiHijacker]   -> Detected & Populated DLC {folder.Key}: {fullPath}");
-                    }
-                    catch (Exception ex)
-                    {
-                        ModLog.Error($"[SteamApiHijacker] DLC 폴더 등록 실패 ({folder.Value}): {ex.Message}", ex);
-                    }
-                }
-
-                if (registered.Count == 0)
-                {
-                    MelonLogger.Warning($"[SteamApiHijacker] DataAddon에 번호 폴더(1, 2, …)가 없어 DLC를 하나도 등록하지 못했습니다: {dataAddonPath}");
-                    Core.GameCompatibility.RecordRuntimeIssue("dlc-none-registered",
-                        $"[호환성] DLC 폴더(DataAddon)에 번호 폴더가 없어 DLC를 하나도 등록하지 못했습니다: {dataAddonPath}");
-                    return;
-                }
-
-                MelonLogger.Msg($"[SteamApiHijacker] DLC {registered.Count}개 등록: {string.Join(", ", registered)}");
+                RegisterDlcFolders(dlcList, dataAddonPath);
             }
             catch (Exception ex)
             {
                 ModLog.Error($"[SteamApiHijacker] cDlcDirector.Initialize Postfix error: {ex.Message}", ex);
             }
+        }
+
+        private static string ResolveDataAddonPath()
+        {
+            // 작업 폴더 기준(Path.GetFullPath)으로 찾으면 런처나 바로가기로 실행할 때 DataAddon을 못 찾습니다.
+            // 게임 폴더(dataPath의 상위)를 기준으로 찾습니다(A6).
+            string dataPath = UnityEngine.Application.dataPath;
+            string gameFolder = string.IsNullOrEmpty(dataPath) ? null : Path.GetDirectoryName(dataPath);
+            if (string.IsNullOrEmpty(gameFolder))
+            {
+                MelonLogger.Warning("[SteamApiHijacker] 게임 폴더를 확인할 수 없어 DLC를 등록하지 못했습니다.");
+                return null;
+            }
+            return Path.Combine(gameFolder, "DataAddon");
+        }
+
+        private static void RegisterDlcFolders(Dictionary<int, cDlcDirector.cDlcInfo> dlcList, string dataAddonPath)
+        {
+            var folders = SelectDlcFolders(Directory.GetDirectories(dataAddonPath));
+            var registered = new List<int>(folders.Count);
+            foreach (var folder in folders)
+            {
+                // 폴더 하나가 실패해도 나머지 DLC 등록은 계속합니다(H6).
+                try
+                {
+                    string fullPath = Path.GetFullPath(folder.Value);
+                    dlcList[folder.Key] = new cDlcDirector.cDlcInfo { mMountPath = fullPath };
+                    registered.Add(folder.Key);
+                    ModLog.Verbose($"[SteamApiHijacker]   -> Detected & Populated DLC {folder.Key}: {fullPath}");
+                }
+                catch (Exception ex)
+                {
+                    ModLog.Error($"[SteamApiHijacker] DLC 폴더 등록 실패 ({folder.Value}): {ex.Message}", ex);
+                }
+            }
+
+            if (registered.Count == 0)
+            {
+                MelonLogger.Warning($"[SteamApiHijacker] DataAddon에 번호 폴더(1, 2, …)가 없어 DLC를 하나도 등록하지 못했습니다: {dataAddonPath}");
+                Core.GameCompatibility.RecordRuntimeIssue("dlc-none-registered",
+                    $"[호환성] DLC 폴더(DataAddon)에 번호 폴더가 없어 DLC를 하나도 등록하지 못했습니다: {dataAddonPath}");
+                return;
+            }
+
+            MelonLogger.Msg($"[SteamApiHijacker] DLC {registered.Count}개 등록: {string.Join(", ", registered)}");
         }
 
         /// <summary>

@@ -63,31 +63,7 @@ namespace GRC2.Helpers
 
             if (!string.IsNullOrEmpty(userFontFolder) && listFiles != null)
             {
-                IEnumerable<string> userFiles = null;
-                try { userFiles = listFiles(userFontFolder); }
-                catch { userFiles = null; }
-
-                var validFiles = new List<string>();
-                if (userFiles != null)
-                {
-                    try
-                    {
-                        foreach (var f in userFiles)
-                        {
-                            if (string.IsNullOrEmpty(f)) continue;
-                            try
-                            {
-                                if (!PathHelper.IsMacSidecarFile(f) && IsSupportedFontExtension(Path.GetExtension(f)))
-                                    validFiles.Add(f);
-                            }
-                            catch { }
-                        }
-                    }
-                    catch { }
-                }
-
-                validFiles.Sort(CompareByFileName);
-                foreach (var file in validFiles)
+                foreach (var file in CollectUserFontFiles(userFontFolder, listFiles))
                     Add(file);
             }
 
@@ -98,20 +74,55 @@ namespace GRC2.Helpers
             }
 
             if (!string.IsNullOrEmpty(systemFontFolder) && fileExists != null)
-            {
-                foreach (var name in SystemFontFiles)
-                {
-                    try
-                    {
-                        var path = Path.Combine(systemFontFolder, name);
-                        if (fileExists(path))
-                            Add(path);
-                    }
-                    catch { }
-                }
-            }
+                AddExistingSystemFonts(systemFontFolder, fileExists, Add);
 
             return result;
+        }
+
+        private static List<string> CollectUserFontFiles(string userFontFolder, Func<string, IEnumerable<string>> listFiles)
+        {
+            var validFiles = new List<string>();
+            IEnumerable<string> userFiles = null;
+            try { userFiles = listFiles(userFontFolder); }
+            catch { return validFiles; }
+
+            if (userFiles != null)
+            {
+                try
+                {
+                    foreach (var f in userFiles)
+                    {
+                        if (string.IsNullOrEmpty(f)) continue;
+                        try
+                        {
+                            if (!PathHelper.IsMacSidecarFile(f) && IsSupportedFontExtension(Path.GetExtension(f)))
+                                validFiles.Add(f);
+                        }
+                        catch { }
+                    }
+                }
+                catch { }
+            }
+
+            validFiles.Sort(CompareByFileName);
+            return validFiles;
+        }
+
+        private static void AddExistingSystemFonts(
+            string systemFontFolder,
+            Func<string, bool> fileExists,
+            Action<string> add)
+        {
+            foreach (var name in SystemFontFiles)
+            {
+                try
+                {
+                    var path = Path.Combine(systemFontFolder, name);
+                    if (fileExists(path))
+                        add(path);
+                }
+                catch { }
+            }
         }
 
         private static readonly Comparison<string> CompareByFileName =
