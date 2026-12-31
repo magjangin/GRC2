@@ -163,7 +163,13 @@ namespace GRC2.Core
                 if (string.IsNullOrEmpty(cfgPath) || !File.Exists(cfgPath))
                     return;
 
-                var lines = File.ReadAllLines(cfgPath);
+                var rawBytes = Helpers.TextFileDecoder.ReadAllBytesShared(cfgPath);
+                string text = Helpers.TextFileDecoder.DecodeWithName(rawBytes, out string encodingName);
+                // UTF-8이 아닌(또는 손상된) 다른 모드 설정 파일은 인코딩을 망가뜨리지 않도록 건드리지 않습니다.
+                if (encodingName != Helpers.TextFileDecoder.Utf8Name)
+                    return;
+
+                var lines = ReadAllLines(text);
                 var cleaned = CustomMusicIdAllocator.StripIniSection(lines, LegacyPreferencesCategory, out bool removed);
                 if (!removed)
                     return;
@@ -176,6 +182,20 @@ namespace GRC2.Core
             {
                 ModLog.Warning($"[MusicID] MelonPreferences.cfg 정리 실패: {ex.Message}", ex);
             }
+        }
+
+        private static string[] ReadAllLines(string text)
+        {
+            var list = new List<string>();
+            if (string.IsNullOrEmpty(text))
+                return list.ToArray();
+            using (var reader = new StringReader(text))
+            {
+                string line;
+                while ((line = reader.ReadLine()) != null)
+                    list.Add(line);
+            }
+            return list.ToArray();
         }
 
         /// <summary>

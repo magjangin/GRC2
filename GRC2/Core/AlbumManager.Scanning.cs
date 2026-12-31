@@ -218,7 +218,8 @@ namespace GRC2.Core
                 var dirs = new List<DirectoryInfo>();
                 foreach (var d in root.EnumerateDirectories())
                 {
-                    if (!string.Equals(d.Name, FallbackFontCandidates.UserFontFolderName, StringComparison.OrdinalIgnoreCase))
+                    if (!PathHelper.IsMacSidecarFile(d.Name) &&
+                        !string.Equals(d.Name, FallbackFontCandidates.UserFontFolderName, StringComparison.OrdinalIgnoreCase))
                         dirs.Add(d);
                 }
                 StableSort.SortInPlace(dirs, CompareDirectoryByName);
@@ -319,6 +320,8 @@ namespace GRC2.Core
                 SortByFileName(dirs);
                 for (int i = 0; i < dirs.Count; i++)
                 {
+                    if (PathHelper.IsMacSidecarFile(dirs[i]))
+                        continue;
                     var probe = new AlbumInfo { AlbumFolderPath = dirs[i] };
                     if (TryPopulateAlbumFiles(probe, null) && HasAlbumContent(probe))
                         return Path.GetFileName(dirs[i]);
@@ -350,7 +353,9 @@ namespace GRC2.Core
             for (int i = 0; i < rawDirs.Length; i++)
             {
                 var dir = rawDirs[i];
-                if (!string.Equals(Path.GetFileName(dir), FallbackFontCandidates.UserFontFolderName, StringComparison.OrdinalIgnoreCase))
+                string dirName = Path.GetFileName(dir);
+                if (!PathHelper.IsMacSidecarFile(dirName) &&
+                    !string.Equals(dirName, FallbackFontCandidates.UserFontFolderName, StringComparison.OrdinalIgnoreCase))
                     albumFolders.Add(dir);
             }
             albumFolders.Add(hwaFolderPath);
