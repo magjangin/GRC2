@@ -4,7 +4,7 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
-## [Unreleased]
+## [0.15.10] - 2026-12-31
 
 ### 리팩토링
 - **긴 메서드·중복 헬퍼 정리 (1~2회차):** 파서·롱노트·홀드/페어리 프로세서(`BmsParser.cs`, `BmsLongNoteChannels.cs`, `BmsLnObj.cs`, `HoldNoteProcessor.cs`, `FairyNoteProcessor.cs`)와 세이브차단·폰트진단·자막마스크(`RecordBlockPatch.cs`, `FontFallback.cs`, `TextMarquee.cs`)의 긴 메서드를 단계별 헬퍼로 분리하고, 중복 기준 BPM 조회를 `NoteProcessorHelper.FindBaseBpm`으로 통합했습니다.
