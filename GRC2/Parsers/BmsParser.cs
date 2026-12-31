@@ -365,27 +365,7 @@ namespace GRC2.Parsers
                 // 2단계: 노트 데이터 파싱
                 ParseNotesAndReport(lines, notes, baseBpm, bpmIndexTable, bpmChanges, noteValueWidth, measureLengths, measureStartTicks, sourceName, bpmIndexWidth, stopIndexWidth, out var lnObj, out var rejectedLnObj);
 
-                // 노트 순서 무결성 보장: 마디 정의가 뒤섞인 파일이라도 Tick 순으로 정렬 (P30).
-                // 같은 Tick의 노트(동시 노트)는 파일 순서를 지켜야 하므로 안정 정렬을 씁니다(P34: List.Sort는 순서를 뒤섞음).
-                StableSort.SortInPlace(notes, CompareByTick);
-
-                // 같은 칸·같은 시각에 겹친 노트는 뒤에 적힌 것만 남깁니다(E10). 짝짓기보다 먼저 해야 홀드 끝이 엉키지 않습니다.
-                ReportOverlaps(BmsOverlaps.Remove(notes, out var firstOverlap), firstOverlap, measureStartTicks, sourceName);
-
-                // 2-1단계: #LNOBJ 끝 칸을 같은 채널 바로 앞 노트와 짝지어 홀드로 (E9). 홀드 매칭보다 먼저 해야 합니다.
-                ApplyLnObj(lnObj, rejectedLnObj, notes, sourceName);
-
-                // 3단계: 홀드 노트 매칭 (02-19 쌍)
-                HoldNoteProcessor.MatchHoldNotes(notes);
-
-                // 4단계: 페어리 노트 매칭 (11-18과 1A-1B 쌍)
-                FairyNoteProcessor.MatchFairyNotes(notes);
-
-                // 5단계: 시간 계산
-                CalculateNoteTimes(notes, baseFreq, bpmChanges, lines, measureLengths, measureStartTicks, sourceName, stopIndexWidth);
-
-                // 6단계: 페어리 노트 2차 보정 (시간 기반)
-                FairyNoteProcessor.ReconcileFairyNotes(notes);
+                FinalizeAndComputeNoteTimes(notes, baseFreq, bpmChanges, lines, measureLengths, measureStartTicks, sourceName, stopIndexWidth, lnObj, rejectedLnObj);
 
                 // 파싱 결과 요약 출력 (옵션)
                 if (printSummary)
@@ -405,6 +385,41 @@ namespace GRC2.Parsers
                 Helpers.ErrorLogger.LogException(ex, "[BmsParser]", "텍스트 파싱 오류");
                 return new List<BmsNote>();
             }
+        }
+
+        private static void FinalizeAndComputeNoteTimes(
+            List<BmsNote> notes,
+            float baseFreq,
+            List<BpmChange> bpmChanges,
+            string[] lines,
+            Dictionary<int, float> measureLengths,
+            float[] measureStartTicks,
+            string sourceName,
+            int stopIndexWidth,
+            BmsLnObj.Marker lnObj,
+            List<string> rejectedLnObj)
+        {
+            // 노트 순서 무결성 보장: 마디 정의가 뒤섞인 파일이라도 Tick 순으로 정렬 (P30).
+            // 같은 Tick의 노트(동시 노트)는 파일 순서를 지켜야 하므로 안정 정렬을 씁니다(P34: List.Sort는 순서를 뒤섞음).
+            StableSort.SortInPlace(notes, CompareByTick);
+
+            // 같은 칸·같은 시각에 겹친 노트는 뒤에 적힌 것만 남깁니다(E10). 짝짓기보다 먼저 해야 홀드 끝이 엉키지 않습니다.
+            ReportOverlaps(BmsOverlaps.Remove(notes, out var firstOverlap), firstOverlap, measureStartTicks, sourceName);
+
+            // 2-1단계: #LNOBJ 끝 칸을 같은 채널 바로 앞 노트와 짝지어 홀드로 (E9). 홀드 매칭보다 먼저 해야 합니다.
+            ApplyLnObj(lnObj, rejectedLnObj, notes, sourceName);
+
+            // 3단계: 홀드 노트 매칭 (02-19 쌍)
+            HoldNoteProcessor.MatchHoldNotes(notes);
+
+            // 4단계: 페어리 노트 매칭 (11-18과 1A-1B 쌍)
+            FairyNoteProcessor.MatchFairyNotes(notes);
+
+            // 5단계: 시간 계산
+            CalculateNoteTimes(notes, baseFreq, bpmChanges, lines, measureLengths, measureStartTicks, sourceName, stopIndexWidth);
+
+            // 6단계: 페어리 노트 2차 보정 (시간 기반)
+            FairyNoteProcessor.ReconcileFairyNotes(notes);
         }
 
         private static Dictionary<int, float> CollectMeasureLengthsWithWarning(
