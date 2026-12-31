@@ -170,16 +170,10 @@ namespace GRC2.Core
             return true;
         }
 
-        private static DateTime GetWriteTimeUtcOrMin(string path)
-        {
-            try { return File.GetLastWriteTimeUtc(path); }
-            catch { return DateTime.MinValue; }
-        }
-
         private static bool IsArtworkCacheStale(string normalizedPath)
         {
             return !ArtworkCacheWriteTimeUtc.TryGetValue(normalizedPath, out var cachedAt) ||
-                   cachedAt != GetWriteTimeUtcOrMin(normalizedPath);
+                   cachedAt != PathHelper.GetLastWriteTimeUtcOrMin(normalizedPath);
         }
 
         private static void EvictCachedArtwork(string normalizedPath)
@@ -366,7 +360,7 @@ namespace GRC2.Core
             }
 
             ArtworkCache[path] = sprite;
-            ArtworkCacheWriteTimeUtc[path] = GetWriteTimeUtcOrMin(path);
+            ArtworkCacheWriteTimeUtc[path] = PathHelper.GetLastWriteTimeUtcOrMin(path);
             FailedArtworkWriteTimeUtc.Remove(path);
             string evicted = ArtworkCacheOrder.Touch(path);
             if (evicted != null)
@@ -391,7 +385,7 @@ namespace GRC2.Core
                 !FailedArtworkWriteTimeUtc.TryGetValue(normalizedPath, out DateTime failedAt))
                 return false;
 
-            DateTime now = GetWriteTimeUtcOrMin(normalizedPath);
+            DateTime now = PathHelper.GetLastWriteTimeUtcOrMin(normalizedPath);
             if (failedAt != DateTime.MinValue && failedAt == now)
                 return true;
 
@@ -405,7 +399,7 @@ namespace GRC2.Core
             if (string.IsNullOrEmpty(normalizedPath))
                 return;
 
-            DateTime writeTime = GetWriteTimeUtcOrMin(normalizedPath);
+            DateTime writeTime = PathHelper.GetLastWriteTimeUtcOrMin(normalizedPath);
             bool isNew = !FailedArtworkWriteTimeUtc.TryGetValue(normalizedPath, out DateTime previous) || previous != writeTime;
             FailedArtworkWriteTimeUtc[normalizedPath] = writeTime;
             if (isNew && reason != null)

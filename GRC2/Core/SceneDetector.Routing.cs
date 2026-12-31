@@ -55,7 +55,7 @@ namespace GRC2.Core
                 }
 
                 var currentNotes = BmsParser.ParseBmsFile(currentBmsFile, printSummary: false) ?? new List<BmsNote>();
-                CacheBms(currentBmsFile, currentNotes, GetWriteTimeUtcOrMin(currentBmsFile));
+                CacheBms(currentBmsFile, currentNotes, PathHelper.GetLastWriteTimeUtcOrMin(currentBmsFile));
                 ParsedBmsNotes = currentNotes;
                 _lastParsedBmsFile = currentBmsFile;
                 ModLog.Verbose($"[SceneDetector] 현재 선택 BMS 노트 로드 완료: {Path.GetFileName(currentBmsFile)} / {ParsedBmsNotes.Count}개");
@@ -111,15 +111,9 @@ namespace GRC2.Core
         private static readonly Dictionary<string, DateTime> _bmsParsedWriteTimeUtc =
             new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
 
-        private static DateTime GetWriteTimeUtcOrMin(string path)
-        {
-            try { return File.GetLastWriteTimeUtc(path); }
-            catch { return DateTime.MinValue; }
-        }
-
         private static bool IsBmsCacheStale(string file)
         {
-            return !_bmsParsedWriteTimeUtc.TryGetValue(file, out var parsedAt) || parsedAt != GetWriteTimeUtcOrMin(file);
+            return !_bmsParsedWriteTimeUtc.TryGetValue(file, out var parsedAt) || parsedAt != PathHelper.GetLastWriteTimeUtcOrMin(file);
         }
 
         /// <summary>캐시가 있고 파일이 그대로면 캐시를, 아니면 새로 파싱합니다.</summary>
@@ -131,7 +125,7 @@ namespace GRC2.Core
                 return cached;
             }
 
-            var writeTime = GetWriteTimeUtcOrMin(file);
+            var writeTime = PathHelper.GetLastWriteTimeUtcOrMin(file);
             var notes = BmsParser.ParseBmsFile(file) ?? new List<BmsNote>();
             CacheBms(file, notes, writeTime);
             return notes;
