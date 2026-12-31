@@ -65,9 +65,7 @@ namespace GRC2.Harmony
                     if (!ShouldBlock || sceneInitParam == null)
                         return;
 
-                    var saveDirector = SingletonMonoBehaviour<sSaveDataDirector>.Instance;
-                    var playerMusicData = saveDirector != null ? saveDirector.getCurrentActiveGameData()?.playerMusicData : null;
-                    if (playerMusicData == null)
+                    if (!TryGetPlayerMusicData(out var playerMusicData))
                         return;
 
                     int id = ResolveMusicId(sceneInitParam.musicData);
@@ -119,9 +117,7 @@ namespace GRC2.Harmony
                     if (__state == null)
                         return;
 
-                    var saveDirector = SingletonMonoBehaviour<sSaveDataDirector>.Instance;
-                    var playerMusicData = saveDirector != null ? saveDirector.getCurrentActiveGameData()?.playerMusicData : null;
-                    if (playerMusicData == null || __state.MusicId < 0 || __state.MusicId >= playerMusicData.Length)
+                    if (!TryGetPlayerMusicData(out var playerMusicData) || __state.MusicId < 0 || __state.MusicId >= playerMusicData.Length)
                         return;
 
                     var playData = playerMusicData[__state.MusicId];
@@ -212,6 +208,13 @@ namespace GRC2.Harmony
                 difficulty < comboLen &&
                 difficulty < countLen &&
                 difficulty < flagLen;
+        }
+
+        private static bool TryGetPlayerMusicData(out sSaveDataDirector.PlayerMusicPlayData[] playerMusicData)
+        {
+            var saveDirector = SingletonMonoBehaviour<sSaveDataDirector>.Instance;
+            playerMusicData = saveDirector != null ? saveDirector.getCurrentActiveGameData()?.playerMusicData : null;
+            return playerMusicData != null;
         }
 
         private static bool IsResultScene()

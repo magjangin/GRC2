@@ -22,6 +22,21 @@ namespace GRC2.Processors
         private const float MinToleranceSeconds = 0.02f;
         private const float MaxToleranceSeconds = 0.15f;
 
+        /// <summary>목록에서 첫 유효(<c>BaseBpm &gt; 0</c>) 기준 BPM을 찾고, 없으면 <see cref="DefaultBpm"/>을 돌려줍니다.</summary>
+        internal static float FindBaseBpm(System.Collections.Generic.List<BmsNote> notes)
+        {
+            if (notes == null)
+                return DefaultBpm;
+
+            for (int i = 0; i < notes.Count; i++)
+            {
+                var note = notes[i];
+                if (note != null && note.BaseBpm > 0f && !float.IsNaN(note.BaseBpm) && !float.IsInfinity(note.BaseBpm))
+                    return note.BaseBpm;
+            }
+            return DefaultBpm;
+        }
+
         /// <summary>
         /// BPM 기반 시간 오차 허용 범위(초)를 계산합니다.
         /// BPM이 높을수록 타이밍이 까다로우므로 범위를 줄이고, 낮을수록 늘립니다.

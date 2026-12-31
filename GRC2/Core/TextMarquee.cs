@@ -233,31 +233,34 @@ namespace GRC2.Core
             }
 
             if (selfClipped)
-            {
-                if (_selfMask == null)
-                {
-                    _selfMask = gameObject.GetComponent<RectMask2D>();
-                    if (_selfMask == null)
-                    {
-                        _selfMask = gameObject.AddComponent<RectMask2D>();
-                        _ownsSelfMask = true;
-                    }
-                    else
-                    {
-                        _ownsSelfMask = false;
-                        _origMaskEnabled = _selfMask.enabled;
-                        _origMaskPadding = _selfMask.padding;
-                    }
-                }
-                float h = _rect.rect.height;
-                _selfMask.padding = new Vector4(0f, -h, 0f, -h);
-                _selfMask.enabled = true;
-            }
+                EnsureSelfMask();
 
             _timeline.Reset(distance);
             _appliedOffset = 0f;
             _scrolling = true;
             ModLog.Verbose($"[제목 스크롤] '{_text.text}' 이동 거리 {distance:0}");
+        }
+
+        private void EnsureSelfMask()
+        {
+            if (_selfMask == null)
+            {
+                _selfMask = gameObject.GetComponent<RectMask2D>();
+                if (_selfMask == null)
+                {
+                    _selfMask = gameObject.AddComponent<RectMask2D>();
+                    _ownsSelfMask = true;
+                }
+                else
+                {
+                    _ownsSelfMask = false;
+                    _origMaskEnabled = _selfMask.enabled;
+                    _origMaskPadding = _selfMask.padding;
+                }
+            }
+            float h = _rect.rect.height;
+            _selfMask.padding = new Vector4(0f, -h, 0f, -h);
+            _selfMask.enabled = true;
         }
 
         /// <summary>이 텍스트를 가리는 가장 가까운 부모 마스크의 오른쪽 끝(이 텍스트의 로컬 x)을 찾습니다. 없으면 null.</summary>

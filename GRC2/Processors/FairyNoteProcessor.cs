@@ -419,15 +419,7 @@ namespace GRC2.Processors
             ModLog.Verbose($"[FairyNoteProcessor] 페어리 끝 노트 처리 시작: {fairyEndNotes.Count}개");
             ModLog.Verbose($"[FairyNoteProcessor] noteList 개수: {noteList.Count}개");
 
-            float bpm = NoteProcessorHelper.DefaultBpm;
-            for (int i = 0; i < fairyEndNotes.Count; i++)
-            {
-                if (fairyEndNotes[i] != null && fairyEndNotes[i].BaseBpm > 0f)
-                {
-                    bpm = fairyEndNotes[i].BaseBpm;
-                    break;
-                }
-            }
+            float bpm = NoteProcessorHelper.FindBaseBpm(fairyEndNotes);
             float timeTolerance = NoteProcessorHelper.CalculateTimeTolerance(bpm);
 
             var startNoteMap = BuildFairyStartLookup(noteList, allBmsNotes);
