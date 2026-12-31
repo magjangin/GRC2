@@ -44,6 +44,15 @@ namespace GRC2.Helpers
             catch { return DateTime.MinValue; }
         }
 
+        /// <summary>macOS가 exFAT/네트워크 드라이브에 남기는 AppleDouble 부속 파일(<c>._이름</c>)인지 판별합니다.</summary>
+        public static bool IsMacSidecarFile(string filePath)
+        {
+            if (string.IsNullOrEmpty(filePath))
+                return false;
+
+            return Path.GetFileName(filePath).StartsWith("._", StringComparison.Ordinal);
+        }
+
         /// <summary>모드 전용 데이터 폴더 이름(<c>UserData/GRC2</c>).</summary>
         public const string ModDataFolderName = "GRC2";
 

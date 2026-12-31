@@ -77,7 +77,7 @@ namespace GRC2.Helpers
                             if (string.IsNullOrEmpty(f)) continue;
                             try
                             {
-                                if (IsSupportedFontExtension(Path.GetExtension(f)))
+                                if (!PathHelper.IsMacSidecarFile(f) && IsSupportedFontExtension(Path.GetExtension(f)))
                                     validFiles.Add(f);
                             }
                             catch { }

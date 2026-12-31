@@ -36,7 +36,9 @@ namespace GRC2.Core
                     return null;
 
                 var acf = Path.Combine(steamApps.FullName, $"appmanifest_{SteamAppId}.acf");
-                return File.Exists(acf) ? ParseBuildId(File.ReadAllText(acf)) : null;
+                return File.Exists(acf)
+                    ? ParseBuildId(Helpers.TextFileDecoder.Decode(Helpers.TextFileDecoder.ReadAllBytesShared(acf), out _))
+                    : null;
             }
             catch (Exception)
             {

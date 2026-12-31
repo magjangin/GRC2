@@ -43,7 +43,7 @@ namespace GRC2.Parsers
             const int MaxHeaderBytes = 32 * 1024;
             byte[] buffer;
             int bytesRead;
-            using (var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            using (var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             {
                 int toRead = (int)Math.Min(fs.Length, MaxHeaderBytes);
                 if (toRead <= 0)
