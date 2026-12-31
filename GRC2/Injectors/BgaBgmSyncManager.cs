@@ -332,7 +332,7 @@ namespace GRC2.Injectors
             for (int i = 0; i < _videoPlayers.Length; i++)
             {
                 var videoPlayer = _videoPlayers[i];
-                if (videoPlayer == null)
+                if (videoPlayer == null || videoPlayer.gameObject == null)
                     continue;
 
                 anyAlive = true;
@@ -366,7 +366,7 @@ namespace GRC2.Injectors
             for (int i = 0; i < _videoPlayers.Length; i++)
             {
                 var videoPlayer = _videoPlayers[i];
-                if (videoPlayer == null)
+                if (videoPlayer == null || videoPlayer.gameObject == null)
                     continue;
 
                 anyAlive = true;
@@ -391,7 +391,7 @@ namespace GRC2.Injectors
 
         private static void Apply(VideoPlayer videoPlayer, int index, BgaSyncDecision decision, double bgmTime)
         {
-            if (videoPlayer == null)
+            if (videoPlayer == null || videoPlayer.gameObject == null)
                 return;
 
             switch (decision.Action)
