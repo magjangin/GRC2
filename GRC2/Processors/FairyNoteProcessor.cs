@@ -47,8 +47,30 @@ namespace GRC2.Processors
         {
             if (notes == null || notes.Count == 0) return;
 
+            var fairyNotes = CollectFairyNotes(notes, out float bpm);
+            if (fairyNotes.Count == 0) return;
+
+            float timeTolerance = NoteProcessorHelper.CalculateTimeTolerance(bpm);
+            int invalidated = ClearInvalidFairyLinks(fairyNotes, timeTolerance);
+            int recovered = 0;
+            int forced = 0;
+
+            var groups = GroupUnmatchedFairyNotes(fairyNotes);
+            foreach (var group in groups.Values)
+            {
+                ReconcileFairyGroup(group.Starts, group.UnmatchedEnds, timeTolerance, out int groupRecovered, out int groupForced);
+                recovered += groupRecovered;
+                forced += groupForced;
+            }
+
+            SafeLogMsg($"[FairyNoteProcessor] 2차 보정 완료: invalidated={invalidated}개, recovered={recovered}개, forced={forced}개, tolerance={timeTolerance:F4}s");
+            LogFairyMatchSummary(notes, "2차 보정");
+        }
+
+        private static List<BmsNote> CollectFairyNotes(List<BmsNote> notes, out float bpm)
+        {
             var fairyNotes = new List<BmsNote>();
-            float bpm = NoteProcessorHelper.DefaultBpm;
+            bpm = NoteProcessorHelper.DefaultBpm;
             bool foundBpm = false;
 
             for (int i = 0; i < notes.Count; i++)
@@ -64,14 +86,12 @@ namespace GRC2.Processors
                     }
                 }
             }
-            if (fairyNotes.Count == 0) return;
+            return fairyNotes;
+        }
 
-            float timeTolerance = NoteProcessorHelper.CalculateTimeTolerance(bpm);
-
-            int invalidated = ClearInvalidFairyLinks(fairyNotes, timeTolerance);
-            int recovered = 0;
-            int forced = 0;
-
+        private static Dictionary<(int Lane, bool IsLeft), (List<BmsNote> Starts, List<BmsNote> UnmatchedEnds)> GroupUnmatchedFairyNotes(
+            List<BmsNote> fairyNotes)
+        {
             var groups = new Dictionary<(int Lane, bool IsLeft), (List<BmsNote> Starts, List<BmsNote> UnmatchedEnds)>();
             for (int i = 0; i < fairyNotes.Count; i++)
             {
@@ -88,39 +108,42 @@ namespace GRC2.Processors
                 else if (n.Type == NoteType.FairyEnd && n.StartNote == null)
                     group.UnmatchedEnds.Add(n);
             }
+            return groups;
+        }
 
-            foreach (var group in groups.Values)
+        private static void ReconcileFairyGroup(
+            List<BmsNote> starts,
+            List<BmsNote> unmatchedEnds,
+            float timeTolerance,
+            out int recovered,
+            out int forced)
+        {
+            recovered = 0;
+            forced = 0;
+            if (starts.Count == 0 || unmatchedEnds.Count == 0)
+                return;
+
+            StableSort.SortInPlace(starts, CompareByTimeThenTick);
+            StableSort.SortInPlace(unmatchedEnds, CompareByTimeThenTick);
+
+            var usedEnds = new bool[unmatchedEnds.Count];
+            for (int i = 0; i < starts.Count; i++)
             {
-                var starts = group.Starts;
-                var unmatchedEnds = group.UnmatchedEnds;
-                if (starts.Count == 0 || unmatchedEnds.Count == 0)
-                    continue;
+                var start = starts[i];
+                int endIdx = FindBestEndCandidateIndex(start, unmatchedEnds, usedEnds, timeTolerance, PreferredMatchWindowSeconds, preferWindow: true);
+                if (endIdx < 0)
+                    endIdx = FindBestEndCandidateIndex(start, unmatchedEnds, usedEnds, timeTolerance, float.MaxValue, preferWindow: false);
 
-                StableSort.SortInPlace(starts, CompareByTimeThenTick);
-                StableSort.SortInPlace(unmatchedEnds, CompareByTimeThenTick);
+                if (endIdx < 0) continue;
 
-                var usedEnds = new bool[unmatchedEnds.Count];
-                for (int i = 0; i < starts.Count; i++)
-                {
-                    var start = starts[i];
-                    int endIdx = FindBestEndCandidateIndex(start, unmatchedEnds, usedEnds, timeTolerance, PreferredMatchWindowSeconds, preferWindow: true);
-                    if (endIdx < 0)
-                        endIdx = FindBestEndCandidateIndex(start, unmatchedEnds, usedEnds, timeTolerance, float.MaxValue, preferWindow: false);
+                var end = unmatchedEnds[endIdx];
+                bool usedForcedMatch = !IsWithinPreferredWindow(start, end, timeTolerance, PreferredMatchWindowSeconds);
+                LinkFairyPair(start, end, useTimeDuration: true);
+                usedEnds[endIdx] = true;
 
-                    if (endIdx < 0) continue;
-
-                    var end = unmatchedEnds[endIdx];
-                    bool usedForcedMatch = !IsWithinPreferredWindow(start, end, timeTolerance, PreferredMatchWindowSeconds);
-                    LinkFairyPair(start, end, useTimeDuration: true);
-                    usedEnds[endIdx] = true;
-
-                    if (usedForcedMatch) forced++;
-                    else recovered++;
-                }
+                if (usedForcedMatch) forced++;
+                else recovered++;
             }
-
-            SafeLogMsg($"[FairyNoteProcessor] 2차 보정 완료: invalidated={invalidated}개, recovered={recovered}개, forced={forced}개, tolerance={timeTolerance:F4}s");
-            LogFairyMatchSummary(notes, "2차 보정");
         }
         private static void ResetFairyLinks(IEnumerable<BmsNote> notes)
         {

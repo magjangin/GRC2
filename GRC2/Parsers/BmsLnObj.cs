@@ -129,17 +129,20 @@ namespace GRC2.Parsers
                 }
 
                 if (toRemove != null)
+                    RemoveDroppedNotes(notes, toRemove);
+            }
+
+            private static void RemoveDroppedNotes(List<BmsNote> notes, HashSet<BmsNote> toRemove)
+            {
+                int write = 0;
+                for (int i = 0; i < notes.Count; i++)
                 {
-                    int write = 0;
-                    for (int i = 0; i < notes.Count; i++)
-                    {
-                        var item = notes[i];
-                        if (item == null || !toRemove.Contains(item))
-                            notes[write++] = item;
-                    }
-                    if (write < notes.Count)
-                        notes.RemoveRange(write, notes.Count - write);
+                    var item = notes[i];
+                    if (item == null || !toRemove.Contains(item))
+                        notes[write++] = item;
                 }
+                if (write < notes.Count)
+                    notes.RemoveRange(write, notes.Count - write);
             }
         }
     }

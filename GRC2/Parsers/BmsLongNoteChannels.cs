@@ -108,42 +108,56 @@ namespace GRC2.Parsers
 
                 foreach (var pair in _cellsByLaneChannel)
                 {
-                    int laneChannel = pair.Key;
-                    var cells = pair.Value;
-                    // 마디 줄이 파일에서 뒤섞여 있어도 시간순으로 짝짓습니다. 같은 tick은 파일 순서(안정 정렬).
-                    StableSort.SortInPlace(cells, CompareCellByTick);
-                    var (lane, isLeft) = BmsNoteDataParser.ChannelToLaneMap[laneChannel];
-
-                    int i = 0;
-                    for (; i + 1 < cells.Count; i += 2)
-                    {
-                        var start = cells[i];
-                        var end = cells[i + 1];
-                        bool fairy = IsFairyStart(start.Value) && IsFairyEnd(end.Value);
-
-                        NoteDirection? startDirection = null;
-                        NoteDirection? endDirection = null;
-                        NoteType startType = NoteType.Hold;
-                        NoteType endType = NoteType.HoldEnd;
-                        if (fairy)
-                        {
-                            startType = BmsNoteDataParser.GetNoteType(start.Value, out startDirection);
-                            endType = BmsNoteDataParser.GetNoteType(end.Value, out endDirection);
-                        }
-
-                        notes.Add(CreateNote(laneChannel, lane, isLeft, start.Tick, startType, startDirection, baseBpm));
-                        notes.Add(CreateNote(laneChannel, lane, isLeft, end.Tick, endType, endDirection, baseBpm));
-                        pairs++;
-                    }
-
-                    if (i < cells.Count)
-                    {
-                        notes.Add(CreateNote(laneChannel, lane, isLeft, cells[i].Tick, NoteType.Touch, null, baseBpm));
-                        unpairedStarts++;
-                    }
+                    BuildLaneNotes(pair.Key, pair.Value, baseBpm, notes, out int lanePairs, out int laneUnpaired);
+                    pairs += lanePairs;
+                    unpairedStarts += laneUnpaired;
                 }
 
                 return notes;
+            }
+
+            private static void BuildLaneNotes(
+                int laneChannel,
+                List<Cell> cells,
+                float baseBpm,
+                List<BmsNote> notes,
+                out int pairs,
+                out int unpairedStarts)
+            {
+                pairs = 0;
+                unpairedStarts = 0;
+
+                // 마디 줄이 파일에서 뒤섞여 있어도 시간순으로 짝짓습니다. 같은 tick은 파일 순서(안정 정렬).
+                StableSort.SortInPlace(cells, CompareCellByTick);
+                var (lane, isLeft) = BmsNoteDataParser.ChannelToLaneMap[laneChannel];
+
+                int i = 0;
+                for (; i + 1 < cells.Count; i += 2)
+                {
+                    var start = cells[i];
+                    var end = cells[i + 1];
+                    bool fairy = IsFairyStart(start.Value) && IsFairyEnd(end.Value);
+
+                    NoteDirection? startDirection = null;
+                    NoteDirection? endDirection = null;
+                    NoteType startType = NoteType.Hold;
+                    NoteType endType = NoteType.HoldEnd;
+                    if (fairy)
+                    {
+                        startType = BmsNoteDataParser.GetNoteType(start.Value, out startDirection);
+                        endType = BmsNoteDataParser.GetNoteType(end.Value, out endDirection);
+                    }
+
+                    notes.Add(CreateNote(laneChannel, lane, isLeft, start.Tick, startType, startDirection, baseBpm));
+                    notes.Add(CreateNote(laneChannel, lane, isLeft, end.Tick, endType, endDirection, baseBpm));
+                    pairs++;
+                }
+
+                if (i < cells.Count)
+                {
+                    notes.Add(CreateNote(laneChannel, lane, isLeft, cells[i].Tick, NoteType.Touch, null, baseBpm));
+                    unpairedStarts++;
+                }
             }
 
             private static bool IsFairyStart(int value) => value >= 0x11 && value <= 0x18;
