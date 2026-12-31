@@ -246,6 +246,13 @@ namespace GRC2.Parsers
                     continue;
 
                 bool isBpmChannel = channel == 0x03 || channel == 0x08;
+                bool isLaneChannel = !isBpmChannel && BmsNoteDataParser.ChannelToLaneMap.ContainsKey(channel);
+                bool isLongNoteChannel = !isBpmChannel && !isLaneChannel && longNotes != null && BmsLongNoteChannels.IsLaneLongNoteChannel(channel);
+                bool isIgnoredChannel = !isBpmChannel && !isLaneChannel && !isLongNoteChannel && ignoredChannelNotes != null && BmsNoteDataParser.IsIgnoredPlayableChannel(channel);
+                bool isStopChannel = channel == 0x09;
+                if (!isBpmChannel && !isLaneChannel && !isLongNoteChannel && !isIgnoredChannel && !isStopChannel)
+                    continue;
+
                 string rawData = trimmed.Substring(MeasureHeaderLength);
                 string data = rawData.Trim();
                 float startTick = measureStartTicks != null && measure >= 0 && measure < measureStartTicks.Length ? measureStartTicks[measure] : measure;
@@ -259,7 +266,7 @@ namespace GRC2.Parsers
                     misaligned?.Check(measure, channel, data, bpmValueWidth);
                     ProcessBpmChange(channel, data, measure, bpmIndexTable, bpmChanges, startTick, length, bpmValueWidth);
                 }
-                else if (BmsNoteDataParser.ChannelToLaneMap.ContainsKey(channel))
+                else if (isLaneChannel)
                 {
                     // 노트 채널 처리 (11-12, 14-16, 18)
                     misaligned?.Check(measure, channel, data, noteValueWidth);
@@ -268,16 +275,16 @@ namespace GRC2.Parsers
                         note.BaseBpm = baseBpm; // 매칭 시간 오차 범위 계산용
                     notes.AddRange(parsedNotes);
                 }
-                else if (longNotes != null && BmsLongNoteChannels.IsLaneLongNoteChannel(channel))
+                else if (isLongNoteChannel)
                 {
                     misaligned?.Check(measure, channel, data, noteValueWidth);
                     longNotes.AddLine(channel, data, noteValueWidth, startTick, length);
                 }
-                else if (ignoredChannelNotes != null && BmsNoteDataParser.IsIgnoredPlayableChannel(channel))
+                else if (isIgnoredChannel)
                 {
                     ignoredChannelNotes.AddLine(channel, rawData, noteValueWidth);
                 }
-                else if (channel == 0x09)
+                else
                 {
                     // 정지 채널은 BmsStops가 읽습니다. 여기서는 길이만 봅니다.
                     misaligned?.Check(measure, channel, data, stopIndexWidth);

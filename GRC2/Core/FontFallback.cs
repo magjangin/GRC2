@@ -378,10 +378,13 @@ namespace GRC2.Core
             return null;
         }
 
+        private static readonly Comparison<KeyValuePair<string, List<string>>> CompareFontCoverageEntry =
+            (a, b) => StringComparer.Ordinal.Compare(a.Key, b.Key);
+
         private static void LogCoverageByFont(Dictionary<string, List<string>> byFont)
         {
             var sortedPairs = new List<KeyValuePair<string, List<string>>>(byFont);
-            sortedPairs.Sort((a, b) => StringComparer.Ordinal.Compare(a.Key, b.Key));
+            sortedPairs.Sort(CompareFontCoverageEntry);
             for (int i = 0; i < sortedPairs.Count; i++)
                 MelonLogger.Msg($"{LogPrefix} {sortedPairs[i].Key}: {string.Join("", sortedPairs[i].Value)}");
         }
