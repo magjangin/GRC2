@@ -24,6 +24,8 @@ namespace GRC2.Core
     {
         private const string Prefix = "[결과 화면 진단]";
         private const string CaptureFileName = "result_screen_last.png";
+        private const float ActivateTimeoutSeconds = 5f;
+        private const float CaptureDelaySeconds = 3f;
         private static bool _started;
 
         public static void Run(TextMeshProUGUI title)
@@ -38,7 +40,7 @@ namespace GRC2.Core
         private static IEnumerator RunCoroutine(TextMeshProUGUI title)
         {
             // 제목이 페이드 연출 뒤에 켜질 수 있어 최대 5초까지 활성화를 기다린 뒤, 결과 연출이 자리 잡도록 3초 더 기다립니다.
-            float deadline = Time.realtimeSinceStartup + 5f;
+            float deadline = Time.realtimeSinceStartup + ActivateTimeoutSeconds;
             do { yield return null; }
             while (title != null && !title.isActiveAndEnabled && Time.realtimeSinceStartup < deadline);
 
@@ -48,7 +50,7 @@ namespace GRC2.Core
                 yield break;
             }
 
-            float captureAt = Time.realtimeSinceStartup + 3f;
+            float captureAt = Time.realtimeSinceStartup + CaptureDelaySeconds;
             while (title != null && Time.realtimeSinceStartup < captureAt)
                 yield return null;
 

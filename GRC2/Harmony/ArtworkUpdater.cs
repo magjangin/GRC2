@@ -85,7 +85,7 @@ namespace GRC2.Harmony
             cMusicSelectSceneUIUpdater sceneUpdater,
             Sprite sprite)
         {
-            if (sprite == null || sprite.texture == null)
+            if (!CustomAssetManager.IsSpriteAlive(sprite))
             {
                 return;
             }
