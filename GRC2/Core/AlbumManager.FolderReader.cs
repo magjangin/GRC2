@@ -106,6 +106,7 @@ namespace GRC2.Core
                 }
                 catch (Exception ex)
                 {
+                    ModLog.RecordUpdateSignal("[AlbumManager]", ex);
                     ModLog.Verbose($"[AlbumManager] BMS 헤더 메타데이터 추출 생략: {ex.Message}");
                 }
             }

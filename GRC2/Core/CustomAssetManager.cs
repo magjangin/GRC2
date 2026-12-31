@@ -487,8 +487,9 @@ namespace GRC2.Core
                 string name = ActiveSceneName.Current;
                 return GameSceneNames.IsInjectionDisallowed(name);
             }
-            catch
+            catch (Exception ex)
             {
+                ModLog.RecordUpdateSignal("[CustomAssetManager]", ex);
                 return false;
             }
         }

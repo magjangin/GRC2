@@ -98,8 +98,9 @@ namespace GRC2.Harmony
             {
                 return LabelFor(LocalizationSettings.SelectedLocale?.Identifier.Code);
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                ModLog.RecordUpdateSignal("[CustomSeriesFilter]", ex);
                 return LabelFor(null);
             }
         }

@@ -491,6 +491,7 @@ namespace GRC2.Injectors
                 }
                 catch (Exception ex)
                 {
+                    ModLog.RecordUpdateSignal("[BGAPlayerHook]", ex);
                     ModLog.Verbose($"[BGAPlayerHook] 배속 복원 실패: {ex.Message}");
                 }
             }
