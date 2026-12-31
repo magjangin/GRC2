@@ -4,7 +4,7 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
-## [Unreleased]
+## [0.15.9] - 2026-12-31
 
 ### 리팩토링
 - **긴 메서드 단계별 분리 (1~2회차):** 파서·차트·설정·ID배정기(`BmsParser.cs`, `ChartConversionProbe.cs`, `BmsNoteConverter.cs`, `CustomKeySettings.cs`, `CustomMusicIdAllocator.cs`)와 에셋·미디어·HUD·필터(`CustomAssetManager.cs`, `BgaBgmSyncManager.cs`, `BgmBgaInjector.cs`, `GameHud.cs`, `CustomSeriesFilterPatch.cs`)의 긴 메서드를 의미 단위 `private static` 헬퍼로 분리했습니다. 동작은 그대로입니다.
