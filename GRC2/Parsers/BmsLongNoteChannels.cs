@@ -39,13 +39,17 @@ namespace GRC2.Parsers
             {
                 if (string.IsNullOrEmpty(line))
                     continue;
-                var trimmed = line.TrimStart();
-                if (trimmed.Length < 8 || !trimmed.StartsWith("#LNTYPE", StringComparison.OrdinalIgnoreCase))
+                int start = 0;
+                while (start < line.Length && char.IsWhiteSpace(line[start]))
+                    start++;
+                if (line.Length - start < 8 || line[start] != '#')
                     continue;
-                char next = trimmed[7];
+                if (string.Compare(line, start, "#LNTYPE", 0, 7, StringComparison.OrdinalIgnoreCase) != 0)
+                    continue;
+                char next = line[start + 7];
                 if (next != ' ' && next != '\t' && next != ':')
                     continue;
-                var value = trimmed.Substring(8).Trim().TrimStart(':').Trim();
+                var value = line.Substring(start + 8).Trim().TrimStart(':').Trim();
                 return int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int lnType) && lnType > 0 ? lnType : 1;
             }
 
