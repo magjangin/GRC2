@@ -115,7 +115,7 @@ namespace GRC2.Harmony
             if (artworkManager != null && ArtWorkRef.IsAvailable)
             {
                 cMusicSelectArtWork artwork = ArtWorkRef[artworkManager];
-                if (artwork != null)
+                if (artwork != null && artwork.gameObject != null)
                 {
                     return artwork;
                 }

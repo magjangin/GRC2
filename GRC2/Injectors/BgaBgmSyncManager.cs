@@ -214,10 +214,11 @@ namespace GRC2.Injectors
 
         private static cBGMBeatManager GetBgmBeatManager()
         {
-            if (_cachedBgmManager != null)
+            if (_cachedBgmManager != null && _cachedBgmManager.gameObject != null)
             {
                 return _cachedBgmManager;
             }
+            _cachedBgmManager = null;
 
             if (Time.unscaledTime < _nextManagerSearchTime)
             {
@@ -431,13 +432,13 @@ namespace GRC2.Injectors
 
         private static void SetSpeed(VideoPlayer videoPlayer, float speed)
         {
-            if (videoPlayer != null && videoPlayer.canSetPlaybackSpeed && Math.Abs(videoPlayer.playbackSpeed - speed) > 0.0005f)
+            if (videoPlayer != null && videoPlayer.gameObject != null && videoPlayer.canSetPlaybackSpeed && Math.Abs(videoPlayer.playbackSpeed - speed) > 0.0005f)
                 videoPlayer.playbackSpeed = speed;
         }
 
         private static float ReadCurrentBgmTime()
         {
-            if (_bgmAudioSource != null && _bgmAudioSource.isPlaying)
+            if (_bgmAudioSource != null && _bgmAudioSource.gameObject != null && _bgmAudioSource.isPlaying)
             {
                 float time = _bgmAudioSource.time;
                 return time > 0f ? time : GetBgmTimeFromManager();
@@ -486,7 +487,7 @@ namespace GRC2.Injectors
             {
                 try
                 {
-                    if (videoPlayer != null)
+                    if (videoPlayer != null && videoPlayer.gameObject != null)
                         SetSpeed(videoPlayer, 1f);
                 }
                 catch (Exception ex)

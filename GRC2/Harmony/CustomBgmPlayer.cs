@@ -129,7 +129,7 @@ namespace GRC2.Harmony
             try
             {
                 var clip = DownloadHandlerAudioClip.GetContent(request);
-                if (clip != null && (clip.samples <= 0 || clip.length <= 0f))
+                if (clip != null && (clip.samples <= 0 || clip.length <= 0f || float.IsNaN(clip.length) || float.IsInfinity(clip.length)))
                 {
                     UnityEngine.Object.Destroy(clip);
                     return null;
@@ -158,7 +158,7 @@ namespace GRC2.Harmony
 
         private static void EnsureAudioSource()
         {
-            if (_customBgmAudioSource != null)
+            if (_customBgmAudioSource != null && _customBgmAudioSource.gameObject != null)
             {
                 return;
             }
@@ -175,7 +175,7 @@ namespace GRC2.Harmony
 
         private static void PlayClip(string path, AudioClip clip)
         {
-            if (_customBgmAudioSource == null || clip == null)
+            if (_customBgmAudioSource == null || _customBgmAudioSource.gameObject == null || clip == null)
             {
                 return;
             }
@@ -238,7 +238,7 @@ namespace GRC2.Harmony
             if (clip == null)
                 return;
 
-            if (_customBgmAudioSource != null && _customBgmAudioSource.clip == clip)
+            if (_customBgmAudioSource != null && _customBgmAudioSource.gameObject != null && _customBgmAudioSource.clip == clip)
             {
                 if (_customBgmAudioSource.isPlaying)
                     _customBgmAudioSource.Stop();
