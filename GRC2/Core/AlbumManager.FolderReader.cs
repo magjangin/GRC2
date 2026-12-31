@@ -106,6 +106,7 @@ namespace GRC2.Core
                 }
                 catch (Exception ex)
                 {
+                    ModLog.RecordUpdateSignal("[AlbumManager]", ex);
                     ModLog.Verbose($"[AlbumManager] BMS 헤더 메타데이터 추출 생략: {ex.Message}");
                 }
             }
@@ -150,7 +151,7 @@ namespace GRC2.Core
         /// <c>._hwa2.bms</c>·<c>._cover.png</c>가 진짜 대신 골라져 노트 없는 곡이나 깨진 자켓이 됐습니다(2026-12-27).
         /// </summary>
         internal static bool IsMacSidecarFile(string filePath) =>
-            Path.GetFileName(filePath).StartsWith("._", StringComparison.Ordinal);
+            PathHelper.IsMacSidecarFile(filePath);
 
         private static void AddAlbumFile(AlbumInfo albumInfo, string filePath)
         {

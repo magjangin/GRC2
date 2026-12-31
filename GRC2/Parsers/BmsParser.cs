@@ -43,7 +43,7 @@ namespace GRC2.Parsers
             const int MaxHeaderBytes = 32 * 1024;
             byte[] buffer;
             int bytesRead;
-            using (var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            using (var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             {
                 int toRead = (int)Math.Min(fs.Length, MaxHeaderBytes);
                 if (toRead <= 0)
@@ -359,27 +359,10 @@ namespace GRC2.Parsers
                 CollectBpmInfo(lines, ref baseBpm, ref baseFreq, bpmIndexTable, bpmIndexWidth);
 
                 // 1-1단계: 마디 길이 배율 채널 02 (#xxx02:factor) 수집 (E1 완전 수정)
-                var rejectedLengths = new List<string>();
-                var measureLengths = CollectMeasureLengths(lines, rejectedLengths);
-                if (rejectedLengths.Count > 0)
-                    SafeLogWarning($"[BmsParser] {sourceName}: 마디 길이 {rejectedLengths.Count}개를 읽지 못해 1로 봅니다. 그 뒤 노트가 밀릴 수 있습니다(첫 줄 {rejectedLengths[0]}). 0보다 크고 1000 이하인 소수로 적으세요(예: #00102:0.75).");
-                var measureStartTicks = measureLengths.Count > 0 ? BuildMeasureStartTicks(measureLengths, 1000) : null;
+                var measureLengths = CollectMeasureLengthsWithWarning(lines, sourceName, out var measureStartTicks);
 
                 // 2단계: 노트 데이터 파싱
-                var unmappedNoteValues = new BmsNoteDataParser.UnmappedNoteValues();
-                var ignoredChannelNotes = new BmsNoteDataParser.IgnoredChannelNotes();
-                // 롱노트 채널(51·52·54·55·56·58)은 모아 두었다가 LNTYPE 1일 때만 홀드로 바꿉니다(E8).
-                int lnType = BmsLongNoteChannels.DetectLnType(lines);
-                var longNotes = new BmsLongNoteChannels.Collector();
-                // #LNOBJ 값(레인 채널 안의 롱노트 끝 표시)은 끝 칸으로 표시해 두고 정렬 뒤 앞 노트와 짝짓습니다(E9).
-                var lnObjValues = BmsLnObj.DetectValues(lines, out var rejectedLnObj);
-                var lnObj = lnObjValues.Count > 0 ? new BmsLnObj.Marker(lnObjValues) : null;
-                var misaligned = new BmsNoteDataParser.MisalignedLines();
-                ParseNotes(lines, notes, baseBpm, bpmIndexTable, bpmChanges, noteValueWidth, measureLengths, measureStartTicks, unmappedNoteValues, ignoredChannelNotes, longNotes, lnObj, misaligned, bpmIndexWidth, stopIndexWidth);
-                ReportMisalignedLines(misaligned, noteValueWidth, sourceName);
-                AddLongNotes(longNotes, notes, baseBpm, lnType, sourceName);
-                ReportUnmappedNoteValues(unmappedNoteValues, sourceName);
-                ReportIgnoredChannelNotes(ignoredChannelNotes, sourceName);
+                ParseNotesAndReport(lines, notes, baseBpm, bpmIndexTable, bpmChanges, noteValueWidth, measureLengths, measureStartTicks, sourceName, bpmIndexWidth, stopIndexWidth, out var lnObj, out var rejectedLnObj);
 
                 // 노트 순서 무결성 보장: 마디 정의가 뒤섞인 파일이라도 Tick 순으로 정렬 (P30).
                 // 같은 Tick의 노트(동시 노트)는 파일 순서를 지켜야 하므로 안정 정렬을 씁니다(P34: List.Sort는 순서를 뒤섞음).
@@ -421,6 +404,50 @@ namespace GRC2.Parsers
                 Helpers.ErrorLogger.LogException(ex, "[BmsParser]", "텍스트 파싱 오류");
                 return new List<BmsNote>();
             }
+        }
+
+        private static Dictionary<int, float> CollectMeasureLengthsWithWarning(
+            string[] lines,
+            string sourceName,
+            out float[] measureStartTicks)
+        {
+            var rejectedLengths = new List<string>();
+            var measureLengths = CollectMeasureLengths(lines, rejectedLengths);
+            if (rejectedLengths.Count > 0)
+                SafeLogWarning($"[BmsParser] {sourceName}: 마디 길이 {rejectedLengths.Count}개를 읽지 못해 1로 봅니다. 그 뒤 노트가 밀릴 수 있습니다(첫 줄 {rejectedLengths[0]}). 0보다 크고 1000 이하인 소수로 적으세요(예: #00102:0.75).");
+            measureStartTicks = measureLengths.Count > 0 ? BuildMeasureStartTicks(measureLengths, 1000) : null;
+            return measureLengths;
+        }
+
+        private static void ParseNotesAndReport(
+            string[] lines,
+            List<BmsNote> notes,
+            float baseBpm,
+            Dictionary<int, float> bpmIndexTable,
+            List<BpmChange> bpmChanges,
+            int noteValueWidth,
+            Dictionary<int, float> measureLengths,
+            float[] measureStartTicks,
+            string sourceName,
+            int bpmIndexWidth,
+            int stopIndexWidth,
+            out BmsLnObj.Marker lnObj,
+            out List<string> rejectedLnObj)
+        {
+            var unmappedNoteValues = new BmsNoteDataParser.UnmappedNoteValues();
+            var ignoredChannelNotes = new BmsNoteDataParser.IgnoredChannelNotes();
+            // 롱노트 채널(51·52·54·55·56·58)은 모아 두었다가 LNTYPE 1일 때만 홀드로 바꿉니다(E8).
+            int lnType = BmsLongNoteChannels.DetectLnType(lines);
+            var longNotes = new BmsLongNoteChannels.Collector();
+            // #LNOBJ 값(레인 채널 안의 롱노트 끝 표시)은 끝 칸으로 표시해 두고 정렬 뒤 앞 노트와 짝짓습니다(E9).
+            var lnObjValues = BmsLnObj.DetectValues(lines, out rejectedLnObj);
+            lnObj = lnObjValues.Count > 0 ? new BmsLnObj.Marker(lnObjValues) : null;
+            var misaligned = new BmsNoteDataParser.MisalignedLines();
+            ParseNotes(lines, notes, baseBpm, bpmIndexTable, bpmChanges, noteValueWidth, measureLengths, measureStartTicks, unmappedNoteValues, ignoredChannelNotes, longNotes, lnObj, misaligned, bpmIndexWidth, stopIndexWidth);
+            ReportMisalignedLines(misaligned, noteValueWidth, sourceName);
+            AddLongNotes(longNotes, notes, baseBpm, lnType, sourceName);
+            ReportUnmappedNoteValues(unmappedNoteValues, sourceName);
+            ReportIgnoredChannelNotes(ignoredChannelNotes, sourceName);
         }
 
         /// <summary>

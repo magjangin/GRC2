@@ -106,8 +106,8 @@ namespace GRC2.Tests
         {
             string source = File.ReadAllText(Path.Combine(TestSourceHelper.FindRepoRoot(), "GRC2", "Core", "CustomKeySettings.cs"));
             Assert.Contains("if (!Load(_filePath, out bool changedWhileReading))", source);
-            Assert.Contains("_loadedWriteTimeUtc = changedWhileReading ? DateTime.MinValue : GetWriteTimeUtcOrDefault(filePath);", source);
-            Assert.Contains("TryReadStable(filePath, GetWriteTimeUtcOrDefault, out byte[] bytes)", source);
+            Assert.Contains("_loadedWriteTimeUtc = changedWhileReading ? DateTime.MinValue : PathHelper.GetLastWriteTimeUtcOrMin(filePath);", source);
+            Assert.Contains("TryReadStable(filePath, PathHelper.GetLastWriteTimeUtcOrMin, out byte[] bytes)", source);
             Assert.DoesNotContain("File.ReadAllBytes(filePath), out bool isValidUtf8", source);
         }
 

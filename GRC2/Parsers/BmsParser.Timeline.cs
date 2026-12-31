@@ -371,6 +371,7 @@ namespace GRC2.Parsers
                 stopIndexWidth);
             ReportStops(stops, sourceName);
 
+            bool hasNonFinite = false;
             foreach (var note in notes)
             {
                 note.Time = timeline.ToSeconds(note.Tick) + stops.SecondsBefore(note.Tick);
@@ -384,7 +385,13 @@ namespace GRC2.Parsers
                     var endTime = timeline.ToSeconds(endTick) + stops.SecondsBefore(endTick);
                     note.Duration = endTime - startTime;
                 }
+
+                if (!IsFiniteTime(note.Time) || !IsFiniteTime(note.Duration))
+                    hasNonFinite = true;
             }
+
+            if (!hasNonFinite)
+                return;
 
             // 극단적인 BPM·정지 값이 겹치면 시각이 무한대로 넘칠 수 있습니다. 그런 노트는 게임에 int.MaxValue 샘플로 들어가 끝나지 않는
             // 노트가 되므로 빼고 알립니다(123차, E13). 시각은 Tick 순이라 넘친 노트는 뒤쪽에 모입니다.

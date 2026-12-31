@@ -77,7 +77,7 @@ namespace GRC2.Helpers
                             if (string.IsNullOrEmpty(f)) continue;
                             try
                             {
-                                if (IsSupportedFontExtension(Path.GetExtension(f)))
+                                if (!PathHelper.IsMacSidecarFile(f) && IsSupportedFontExtension(Path.GetExtension(f)))
                                     validFiles.Add(f);
                             }
                             catch { }
@@ -86,7 +86,7 @@ namespace GRC2.Helpers
                     catch { }
                 }
 
-                validFiles.Sort((a, b) => string.Compare(Path.GetFileName(a), Path.GetFileName(b), StringComparison.OrdinalIgnoreCase));
+                validFiles.Sort(CompareByFileName);
                 foreach (var file in validFiles)
                     Add(file);
             }
@@ -113,6 +113,9 @@ namespace GRC2.Helpers
 
             return result;
         }
+
+        private static readonly Comparison<string> CompareByFileName =
+            (a, b) => string.Compare(Path.GetFileName(a), Path.GetFileName(b), StringComparison.OrdinalIgnoreCase);
 
         private static bool IsSupportedFontExtension(string extension)
         {

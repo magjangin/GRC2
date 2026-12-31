@@ -269,56 +269,17 @@ namespace GRC2.Injectors
                     yield break;
                 }
 
-                if (_bgmAudioSource == null)
+                if (_bgmAudioSource == null && !TryEnsureBgmAudioSource(ref nextSourceSearchTime, ref holding, out bool noAlivePlayers))
                 {
-                    if (!HoldPreparedVideoPlayers(ref holding))
-                    {
-                        CleanupSyncCoroutineState();
+                    if (noAlivePlayers)
                         yield break;
-                    }
-
-                    // 오디오 소스를 잃었을 때 0.1초마다 씬 전체 AudioSource를 훑지 않도록 1초 간격으로만 다시 찾습니다.
-                    if (Time.unscaledTime < nextSourceSearchTime)
-                        continue;
-                    nextSourceSearchTime = Time.unscaledTime + ManagerSearchRetrySeconds;
-
-                    _bgmAudioSource = GetCurrentAudioSource();
-                    if (_bgmAudioSource == null)
-                        continue;
+                    continue;
                 }
 
                 try
                 {
                     double bgmTime = ReadCurrentBgmTime();
-                    bool anyAlive = false;
-                    bool anyEvaluated = false;
-                    bool anyHeld = false;
-
-                    for (int i = 0; i < _videoPlayers.Length; i++)
-                    {
-                        var videoPlayer = _videoPlayers[i];
-                        if (videoPlayer == null)
-                            continue;
-
-                        anyAlive = true;
-                        if (!videoPlayer.isPrepared)
-                            continue;
-
-                        anyEvaluated = true;
-                        var decision = BgaSyncPolicy.Decide(
-                            bgmTime,
-                            previousBgmTime,
-                            videoPlayer.time,
-                            videoPlayer.length,
-                            videoPlayer.isPlaying,
-                            Time.realtimeSinceStartup - _lastSeekRealtime[i],
-                            videoPlayer.canSetPlaybackSpeed);
-
-                        if (decision.Action == BgaSyncAction.Hold)
-                            anyHeld = true;
-                        Apply(videoPlayer, i, decision, bgmTime);
-                    }
-
+                    bool anyAlive = StepVideoPlayers(bgmTime, previousBgmTime, out bool anyEvaluated, out bool anyHeld);
                     if (!anyAlive)
                     {
                         CleanupSyncCoroutineState();
@@ -343,6 +304,59 @@ namespace GRC2.Injectors
             }
         }
 
+        private static bool TryEnsureBgmAudioSource(ref float nextSourceSearchTime, ref bool holding, out bool noAlivePlayers)
+        {
+            noAlivePlayers = false;
+            if (!HoldPreparedVideoPlayers(ref holding))
+            {
+                CleanupSyncCoroutineState();
+                noAlivePlayers = true;
+                return false;
+            }
+
+            // 오디오 소스를 잃었을 때 0.1초마다 씬 전체 AudioSource를 훑지 않도록 1초 간격으로만 다시 찾습니다.
+            if (Time.unscaledTime < nextSourceSearchTime)
+                return false;
+            nextSourceSearchTime = Time.unscaledTime + ManagerSearchRetrySeconds;
+
+            _bgmAudioSource = GetCurrentAudioSource();
+            return _bgmAudioSource != null;
+        }
+
+        private static bool StepVideoPlayers(double bgmTime, double? previousBgmTime, out bool anyEvaluated, out bool anyHeld)
+        {
+            bool anyAlive = false;
+            anyEvaluated = false;
+            anyHeld = false;
+
+            for (int i = 0; i < _videoPlayers.Length; i++)
+            {
+                var videoPlayer = _videoPlayers[i];
+                if (videoPlayer == null || videoPlayer.gameObject == null)
+                    continue;
+
+                anyAlive = true;
+                if (!videoPlayer.isPrepared)
+                    continue;
+
+                anyEvaluated = true;
+                var decision = BgaSyncPolicy.Decide(
+                    bgmTime,
+                    previousBgmTime,
+                    videoPlayer.time,
+                    videoPlayer.length,
+                    videoPlayer.isPlaying,
+                    Time.realtimeSinceStartup - _lastSeekRealtime[i],
+                    videoPlayer.canSetPlaybackSpeed);
+
+                if (decision.Action == BgaSyncAction.Hold)
+                    anyHeld = true;
+                Apply(videoPlayer, i, decision, bgmTime);
+            }
+
+            return anyAlive;
+        }
+
         private static bool HoldPreparedVideoPlayers(ref bool holding)
         {
             if (_videoPlayers == null)
@@ -352,7 +366,7 @@ namespace GRC2.Injectors
             for (int i = 0; i < _videoPlayers.Length; i++)
             {
                 var videoPlayer = _videoPlayers[i];
-                if (videoPlayer == null)
+                if (videoPlayer == null || videoPlayer.gameObject == null)
                     continue;
 
                 anyAlive = true;
@@ -377,7 +391,7 @@ namespace GRC2.Injectors
 
         private static void Apply(VideoPlayer videoPlayer, int index, BgaSyncDecision decision, double bgmTime)
         {
-            if (videoPlayer == null)
+            if (videoPlayer == null || videoPlayer.gameObject == null)
                 return;
 
             switch (decision.Action)
@@ -477,6 +491,7 @@ namespace GRC2.Injectors
                 }
                 catch (Exception ex)
                 {
+                    ModLog.RecordUpdateSignal("[BGAPlayerHook]", ex);
                     ModLog.Verbose($"[BGAPlayerHook] 배속 복원 실패: {ex.Message}");
                 }
             }

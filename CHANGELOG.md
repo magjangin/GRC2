@@ -4,6 +4,21 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.15.9] - 2026-12-31
+
+### 리팩토링
+- **긴 메서드 단계별 분리 (1~2회차):** 파서·차트·설정·ID배정기(`BmsParser.cs`, `ChartConversionProbe.cs`, `BmsNoteConverter.cs`, `CustomKeySettings.cs`, `CustomMusicIdAllocator.cs`)와 에셋·미디어·HUD·필터(`CustomAssetManager.cs`, `BgaBgmSyncManager.cs`, `BgmBgaInjector.cs`, `GameHud.cs`, `CustomSeriesFilterPatch.cs`)의 긴 메서드를 의미 단위 `private static` 헬퍼로 분리했습니다. 동작은 그대로입니다.
+- **중복 유틸 통합 (3회차):** 4곳에 흩어져 있던 파일 수정 시각 조회 헬퍼를 `PathHelper.GetLastWriteTimeUtcOrMin`으로 통합하고, macOS 부속 파일 판별을 `PathHelper.IsMacSidecarFile`로 모았습니다.
+
+### 수정 · 감사 보강
+- **예외 신호 호환성 리포트 전달 (4회차):** 무음·상세 로그 `catch` 4곳(`AlbumManager.FolderReader.cs`, `BgaBgmSyncManager.cs`, `CustomSeriesFilterPatch.cs`, `CustomAssetManager.cs`)에서 `ModLog.RecordUpdateSignal`을 호출해 사라진 게임 멤버 등 업데이트 신호가 `compat_report.txt`에 남도록 보강했습니다.
+- **Unity 오브젝트 파괴 가드 (5회차):** `BgaBgmSyncManager.cs`, `BgaInjector.cs`, `SongTitleMarqueePatch.cs`의 `gameObject == null` 생존 가드를 보강했습니다.
+- **성능·할당 점검 (6회차):** `BmsParser.Timeline.cs`에서 비유한 노트가 없는 일반 차트의 2차 순회를 건너뛰고, `FallbackFontCandidates.cs` 정렬 람다를 정적 비교자로 승격했습니다.
+- **파일 I/O 방어 (7회차):** 사용자 폰트 스캔(`FallbackFontCandidates.cs`)에서 macOS `._*` 부속 파일을 제외하고, `BmsParser.ExtractHeaderMetadataFromFile`에 `FileShare.Delete` 공유 모드를 추가했으며, `SteamBuildInfo.ReadInstalledBuildId`가 공유 잠금으로 `.acf`를 읽도록 보강했습니다.
+
+### 테스트
+- `GRC2.Tests/AuditRound174Tests.cs` 14개 추가(총 1185개 통과, 게임 Mono 실행 포함). `AuditRound57Tests`의 헬퍼 이름 기대값도 `PathHelper.GetLastWriteTimeUtcOrMin`에 맞췄습니다.
+
 ## [0.15.8] - 2026-12-30
 
 판정바를 켜고 플레이할 때, 첫 노트를 친 직후 게임이 잠깐 멈추던 문제를 고쳤습니다.

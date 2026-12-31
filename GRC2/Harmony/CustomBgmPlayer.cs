@@ -227,16 +227,10 @@ namespace GRC2.Harmony
             _activeRequest = null;
         }
 
-        private static DateTime GetWriteTimeUtcOrMin(string path)
-        {
-            try { return File.GetLastWriteTimeUtc(path); }
-            catch { return DateTime.MinValue; }
-        }
-
         private static bool IsClipCacheStale(string path)
         {
             return !ClipCacheWriteTimeUtc.TryGetValue(path, out var cachedAt) ||
-                   cachedAt != GetWriteTimeUtcOrMin(path);
+                   cachedAt != PathHelper.GetLastWriteTimeUtcOrMin(path);
         }
 
         private static void DestroyClipSafely(AudioClip clip)
@@ -305,7 +299,7 @@ namespace GRC2.Harmony
 
             clip.hideFlags = HideFlags.DontUnloadUnusedAsset;
             ClipCache[path] = clip;
-            ClipCacheWriteTimeUtc[path] = GetWriteTimeUtcOrMin(path);
+            ClipCacheWriteTimeUtc[path] = PathHelper.GetLastWriteTimeUtcOrMin(path);
             string evictedPath = CacheOrder.Touch(path);
             if (evictedPath == null)
             {

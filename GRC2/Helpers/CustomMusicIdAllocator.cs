@@ -59,29 +59,47 @@ namespace GRC2.Helpers
             Func<int, bool> reservedCheck = isReserved ?? NeverReserved;
 
             // 1) 기존 맵에서 아직 쓸 수 있는 항목을 옮깁니다. 범위를 벗어났거나 예약 값이거나 다른 키와 겹친 항목은 버립니다.
-            if (existingMap != null && existingMap.Count > 0)
-            {
-                var existingList = new List<KeyValuePair<string, int>>(existingMap);
-                existingList.Sort(CompareExistingEntry);
-                for (int i = 0; i < existingList.Count; i++)
-                {
-                    var pair = existingList[i];
-                    if (string.IsNullOrWhiteSpace(pair.Key) ||
-                        pair.Value < startInclusive || pair.Value > endInclusive ||
-                        reservedCheck(pair.Value) || !used.Add(pair.Value) ||
-                        result.FullMap.ContainsKey(pair.Key))
-                    {
-                        result.Changed = true;
-                        continue;
-                    }
-                    result.FullMap[pair.Key] = pair.Value;
-                }
-            }
+            CopyValidExistingEntries(existingMap, startInclusive, endInclusive, reservedCheck, used, result);
 
             if (albumKeys == null)
                 return result;
 
             // 2) 이번 목록의 앨범: 맵에 있으면 그 ID, 없으면 비어 있는 가장 작은 ID.
+            var sortedKeys = SortUniqueAlbumKeys(albumKeys);
+            AssignIds(sortedKeys, startInclusive, endInclusive, reservedCheck, used, result);
+            return result;
+        }
+
+        private static void CopyValidExistingEntries(
+            IDictionary<string, int> existingMap,
+            int startInclusive,
+            int endInclusive,
+            Func<int, bool> reservedCheck,
+            HashSet<int> used,
+            Result result)
+        {
+            if (existingMap == null || existingMap.Count == 0)
+                return;
+
+            var existingList = new List<KeyValuePair<string, int>>(existingMap);
+            existingList.Sort(CompareExistingEntry);
+            for (int i = 0; i < existingList.Count; i++)
+            {
+                var pair = existingList[i];
+                if (string.IsNullOrWhiteSpace(pair.Key) ||
+                    pair.Value < startInclusive || pair.Value > endInclusive ||
+                    reservedCheck(pair.Value) || !used.Add(pair.Value) ||
+                    result.FullMap.ContainsKey(pair.Key))
+                {
+                    result.Changed = true;
+                    continue;
+                }
+                result.FullMap[pair.Key] = pair.Value;
+            }
+        }
+
+        private static List<string> SortUniqueAlbumKeys(IEnumerable<string> albumKeys)
+        {
             var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var sortedKeys = new List<string>();
             foreach (var rawKey in albumKeys)
@@ -90,7 +108,17 @@ namespace GRC2.Helpers
                     sortedKeys.Add(rawKey);
             }
             sortedKeys.Sort(StringComparer.OrdinalIgnoreCase);
+            return sortedKeys;
+        }
 
+        private static void AssignIds(
+            List<string> sortedKeys,
+            int startInclusive,
+            int endInclusive,
+            Func<int, bool> reservedCheck,
+            HashSet<int> used,
+            Result result)
+        {
             long next = startInclusive;
             for (int i = 0; i < sortedKeys.Count; i++)
             {
@@ -117,8 +145,6 @@ namespace GRC2.Helpers
                 result.Changed = true;
                 next++;
             }
-
-            return result;
         }
 
         /// <summary>

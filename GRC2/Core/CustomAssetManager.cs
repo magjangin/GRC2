@@ -170,16 +170,10 @@ namespace GRC2.Core
             return true;
         }
 
-        private static DateTime GetWriteTimeUtcOrMin(string path)
-        {
-            try { return File.GetLastWriteTimeUtc(path); }
-            catch { return DateTime.MinValue; }
-        }
-
         private static bool IsArtworkCacheStale(string normalizedPath)
         {
             return !ArtworkCacheWriteTimeUtc.TryGetValue(normalizedPath, out var cachedAt) ||
-                   cachedAt != GetWriteTimeUtcOrMin(normalizedPath);
+                   cachedAt != PathHelper.GetLastWriteTimeUtcOrMin(normalizedPath);
         }
 
         private static void EvictCachedArtwork(string normalizedPath)
@@ -257,51 +251,7 @@ namespace GRC2.Core
                             yield break;
                         }
 
-                        try
-                        {
-                            if (request.result == UnityWebRequest.Result.Success)
-                            {
-                                if (!TryGetCustomArtwork(imagePath, out loadedSprite))
-                                {
-                                    Texture2D texture = DownloadHandlerTexture.GetContent(request);
-                                    if (texture != null && texture.width > 0 && texture.height > 0)
-                                    {
-                                        loadedSprite = CreateArtworkSprite(imagePath, texture);
-                                        if (loadedSprite != null)
-                                        {
-                                            CacheArtwork(imagePath, loadedSprite);
-                                        }
-                                        else
-                                        {
-                                            UnityEngine.Object.Destroy(texture);
-                                            MarkArtworkFailed(imagePath, "스프라이트를 생성하지 못했습니다");
-                                        }
-                                    }
-                                    else
-                                    {
-                                        if (texture != null)
-                                            UnityEngine.Object.Destroy(texture);
-                                        MarkArtworkFailed(imagePath, "이미지를 해석하지 못했습니다(빈 텍스처)");
-                                    }
-                                }
-                            }
-                            else if (request.result == UnityWebRequest.Result.DataProcessingError)
-                            {
-                                // 해석 실패는 다시 읽어도 같습니다. 파일 없음·잠김(ConnectionError)은 일시적일 수 있어 기억하지 않습니다.
-                                MarkArtworkFailed(imagePath, $"이미지를 해석하지 못했습니다({request.error})");
-                            }
-                            else
-                            {
-                                MelonLogger.Warning(
-                                    $"[CustomAssetManager] 비동기 아트워크 로드 실패 ({Path.GetFileName(imagePath)}): {request.error}");
-                            }
-                        }
-                        catch (Exception ex)
-                        {
-                            ModLog.Warning(
-                                $"[CustomAssetManager] 비동기 아트워크 디코딩 실패 ({Path.GetFileName(imagePath)}): {ex.Message}", ex);
-                            MarkArtworkFailed(imagePath, null);
-                        }
+                        HandleArtworkRequestResult(request, imagePath, out loadedSprite);
                     }
                 }
 
@@ -313,6 +263,59 @@ namespace GRC2.Core
             finally
             {
                 CompleteArtworkRequest(imagePath, loadedSprite);
+            }
+        }
+
+        private static void HandleArtworkRequestResult(UnityWebRequest request, string imagePath, out Sprite loadedSprite)
+        {
+            loadedSprite = null;
+            try
+            {
+                if (request.result == UnityWebRequest.Result.Success)
+                {
+                    if (!TryGetCustomArtwork(imagePath, out loadedSprite))
+                        TryCreateAndCacheArtwork(request, imagePath, out loadedSprite);
+                }
+                else if (request.result == UnityWebRequest.Result.DataProcessingError)
+                {
+                    // 해석 실패는 다시 읽어도 같습니다. 파일 없음·잠김(ConnectionError)은 일시적일 수 있어 기억하지 않습니다.
+                    MarkArtworkFailed(imagePath, $"이미지를 해석하지 못했습니다({request.error})");
+                }
+                else
+                {
+                    MelonLogger.Warning(
+                        $"[CustomAssetManager] 비동기 아트워크 로드 실패 ({Path.GetFileName(imagePath)}): {request.error}");
+                }
+            }
+            catch (Exception ex)
+            {
+                ModLog.Warning(
+                    $"[CustomAssetManager] 비동기 아트워크 디코딩 실패 ({Path.GetFileName(imagePath)}): {ex.Message}", ex);
+                MarkArtworkFailed(imagePath, null);
+            }
+        }
+
+        private static void TryCreateAndCacheArtwork(UnityWebRequest request, string imagePath, out Sprite loadedSprite)
+        {
+            loadedSprite = null;
+            Texture2D texture = DownloadHandlerTexture.GetContent(request);
+            if (texture == null || texture.width <= 0 || texture.height <= 0)
+            {
+                if (texture != null)
+                    UnityEngine.Object.Destroy(texture);
+                MarkArtworkFailed(imagePath, "이미지를 해석하지 못했습니다(빈 텍스처)");
+                return;
+            }
+
+            loadedSprite = CreateArtworkSprite(imagePath, texture);
+            if (loadedSprite != null)
+            {
+                CacheArtwork(imagePath, loadedSprite);
+            }
+            else
+            {
+                UnityEngine.Object.Destroy(texture);
+                MarkArtworkFailed(imagePath, "스프라이트를 생성하지 못했습니다");
             }
         }
 
@@ -357,7 +360,7 @@ namespace GRC2.Core
             }
 
             ArtworkCache[path] = sprite;
-            ArtworkCacheWriteTimeUtc[path] = GetWriteTimeUtcOrMin(path);
+            ArtworkCacheWriteTimeUtc[path] = PathHelper.GetLastWriteTimeUtcOrMin(path);
             FailedArtworkWriteTimeUtc.Remove(path);
             string evicted = ArtworkCacheOrder.Touch(path);
             if (evicted != null)
@@ -382,7 +385,7 @@ namespace GRC2.Core
                 !FailedArtworkWriteTimeUtc.TryGetValue(normalizedPath, out DateTime failedAt))
                 return false;
 
-            DateTime now = GetWriteTimeUtcOrMin(normalizedPath);
+            DateTime now = PathHelper.GetLastWriteTimeUtcOrMin(normalizedPath);
             if (failedAt != DateTime.MinValue && failedAt == now)
                 return true;
 
@@ -396,7 +399,7 @@ namespace GRC2.Core
             if (string.IsNullOrEmpty(normalizedPath))
                 return;
 
-            DateTime writeTime = GetWriteTimeUtcOrMin(normalizedPath);
+            DateTime writeTime = PathHelper.GetLastWriteTimeUtcOrMin(normalizedPath);
             bool isNew = !FailedArtworkWriteTimeUtc.TryGetValue(normalizedPath, out DateTime previous) || previous != writeTime;
             FailedArtworkWriteTimeUtc[normalizedPath] = writeTime;
             if (isNew && reason != null)
@@ -484,8 +487,9 @@ namespace GRC2.Core
                 string name = ActiveSceneName.Current;
                 return GameSceneNames.IsInjectionDisallowed(name);
             }
-            catch
+            catch (Exception ex)
             {
+                ModLog.RecordUpdateSignal("[CustomAssetManager]", ex);
                 return false;
             }
         }

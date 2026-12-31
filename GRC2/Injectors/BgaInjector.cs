@@ -229,7 +229,7 @@ namespace GRC2.Injectors
             for (int i = 0; i < players.Count; i++)
             {
                 var vp = players[i];
-                if (vp != null && !vp.isPrepared)
+                if (vp != null && vp.gameObject != null && !vp.isPrepared)
                     return false;
             }
             return true;
@@ -241,7 +241,7 @@ namespace GRC2.Injectors
             for (int i = 0; i < players.Count; i++)
             {
                 var vp = players[i];
-                if (vp != null && vp.isPrepared)
+                if (vp != null && vp.gameObject != null && vp.isPrepared)
                     count++;
             }
             return count;
@@ -281,11 +281,10 @@ namespace GRC2.Injectors
             for (int i = 0; i < activeVideoPlayers.Count; i++)
             {
                 var vp = activeVideoPlayers[i];
-                if (vp != null && vp.isPlaying)
+                if (vp != null && vp.gameObject != null && vp.isPlaying)
                 {
                     playingList.Add(vp);
-                    string vpName = vp.gameObject != null ? vp.gameObject.name : "(destroyed)";
-                    ModLog.Verbose($"[BgaInjector] {vpName} 재생 중 ✓");
+                    ModLog.Verbose($"[BgaInjector] {vp.gameObject.name} 재생 중 ✓");
                 }
             }
             return playingList.ToArray();

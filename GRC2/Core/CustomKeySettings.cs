@@ -142,7 +142,7 @@ namespace GRC2.Core
                 }
 
                 // 읽는 도중 바뀌었으면 "읽은 시각"을 비워 두어 다음 Reload가 반드시 다시 읽게 합니다(57차 감사, R33).
-                _loadedWriteTimeUtc = changedWhileReading ? DateTime.MinValue : GetWriteTimeUtcOrDefault(filePath);
+                _loadedWriteTimeUtc = changedWhileReading ? DateTime.MinValue : PathHelper.GetLastWriteTimeUtcOrMin(filePath);
                 _announcedWriteTimeUtc = _loadedWriteTimeUtc;
                 SafeMsg("[CustomKeySettings] 로드 완료: " + DescribeSettings());
             }
@@ -170,7 +170,7 @@ namespace GRC2.Core
                     return;
                 }
 
-                var writeTimeUtc = GetWriteTimeUtcOrDefault(_filePath);
+                var writeTimeUtc = PathHelper.GetLastWriteTimeUtcOrMin(_filePath);
                 if (writeTimeUtc == _loadedWriteTimeUtc)
                     return; // 파일이 그대로면 다시 읽을 이유가 없습니다.
 
@@ -210,7 +210,7 @@ namespace GRC2.Core
 
             try
             {
-                var writeTimeUtc = GetWriteTimeUtcOrDefault(_filePath);
+                var writeTimeUtc = PathHelper.GetLastWriteTimeUtcOrMin(_filePath);
                 if (writeTimeUtc == DateTime.MinValue ||
                     writeTimeUtc == MissingFileWriteTimeUtc ||
                     writeTimeUtc == _loadedWriteTimeUtc ||
@@ -225,18 +225,6 @@ namespace GRC2.Core
             catch
             {
                 // 에디터가 저장하는 순간에는 접근이 막힐 수 있습니다. 다음 폴링에서 다시 확인합니다.
-            }
-        }
-
-        private static DateTime GetWriteTimeUtcOrDefault(string filePath)
-        {
-            try
-            {
-                return File.GetLastWriteTimeUtc(filePath);
-            }
-            catch
-            {
-                return DateTime.MinValue;
             }
         }
 
@@ -328,7 +316,7 @@ namespace GRC2.Core
         {
             // 에디터가 저장하는 도중(파일을 비운 뒤 다시 쓰는 사이)에 읽으면 키 일부만 잡혀 나머지가 기본값으로 돌아갈 수 있습니다.
             // 예전 방어(항목이 하나도 없을 때만 무시)는 반쯤 쓴 파일을 막지 못했습니다. 읽기 전후 수정 시각이 다르면 반영하지 않습니다(R33).
-            if (!TryReadStable(filePath, GetWriteTimeUtcOrDefault, out byte[] bytes))
+            if (!TryReadStable(filePath, PathHelper.GetLastWriteTimeUtcOrMin, out byte[] bytes))
             {
                 changedWhileReading = true;
                 return false;
@@ -350,20 +338,35 @@ namespace GRC2.Core
             foreach (var key in duplicateKeys)
                 SafeWarn($"[CustomKeySettings] {key} 키가 여러 번 있어 마지막 값을 씁니다.");
 
-            var missing = FindMissingKeys(values);
-            if (missing.Count > 0)
-            {
-                List<string> appended = null;
-                if (appendMissingKeys)
-                    TryAppendMissingKeys(filePath, text, encodingName, values, out appended);
-                if (appended != null && appended.Count > 0)
-                    SafeMsg($"[CustomKeySettings] 설정 파일에 없던 키 {appended.Count}개({string.Join(", ", appended)})를 설명과 기본값으로 파일 끝에 덧붙였습니다. " +
-                        "지금 쓰는 값은 그대로이고, 다른 줄은 건드리지 않았습니다(이전 버전이 만든 파일이면 정상).");
-                else
-                    SafeMsg($"[CustomKeySettings] 설정 파일에 없는 키 {missing.Count}개({string.Join(", ", missing)})는 기본값을 씁니다. " +
-                        "이전 버전이 만든 파일이면 정상입니다. 파일을 지우고 게임을 켜면 모든 키와 설명이 든 새 파일이 만들어집니다.");
-            }
+            HandleMissingKeys(filePath, text, encodingName, values, appendMissingKeys);
+            ApplyParsedValues(values);
+            return true;
+        }
 
+        private static void HandleMissingKeys(
+            string filePath,
+            string text,
+            string encodingName,
+            Dictionary<string, string> values,
+            bool appendMissingKeys)
+        {
+            var missing = FindMissingKeys(values);
+            if (missing.Count == 0)
+                return;
+
+            List<string> appended = null;
+            if (appendMissingKeys)
+                TryAppendMissingKeys(filePath, text, encodingName, values, out appended);
+            if (appended != null && appended.Count > 0)
+                SafeMsg($"[CustomKeySettings] 설정 파일에 없던 키 {appended.Count}개({string.Join(", ", appended)})를 설명과 기본값으로 파일 끝에 덧붙였습니다. " +
+                    "지금 쓰는 값은 그대로이고, 다른 줄은 건드리지 않았습니다(이전 버전이 만든 파일이면 정상).");
+            else
+                SafeMsg($"[CustomKeySettings] 설정 파일에 없는 키 {missing.Count}개({string.Join(", ", missing)})는 기본값을 씁니다. " +
+                    "이전 버전이 만든 파일이면 정상입니다. 파일을 지우고 게임을 켜면 모든 키와 설명이 든 새 파일이 만들어집니다.");
+        }
+
+        private static void ApplyParsedValues(Dictionary<string, string> values)
+        {
             AutoPlay = ParseBool(values, "AutoPlay", DefaultAutoPlay);
             AllPerfect = ParseBool(values, "AllPerfect", DefaultAllPerfect);
             BlockSave = ParseBool(values, "BlockSave", DefaultBlockSave);
@@ -384,7 +387,6 @@ namespace GRC2.Core
 
             if (NoteSpeedChaosMin > NoteSpeedChaosMax)
                 SafeWarn($"[CustomKeySettings] NoteSpeedChaosMin({Num(NoteSpeedChaosMin)})이 NoteSpeedChaosMax({Num(NoteSpeedChaosMax)})보다 커서 둘을 바꿔 씁니다.");
-            return true;
         }
     }
 }

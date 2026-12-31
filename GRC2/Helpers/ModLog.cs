@@ -94,7 +94,7 @@ namespace GRC2.Helpers
             return end > 1 ? message.Substring(0, end + 1) : null;
         }
 
-        private static void RecordUpdateSignal(string context, Exception ex)
+        internal static void RecordUpdateSignal(string context, Exception ex)
         {
             if (ex == null)
                 return;
