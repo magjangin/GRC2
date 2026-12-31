@@ -58,7 +58,7 @@ namespace GRC2.Helpers
         private static bool Mix(ref uint hash, MethodBase method, bool followStateMachine)
         {
             byte[] il = method.GetMethodBody()?.GetILAsByteArray();
-            if (il == null)
+            if (il == null || method.Module == null)
                 return false;
 
             Type[] typeArgs = method.DeclaringType != null && method.DeclaringType.IsGenericType ? method.DeclaringType.GetGenericArguments() : null;
@@ -71,9 +71,11 @@ namespace GRC2.Helpers
                 Mix(ref hash, op.Value);
                 if (IlReader.IsMemberToken(op.OperandType))
                 {
+                    if (operand + 4 > il.Length)
+                        return false;
                     MemberInfo member = method.Module.ResolveMember(BitConverter.ToInt32(il, operand), typeArgs, methodArgs);
                     Mix(ref hash, Describe(member));
-                    if (followStateMachine && op.Value == OpCodes.Newobj.Value && member.DeclaringType != null &&
+                    if (followStateMachine && op.Value == OpCodes.Newobj.Value && member != null && member.DeclaringType != null &&
                         member.DeclaringType.DeclaringType == method.DeclaringType &&
                         member.DeclaringType.Name.StartsWith("<" + method.Name + ">d__", StringComparison.Ordinal))
                     {
@@ -82,6 +84,8 @@ namespace GRC2.Helpers
                 }
                 else if (op.OperandType == OperandType.InlineString)
                 {
+                    if (operand + 4 > il.Length)
+                        return false;
                     Mix(ref hash, method.Module.ResolveString(BitConverter.ToInt32(il, operand)));
                 }
                 else if (op.OperandType != OperandType.InlineSig)
