@@ -313,7 +313,7 @@ namespace GRC2.Helpers
             bool unknown;
             while (IlReader.TryRead(il, ref pos, out OpCode op, out int operand, out unknown))
             {
-                if (IlReader.IsMemberToken(op.OperandType))
+                if (IlReader.IsMemberToken(op.OperandType) && operand + 4 <= il.Length)
                     HandleToken(ctx, method, BitConverter.ToInt32(il, operand), op.OperandType, typeArgs, methodArgs);
             }
 
@@ -394,6 +394,8 @@ namespace GRC2.Helpers
 
         private static void AddStateMachineMoveNextEdge(Context ctx, MethodBase caller, int methodToken, Type[] typeArgs, Type[] methodArgs)
         {
+            if (ctx.Module == null)
+                return;
             try
             {
                 var callee = ctx.Module.ResolveMethod(methodToken, typeArgs, methodArgs);

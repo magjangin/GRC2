@@ -180,16 +180,29 @@ namespace GRC2.Core
                     continue;
                 }
 
-                FieldInfo field = null;
-                for (var type = contract.Owner; type != null && field == null; type = type.BaseType)
-                    field = type.GetField(contract.Name, flags | BindingFlags.DeclaredOnly);
+                if (string.IsNullOrEmpty(contract.Name))
+                {
+                    broken.Add($"{contract} - 필드 이름 없음(계약 정의 오류)");
+                    continue;
+                }
 
-                if (field == null)
-                    broken.Add($"{contract} - 필드 없음(이름이 바뀌었거나 삭제됨)");
-                else if (field.IsStatic)
-                    broken.Add($"{contract} - 정적 필드로 변경됨(인스턴스 필드 기대)");
-                else if (field.FieldType != contract.FieldType)
-                    broken.Add($"{contract} - 타입 변경: 현재 {field.FieldType.Name}");
+                try
+                {
+                    FieldInfo field = null;
+                    for (var type = contract.Owner; type != null && field == null; type = type.BaseType)
+                        field = type.GetField(contract.Name, flags | BindingFlags.DeclaredOnly);
+
+                    if (field == null)
+                        broken.Add($"{contract} - 필드 없음(이름이 바뀌었거나 삭제됨)");
+                    else if (field.IsStatic)
+                        broken.Add($"{contract} - 정적 필드로 변경됨(인스턴스 필드 기대)");
+                    else if (field.FieldType != contract.FieldType)
+                        broken.Add($"{contract} - 타입 변경: 현재 {field.FieldType.Name}");
+                }
+                catch (Exception ex)
+                {
+                    broken.Add($"{contract} - 필드 검사 실패({ex.GetType().Name}: {ex.Message})");
+                }
             }
 
             return broken;

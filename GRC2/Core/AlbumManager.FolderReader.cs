@@ -24,9 +24,7 @@ namespace GRC2.Core
         {
             try
             {
-                string trimmedPath = string.IsNullOrEmpty(albumFolderPath)
-                    ? albumFolderPath
-                    : albumFolderPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                string trimmedPath = PathHelper.TrimTrailingSeparators(albumFolderPath);
                 // 폴더 이름은 info.txt·BMS 제목이 없을 때 곡 제목이 됩니다. macOS에서 압축한 곡은 이름이 자소 분리(NFD)라
                 // "ㅎㅏㄴㄱㅡㄹ"처럼 나오므로 info.txt·BMS 헤더와 같이 합쳐 둡니다(127차 감사, 알려진_문제 G5). 경로(키)는 그대로 둡니다.
                 var albumInfo = new AlbumInfo
@@ -239,7 +237,7 @@ namespace GRC2.Core
             var described = DescribeUnsupportedFiles(albumInfo);
             if (described.Count == 0)
                 return;
-            string name = Path.GetFileName(albumFolder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            string name = Path.GetFileName(PathHelper.TrimTrailingSeparators(albumFolder));
             string joined = string.Join(", ", described);
             _lastUnsupportedWarnings.Add(name + ": " + joined);
             SafeLogWarning($"[AlbumManager] '{name}'의 {joined} — 모드가 읽지 않는 형식이라 " +
@@ -281,10 +279,10 @@ namespace GRC2.Core
             if (string.IsNullOrEmpty(albumFolderPath))
                 return RootAlbumKey;
 
-            string trimmed = albumFolderPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string trimmed = PathHelper.TrimTrailingSeparators(albumFolderPath);
             if (!string.IsNullOrEmpty(hwaRootPath))
             {
-                string trimmedRoot = hwaRootPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                string trimmedRoot = PathHelper.TrimTrailingSeparators(hwaRootPath);
                 if (string.Equals(trimmed, trimmedRoot, StringComparison.OrdinalIgnoreCase))
                     return RootAlbumKey;
             }
@@ -327,9 +325,7 @@ namespace GRC2.Core
 
         private static AlbumInfo FindOrScanAlbum(string albumFolderPath)
         {
-            string normalizedPath = string.IsNullOrEmpty(albumFolderPath)
-                ? albumFolderPath
-                : albumFolderPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string normalizedPath = PathHelper.TrimTrailingSeparators(albumFolderPath);
             AlbumInfo album = null;
             foreach (var a in _albums.Values)
             {

@@ -256,7 +256,7 @@ namespace GRC2.Harmony
         {
             if (string.IsNullOrEmpty(dir))
                 return string.Empty;
-            return Path.GetFileName(dir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) ?? string.Empty;
+            return Path.GetFileName(PathHelper.TrimTrailingSeparators(dir)) ?? string.Empty;
         }
 
         private static bool IsPreferredDlcFolder(string candidate, string existing, int index)

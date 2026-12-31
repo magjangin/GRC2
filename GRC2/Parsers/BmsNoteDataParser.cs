@@ -114,6 +114,9 @@ namespace GRC2.Parsers
             /// <summary>마디 줄 하나의 데이터를 세어 더합니다. 노트 종류 표 값(<see cref="IsMappedNoteValue"/>)인 칸만 셉니다.</summary>
             public void AddLine(int channel, string data, int valueWidth = 2)
             {
+                if (string.IsNullOrWhiteSpace(data) || valueWidth <= 0)
+                    return;
+
                 int notes = 0;
                 foreach (int value in ParseNoteValues(data, valueWidth))
                 {
@@ -141,16 +144,16 @@ namespace GRC2.Parsers
             UnmappedNoteValues unmapped = null,
             BmsLnObj.Marker lnObj = null)
         {
-            var notes = new List<BmsNote>();
-
             if (!ChannelToLaneMap.TryGetValue(channel, out var laneInfo))
-                return notes;
+                return new List<BmsNote>();
 
-            var (lane, isLeft) = laneInfo;
             var hexValues = ParseNoteValues(data, valueWidth);
             var measureLength = hexValues.Count;
             if (measureLength == 0)
-                return notes;
+                return new List<BmsNote>();
+
+            var (lane, isLeft) = laneInfo;
+            var notes = new List<BmsNote>(Math.Min(measureLength, 16));
             float startTick = measureStartTick >= 0f ? measureStartTick : measure;
 
             for (int i = 0; i < hexValues.Count; i++)

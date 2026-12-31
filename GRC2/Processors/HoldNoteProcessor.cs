@@ -35,6 +35,16 @@ namespace GRC2.Processors
             if (notes == null || notes.Count == 0)
                 return;
 
+            ResetHoldLinks(notes);
+            CollectHoldEntries(notes, out var holdStarts, out var holdEndsByLane);
+            if (holdStarts.Count == 0 || holdEndsByLane.Count == 0)
+                return;
+
+            PairSortedHolds(holdStarts, holdEndsByLane);
+        }
+
+        private static void ResetHoldLinks(List<BmsNote> notes)
+        {
             // 재호출 시 낡은 링크가 남지 않도록 먼저 초기화합니다.
             foreach (var note in notes)
             {
@@ -47,11 +57,17 @@ namespace GRC2.Processors
                         note.Duration = 0f;
                 }
             }
+        }
 
+        private static void CollectHoldEntries(
+            List<BmsNote> notes,
+            out List<BmsNote> holdStarts,
+            out Dictionary<(int Lane, bool IsLeft), List<BmsNote>> holdEndsByLane)
+        {
             // 같은 레인에서 02(시작)와 19(끝)을 매칭
             // 노트 채널만 필터링 (11, 12, 14, 15, 16, 18)
-            var holdStarts = new List<BmsNote>();
-            var holdEndsByLane = new Dictionary<(int Lane, bool IsLeft), List<BmsNote>>();
+            holdStarts = new List<BmsNote>();
+            holdEndsByLane = new Dictionary<(int Lane, bool IsLeft), List<BmsNote>>();
 
             foreach (var note in notes)
             {
@@ -73,10 +89,12 @@ namespace GRC2.Processors
                     laneEnds.Add(note);
                 }
             }
+        }
 
-            if (holdStarts.Count == 0 || holdEndsByLane.Count == 0)
-                return;
-
+        private static void PairSortedHolds(
+            List<BmsNote> holdStarts,
+            Dictionary<(int Lane, bool IsLeft), List<BmsNote>> holdEndsByLane)
+        {
             foreach (var laneEnds in holdEndsByLane.Values)
                 StableSort.SortInPlace(laneEnds, CompareByTick);
 

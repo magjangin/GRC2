@@ -49,7 +49,7 @@ GRC2 是一个 MelonLoader/Harmony 模组项目，用于向 GUNVOLT RECORDS Cych
 
 - 主模组源码：`GRC2/`
 - 测试：`GRC2.Tests/`
-- 不含 `bin/obj` 的当前维护中 C# 源码：`GRC2` 100 个，`GRC2.Tests` 155 个
+- 不含 `bin/obj` 的当前维护中 C# 源码：`GRC2` 100 个，`GRC2.Tests` 157 个
 - 根据 SDK 风格项目的规则，`GRC2/` 和 `GRC2.Tests/` 下的 `.cs` 源码会自动纳入编译。
 - 当前的 Hook 归属结构整理在 [`GRC 리드미/maintenance/HOOK_MAP.zh-CN.md`](GRC%20리드미-zh-CN/maintenance/HOOK_MAP.md) 中。
 
@@ -61,7 +61,7 @@ GRC2 是一个 MelonLoader/Harmony 模组项目，用于向 GUNVOLT RECORDS Cych
 dotnet test GRC2.sln --logger "console;verbosity=normal"
 ```
 
-或者运行 `test_debug.bat`，或如下直接指定测试项目（以 2026-12-17 v0.11.1 为准，包含基于真实谱面·曲目文件夹的黄金测试）。安装的游戏是否与验证构建一致，可通过 `tools\check_game_version.ps1` 在不启动游戏的情况下确认。
+或者运行 `test_debug.bat`，或如下直接指定测试项目（以 2026-12-31 v0.15.10 为准，包含基于真实谱面·曲目文件夹的黄金测试）。安装的游戏是否与验证构建一致，可通过 `tools\check_game_version.ps1` 在不启动游戏的情况下确认。
 
 ```powershell
 dotnet test GRC2.Tests\GRC2.Tests.csproj --no-restore --logger "console;verbosity=normal"

@@ -143,7 +143,7 @@ namespace GRC2.Injectors
             string bgmFilePath,
             cBGMBeatManager bgmBeatManager)
         {
-            if (bgmBeatManager == null)
+            if (bgmBeatManager == null || bgmBeatManager.gameObject == null)
             {
                 ModLog.Verbose("[BgmLoader] BGM 로딩 완료 시점에 cBGMBeatManager가 이미 파괴되어 주입을 건너뜁니다.");
                 return BgmLoadOutcome.RetryLater;
@@ -161,11 +161,12 @@ namespace GRC2.Injectors
                     return BgmLoadOutcome.GiveUp;
                 }
 
-                if (audioClip.samples <= 0 || audioClip.length <= 0f)
+                if (audioClip.samples <= 0 || audioClip.length <= 0f ||
+                    float.IsNaN(audioClip.length) || float.IsInfinity(audioClip.length))
                 {
                     UnityEngine.Object.Destroy(audioClip);
                     audioClip = null;
-                    MelonLogger.Warning($"[BgmLoader] 빈 오디오 클립(0 샘플/길이)이라 주입을 건너뜁니다: {Path.GetFileName(bgmFilePath)}");
+                    MelonLogger.Warning($"[BgmLoader] 빈 오디오 클립(0 샘플/비정상 길이)이라 주입을 건너뜁니다: {Path.GetFileName(bgmFilePath)}");
                     return BgmLoadOutcome.GiveUp;
                 }
 

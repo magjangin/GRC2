@@ -60,34 +60,7 @@ namespace GRC2.Parsers
 
                 // 파일 전체를 다 읽지 못한 경우 멀티바이트 문자 중간 절단을 피하기 위해 마지막 개행까지만 디코딩합니다.
                 if (fs.Length > bytesRead)
-                {
-                    bool isUtf32Le = bytesRead >= 4 && buffer[0] == 0xFF && buffer[1] == 0xFE && buffer[2] == 0x00 && buffer[3] == 0x00;
-                    bool isUtf32Be = bytesRead >= 4 && buffer[0] == 0x00 && buffer[1] == 0x00 && buffer[2] == 0xFE && buffer[3] == 0xFF;
-                    bool isUtf16Le = !isUtf32Le && bytesRead >= 2 && buffer[0] == 0xFF && buffer[1] == 0xFE;
-                    bool isUtf16Be = !isUtf32Be && bytesRead >= 2 && buffer[0] == 0xFE && buffer[1] == 0xFF;
-                    if (isUtf32Le || isUtf32Be)
-                    {
-                        bytesRead &= ~3;
-                        int lastUtf32Newline = FindLastUtf32NewlineByteEnd(buffer, bytesRead, isUtf32Le);
-                        if (lastUtf32Newline > 4)
-                            bytesRead = lastUtf32Newline;
-                    }
-                    else if (isUtf16Le || isUtf16Be)
-                    {
-                        bytesRead &= ~1;
-                        int lastUtf16Newline = FindLastUtf16NewlineByteEnd(buffer, bytesRead, isUtf16Le);
-                        if (lastUtf16Newline > 2)
-                            bytesRead = lastUtf16Newline;
-                    }
-                    else
-                    {
-                        int lastNewline = Math.Max(
-                            Array.LastIndexOf(buffer, (byte)'\n', bytesRead - 1),
-                            Array.LastIndexOf(buffer, (byte)'\r', bytesRead - 1));
-                        if (lastNewline > 0)
-                            bytesRead = lastNewline + 1;
-                    }
-                }
+                    bytesRead = TrimToLastCompleteLine(buffer, bytesRead);
             }
 
             if (bytesRead <= 0)
@@ -98,6 +71,32 @@ namespace GRC2.Parsers
 
             string text = Helpers.TextFileDecoder.Decode(buffer, out _);
             return ExtractHeaderMetadata(text);
+        }
+
+        private static int TrimToLastCompleteLine(byte[] buffer, int bytesRead)
+        {
+            bool isUtf32Le = bytesRead >= 4 && buffer[0] == 0xFF && buffer[1] == 0xFE && buffer[2] == 0x00 && buffer[3] == 0x00;
+            bool isUtf32Be = bytesRead >= 4 && buffer[0] == 0x00 && buffer[1] == 0x00 && buffer[2] == 0xFE && buffer[3] == 0xFF;
+            if (isUtf32Le || isUtf32Be)
+            {
+                bytesRead &= ~3;
+                int lastUtf32Newline = FindLastUtf32NewlineByteEnd(buffer, bytesRead, isUtf32Le);
+                return lastUtf32Newline > 4 ? lastUtf32Newline : bytesRead;
+            }
+
+            bool isUtf16Le = bytesRead >= 2 && buffer[0] == 0xFF && buffer[1] == 0xFE;
+            bool isUtf16Be = bytesRead >= 2 && buffer[0] == 0xFE && buffer[1] == 0xFF;
+            if (isUtf16Le || isUtf16Be)
+            {
+                bytesRead &= ~1;
+                int lastUtf16Newline = FindLastUtf16NewlineByteEnd(buffer, bytesRead, isUtf16Le);
+                return lastUtf16Newline > 2 ? lastUtf16Newline : bytesRead;
+            }
+
+            int lastNewline = Math.Max(
+                Array.LastIndexOf(buffer, (byte)'\n', bytesRead - 1),
+                Array.LastIndexOf(buffer, (byte)'\r', bytesRead - 1));
+            return lastNewline > 0 ? lastNewline + 1 : bytesRead;
         }
 
         private static int FindLastUtf16NewlineByteEnd(byte[] buffer, int evenLength, bool isLittleEndian)
@@ -218,28 +217,12 @@ namespace GRC2.Parsers
                 if (keyLength != 2 && keyLength != 3 || end == trimmed.Length)
                     continue;
                 // #BPMMAX·#BPMMIN은 표시용 명령입니다.
-                if (string.Compare(trimmed, command.Length, "MAX", 0, 3, StringComparison.OrdinalIgnoreCase) == 0 ||
-                    string.Compare(trimmed, command.Length, "MIN", 0, 3, StringComparison.OrdinalIgnoreCase) == 0)
+                if (IsDisplayBpmKey(trimmed, command.Length, keyLength))
                     continue;
                 string value = trimmed.Substring(end).TrimStart(IndexSeparators);
                 int stop = value.IndexOfAny(IndexSeparators);
                 string token = stop < 0 ? value : value.Substring(0, stop);
-                bool validValue;
-                if (string.Equals(command, "#BPM", StringComparison.OrdinalIgnoreCase))
-                {
-                    validValue = TryParseBpm(token, out _);
-                }
-                else if (string.Equals(command, "#STOP", StringComparison.OrdinalIgnoreCase))
-                {
-                    validValue = float.TryParse(token, NumberStyles.Float, CultureInfo.InvariantCulture, out float stopLength) &&
-                                 stopLength >= 0f && !float.IsInfinity(stopLength) && !float.IsNaN(stopLength);
-                }
-                else
-                {
-                    validValue = float.TryParse(token, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed) &&
-                                 !float.IsInfinity(parsed) && !float.IsNaN(parsed);
-                }
-                if (!validValue)
+                if (!IsValidIndexDefinitionValue(command, token))
                     continue;
                 if (keyLength == 2)
                     return 2;
@@ -248,12 +231,30 @@ namespace GRC2.Parsers
             return threeDigits ? 3 : BpmChannelValueWidth;
         }
 
+        private static bool IsValidIndexDefinitionValue(string command, string token)
+        {
+            if (string.Equals(command, "#BPM", StringComparison.OrdinalIgnoreCase))
+                return TryParseBpm(token, out _);
+
+            if (string.Equals(command, "#STOP", StringComparison.OrdinalIgnoreCase))
+            {
+                return float.TryParse(token, NumberStyles.Float, CultureInfo.InvariantCulture, out float stopLength) &&
+                       stopLength >= 0f && !float.IsInfinity(stopLength) && !float.IsNaN(stopLength);
+            }
+
+            return float.TryParse(token, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed) &&
+                   !float.IsInfinity(parsed) && !float.IsNaN(parsed);
+        }
+
         private static readonly char[] IndexSeparators = { ' ', '\t', ':' };
 
         private static bool IsDisplayBpmKey(string key) =>
-            key != null && key.Length == 3 &&
-            (string.Equals(key, "MAX", StringComparison.OrdinalIgnoreCase) ||
-             string.Equals(key, "MIN", StringComparison.OrdinalIgnoreCase));
+            key != null && IsDisplayBpmKey(key, 0, key.Length);
+
+        private static bool IsDisplayBpmKey(string text, int start, int length) =>
+            length == 3 &&
+            (string.Compare(text, start, "MAX", 0, 3, StringComparison.OrdinalIgnoreCase) == 0 ||
+             string.Compare(text, start, "MIN", 0, 3, StringComparison.OrdinalIgnoreCase) == 0);
 
         private static bool IsAsciiLetterOrDigit(char c) =>
             (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');

@@ -39,15 +39,7 @@ namespace GRC2.Processors
             int totalStartCount = CountHoldStarts(holdStartMap);
             ModLog.Verbose($"[HoldNoteProcessor] 홀드 시작 노트 맵 생성 완료: {totalStartCount}개 (키 {holdStartMap.Count}개, noteList 매칭: {matchedCount}개, 매칭 실패: {unmatchedCount}개)");
 
-            float baseBpm = NoteProcessorHelper.DefaultBpm;
-            for (int i = 0; i < holdEndNotes.Count; i++)
-            {
-                if (holdEndNotes[i] != null && holdEndNotes[i].BaseBpm > 0f)
-                {
-                    baseBpm = holdEndNotes[i].BaseBpm;
-                    break;
-                }
-            }
+            float baseBpm = NoteProcessorHelper.FindBaseBpm(holdEndNotes);
             float timeTolerance = NoteProcessorHelper.CalculateTimeTolerance(baseBpm);
             ModLog.Verbose($"[HoldNoteProcessor] BPM: {baseBpm}, 시간 오차 허용 범위: {timeTolerance:F4}초");
 

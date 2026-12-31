@@ -115,9 +115,9 @@ namespace GRC2.Helpers
                     }
                     else if (testedParameters != null && matched == null)
                     {
-                        if (count == 2 && string.Equals(FormatParameters(first), testedParameters, StringComparison.Ordinal))
+                        if (count == 2 && string.Equals(SafeFormatParameters(first), testedParameters, StringComparison.Ordinal))
                             matched = first;
-                        else if (string.Equals(FormatParameters(m), testedParameters, StringComparison.Ordinal))
+                        else if (string.Equals(SafeFormatParameters(m), testedParameters, StringComparison.Ordinal))
                             matched = m;
                     }
                 }
@@ -127,6 +127,12 @@ namespace GRC2.Helpers
                 return count == 1 ? first : matched;
             }
             return null;
+        }
+
+        private static string SafeFormatParameters(MethodBase method)
+        {
+            try { return FormatParameters(method); }
+            catch { return null; }
         }
 
         /// <summary>검증 빌드의 인자 표로 게임 메서드를 찾습니다. 오버로드 중에서 골랐으면 시작 점검 보고서에 참고로 남깁니다.</summary>

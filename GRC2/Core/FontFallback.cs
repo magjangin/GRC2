@@ -305,21 +305,10 @@ namespace GRC2.Core
             try
             {
                 var allAlbums = AlbumManager.GetAllAlbums();
-                var texts = new List<string>(allAlbums.Count * 8);
-                foreach (var album in allAlbums.Values)
-                {
-                    var s = album?.SongInfo;
-                    if (s == null)
-                        continue;
-                    texts.Add(s.Title);
-                    texts.Add(s.Artist);
-                    texts.Add(s.Lyricist);
-                    texts.Add(s.Composer);
-                    texts.Add(s.Arranger);
-                    texts.Add(s.Charter);
-                    texts.Add(s.CdTitle);
-                    texts.Add(s.GameTitle);
-                }
+                if (allAlbums == null || allAlbums.Count == 0)
+                    return;
+
+                var texts = CollectSongTexts(allAlbums);
                 var codePoints = FallbackFontCandidates.CollectNonAsciiCodePoints(texts);
                 if (codePoints.Count == 0) return;
 
@@ -332,18 +321,7 @@ namespace GRC2.Core
                 var byFont = verbose ? new Dictionary<string, List<string>>() : null;
                 foreach (var cp in codePoints)
                 {
-                    uint unicode = (uint)cp;
-                    TMP_FontAsset gameOwner = null;
-                    foreach (var f in gameFonts)
-                    {
-                        if (f != null && f.characterLookupTable != null && f.characterLookupTable.ContainsKey(unicode))
-                        {
-                            gameOwner = f;
-                            break;
-                        }
-                    }
-
-                    string owner = gameOwner != null ? gameOwner.name : null;
+                    string owner = FindGameFontOwner(gameFonts, (uint)cp);
                     if (owner != null)
                         byGameFont++;
 
@@ -362,17 +340,53 @@ namespace GRC2.Core
                     $"fallback 폰트 {_fallbackFonts.Count}개가 화면에 나올 때 그립니다" + (verbose ? "." : " (글자별 목록은 VerboseLog=1)."));
 
                 if (verbose)
-                {
-                    var sortedPairs = new List<KeyValuePair<string, List<string>>>(byFont);
-                    sortedPairs.Sort((a, b) => StringComparer.Ordinal.Compare(a.Key, b.Key));
-                    for (int i = 0; i < sortedPairs.Count; i++)
-                        MelonLogger.Msg($"{LogPrefix} {sortedPairs[i].Key}: {string.Join("", sortedPairs[i].Value)}");
-                }
+                    LogCoverageByFont(byFont);
             }
             catch (Exception ex)
             {
                 ModLog.Warning($"{LogPrefix} 글자 진단 실패: {ex.Message}", ex);
             }
+        }
+
+        private static List<string> CollectSongTexts(IReadOnlyDictionary<string, AlbumInfo> allAlbums)
+        {
+            var texts = new List<string>(allAlbums.Count * 8);
+            foreach (var album in allAlbums.Values)
+            {
+                var s = album?.SongInfo;
+                if (s == null)
+                    continue;
+                texts.Add(s.Title);
+                texts.Add(s.Artist);
+                texts.Add(s.Lyricist);
+                texts.Add(s.Composer);
+                texts.Add(s.Arranger);
+                texts.Add(s.Charter);
+                texts.Add(s.CdTitle);
+                texts.Add(s.GameTitle);
+            }
+            return texts;
+        }
+
+        private static string FindGameFontOwner(List<TMP_FontAsset> gameFonts, uint unicode)
+        {
+            foreach (var f in gameFonts)
+            {
+                if (f != null && f.characterLookupTable != null && f.characterLookupTable.ContainsKey(unicode))
+                    return f.name;
+            }
+            return null;
+        }
+
+        private static readonly Comparison<KeyValuePair<string, List<string>>> CompareFontCoverageEntry =
+            (a, b) => StringComparer.Ordinal.Compare(a.Key, b.Key);
+
+        private static void LogCoverageByFont(Dictionary<string, List<string>> byFont)
+        {
+            var sortedPairs = new List<KeyValuePair<string, List<string>>>(byFont);
+            sortedPairs.Sort(CompareFontCoverageEntry);
+            for (int i = 0; i < sortedPairs.Count; i++)
+                MelonLogger.Msg($"{LogPrefix} {sortedPairs[i].Key}: {string.Join("", sortedPairs[i].Value)}");
         }
 
         /// <summary>

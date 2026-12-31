@@ -35,6 +35,9 @@ namespace GRC2.Core
         /// <summary>예전에 MelonPreferences.cfg에서 잠깐 쓰던 섹션 이름(정리용).</summary>
         public const string LegacyPreferencesCategory = "GRC2_MusicID";
 
+        /// <summary>건너뛴 곡 경고 문구에 나열할 최대 곡 수.</summary>
+        private const int MaxSkippedSongsInMessage = 10;
+
         /// <summary>0.6.0까지 맵 파일을 두던 UserData 아래 폴더 이름(정리용).</summary>
         private const string LegacyDataFolderName = "GRC2";
 
@@ -160,7 +163,13 @@ namespace GRC2.Core
                 if (string.IsNullOrEmpty(cfgPath) || !File.Exists(cfgPath))
                     return;
 
-                var lines = File.ReadAllLines(cfgPath);
+                var rawBytes = Helpers.TextFileDecoder.ReadAllBytesShared(cfgPath);
+                string text = Helpers.TextFileDecoder.DecodeWithName(rawBytes, out string encodingName);
+                // UTF-8이 아닌(또는 손상된) 다른 모드 설정 파일은 인코딩을 망가뜨리지 않도록 건드리지 않습니다.
+                if (encodingName != Helpers.TextFileDecoder.Utf8Name)
+                    return;
+
+                var lines = ReadAllLines(text);
                 var cleaned = CustomMusicIdAllocator.StripIniSection(lines, LegacyPreferencesCategory, out bool removed);
                 if (!removed)
                     return;
@@ -173,6 +182,20 @@ namespace GRC2.Core
             {
                 ModLog.Warning($"[MusicID] MelonPreferences.cfg 정리 실패: {ex.Message}", ex);
             }
+        }
+
+        private static string[] ReadAllLines(string text)
+        {
+            var list = new List<string>();
+            if (string.IsNullOrEmpty(text))
+                return list.ToArray();
+            using (var reader = new StringReader(text))
+            {
+                string line;
+                while ((line = reader.ReadLine()) != null)
+                    list.Add(line);
+            }
+            return list.ToArray();
         }
 
         /// <summary>
@@ -203,7 +226,7 @@ namespace GRC2.Core
             if (count == 0)
                 return $"[MusicID] 커스텀 MusicID({start}~{end})가 모자라 {count}곡을 건너뜁니다";
 
-            int limit = Math.Min(count, 10);
+            int limit = Math.Min(count, MaxSkippedSongsInMessage);
             var sb = new StringBuilder(": ");
             for (int i = 0; i < limit; i++)
             {
@@ -211,7 +234,7 @@ namespace GRC2.Core
                     sb.Append(", ");
                 sb.Append(skipped[i]);
             }
-            if (count > 10)
+            if (count > MaxSkippedSongsInMessage)
                 sb.Append(" …");
             return $"[MusicID] 커스텀 MusicID({start}~{end})가 모자라 {count}곡을 건너뜁니다{sb}";
         }

@@ -44,6 +44,25 @@ namespace GRC2.Helpers
             catch { return DateTime.MinValue; }
         }
 
+        /// <summary>경로 끝의 디렉터리 구분자(<c>\</c>, <c>/</c>)를 제거합니다. 루트 경로(<c>C:\</c>, <c>/</c>)는 보존합니다.</summary>
+        public static string TrimTrailingSeparators(string path)
+        {
+            if (string.IsNullOrEmpty(path))
+                return path;
+
+            int end = path.Length;
+            while (end > 0 && (path[end - 1] == Path.DirectorySeparatorChar || path[end - 1] == Path.AltDirectorySeparatorChar))
+                end--;
+
+            // 단일 구분자("/")나 드라이브 루트("C:\")를 빈 문자열이나 드라이브 상대 경로("C:")로 망가뜨리지 않습니다.
+            if (end == 0)
+                return path.Substring(0, 1);
+            if (end == 2 && path[1] == ':' && IsAsciiLetter(path[0]) && path.Length > 2)
+                return path.Substring(0, 3);
+
+            return end == path.Length ? path : path.Substring(0, end);
+        }
+
         /// <summary>macOS가 exFAT/네트워크 드라이브에 남기는 AppleDouble 부속 파일(<c>._이름</c>)인지 판별합니다.</summary>
         public static bool IsMacSidecarFile(string filePath)
         {
