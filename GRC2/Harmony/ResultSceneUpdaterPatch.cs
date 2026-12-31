@@ -19,6 +19,8 @@ namespace GRC2.Harmony
     /// </summary>
     public static class ResultSceneUpdaterPatch
     {
+        private const float ArtworkFadeWaitTimeoutSeconds = 10f;
+
         private static soRythmGameMusicDataMap.MusicID? _activeTemplateMusicId;
 
         [HarmonyPatch(typeof(cRythmGameResultSceneUpdater), "initializePreFade")]
@@ -279,7 +281,7 @@ namespace GRC2.Harmony
             if (updater == null || !updater || customSprite == null || customSprite.texture == null)
                 yield break;
 
-            float timeout = 10f;
+            float timeout = ArtworkFadeWaitTimeoutSeconds;
             while (timeout > 0f)
             {
                 // 씬이 폐기되면 updater도 파괴됩니다.

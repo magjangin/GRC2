@@ -66,7 +66,7 @@ namespace GRC2.Core
                     {
                         // 파일 이름·크기·수정 시각이 모두 같으므로 스캔 결과도 같습니다. info.txt·BMS 헤더를 다시 읽지 않습니다.
                         albumInfo = cached.Info;
-                        _lastReusedFolders.Add(albumFolder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+                        _lastReusedFolders.Add(PathHelper.TrimTrailingSeparators(albumFolder));
                         reused++;
                     }
                     else
@@ -336,7 +336,7 @@ namespace GRC2.Core
             string inner = FindNestedSongFolder(albumFolder);
             if (inner == null)
                 return;
-            string outer = Path.GetFileName(albumFolder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            string outer = Path.GetFileName(PathHelper.TrimTrailingSeparators(albumFolder));
             _lastNestedSongFolders.Add(outer + Path.DirectorySeparatorChar + inner);
             SafeLogWarning($"[AlbumManager] '{outer}' 폴더에는 곡 파일이 없고 그 안의 '{inner}' 폴더에 있어 이 곡을 읽지 않았습니다. " +
                 $"모드는 hwa 바로 아래 폴더만 곡으로 읽습니다. '{inner}' 안의 파일을 '{outer}'로 한 단계 올려 주세요(zip을 풀 때 폴더가 한 겹 더 생긴 경우).");
@@ -363,7 +363,7 @@ namespace GRC2.Core
         {
             if (string.IsNullOrEmpty(albumFolderPath))
                 return false;
-            return _lastReusedFolders.Contains(albumFolderPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            return _lastReusedFolders.Contains(PathHelper.TrimTrailingSeparators(albumFolderPath));
         }
 
         private static void RegisterAlbumInfo(string albumKey, AlbumInfo albumInfo)

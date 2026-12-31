@@ -35,6 +35,9 @@ namespace GRC2.Core
         /// <summary>예전에 MelonPreferences.cfg에서 잠깐 쓰던 섹션 이름(정리용).</summary>
         public const string LegacyPreferencesCategory = "GRC2_MusicID";
 
+        /// <summary>건너뛴 곡 경고 문구에 나열할 최대 곡 수.</summary>
+        private const int MaxSkippedSongsInMessage = 10;
+
         /// <summary>0.6.0까지 맵 파일을 두던 UserData 아래 폴더 이름(정리용).</summary>
         private const string LegacyDataFolderName = "GRC2";
 
@@ -203,7 +206,7 @@ namespace GRC2.Core
             if (count == 0)
                 return $"[MusicID] 커스텀 MusicID({start}~{end})가 모자라 {count}곡을 건너뜁니다";
 
-            int limit = Math.Min(count, 10);
+            int limit = Math.Min(count, MaxSkippedSongsInMessage);
             var sb = new StringBuilder(": ");
             for (int i = 0; i < limit; i++)
             {
@@ -211,7 +214,7 @@ namespace GRC2.Core
                     sb.Append(", ");
                 sb.Append(skipped[i]);
             }
-            if (count > 10)
+            if (count > MaxSkippedSongsInMessage)
                 sb.Append(" …");
             return $"[MusicID] 커스텀 MusicID({start}~{end})가 모자라 {count}곡을 건너뜁니다{sb}";
         }
