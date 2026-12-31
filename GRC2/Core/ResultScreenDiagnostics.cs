@@ -34,7 +34,15 @@ namespace GRC2.Core
             // VerboseLog=1일 때만 진단을 수행합니다(알려진_문제 L2 조사 시 활성화).
             if (_started || !CustomKeySettings.VerboseLog) return;
             _started = true;
-            MelonCoroutines.Start(RunCoroutine(title));
+            try
+            {
+                MelonCoroutines.Start(RunCoroutine(title));
+            }
+            catch (Exception ex)
+            {
+                _started = false;
+                Helpers.ModLog.Warning($"{Prefix} 진단 코루틴 시작 실패: {ex.Message}", ex);
+            }
         }
 
         private static IEnumerator RunCoroutine(TextMeshProUGUI title)
@@ -77,7 +85,7 @@ namespace GRC2.Core
             int scanned = 0;
             foreach (var text in Resources.FindObjectsOfTypeAll<TMP_Text>())
             {
-                if (text == null || !text.gameObject.scene.isLoaded || !text.isActiveAndEnabled)
+                if (text == null || text.gameObject == null || !text.gameObject.scene.isLoaded || !text.isActiveAndEnabled)
                     continue;
                 string s = text.text;
                 if (string.IsNullOrEmpty(s) || !HasNonAscii(s))
@@ -104,7 +112,7 @@ namespace GRC2.Core
 
             foreach (var legacy in Resources.FindObjectsOfTypeAll<UnityEngine.UI.Text>())
             {
-                if (legacy == null || !legacy.gameObject.scene.isLoaded || !legacy.isActiveAndEnabled)
+                if (legacy == null || legacy.gameObject == null || !legacy.gameObject.scene.isLoaded || !legacy.isActiveAndEnabled)
                     continue;
                 if (string.IsNullOrEmpty(legacy.text) || !HasNonAscii(legacy.text))
                     continue;

@@ -38,7 +38,15 @@ namespace GRC2.Core
             }
 
             int generation = ++_injectionGeneration;
-            _artworkInjectionCoroutine = MelonLoader.MelonCoroutines.Start(InjectArtworkInPlaySceneCoroutine(generation));
+            try
+            {
+                _artworkInjectionCoroutine = MelonLoader.MelonCoroutines.Start(InjectArtworkInPlaySceneCoroutine(generation));
+            }
+            catch (Exception ex)
+            {
+                _artworkInjectionCoroutine = null;
+                Helpers.ErrorLogger.LogWarning(ex, "[PlaySceneArtworkInjector]", "아트워크 주입 코루틴 시작 실패");
+            }
         }
 
         public static void StopInjection()
