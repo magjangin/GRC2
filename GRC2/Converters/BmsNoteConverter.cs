@@ -48,34 +48,12 @@ namespace GRC2.Converters
                 ProcessHoldEndNotes(noteList, holdEndNotes, bmsNotes);
                 ProcessFairyEndNotes(noteList, fairyEndNotes, bmsNotes);
 
-                // 0초 더미 노트 필터링
-                FilterZeroTimeNotes(noteList);
-
-                // 최종 방어선: 게임에 넘길 수 없는 노트가 남아 있으면 주입 자체를 취소합니다.
-                if (CheckIncompleteConnectedNotes(noteList))
-                    return null; // 주입 금지
-
-                // 끝이 시작보다 이른 홀드·페어리도 넘기지 않습니다(55차 감사, R31). 짝짓기가 막지만 마지막으로 한 번 더 봅니다.
-                if (CheckReversedConnectedNotes(noteList))
+                // 0초 더미 노트 필터링 및 최종 방어선 검증
+                if (!FinalizeAndValidateNoteList(noteList))
                     return null; // 주입 금지
 
                 // 원본 로더의 후처리(정렬, 동시 노트 연결, 근접 플래그, isLast)를 옮깁니다(H15).
-                try
-                {
-                    ApplyLoaderPostProcessing(noteList);
-                }
-                catch (Exception ex)
-                {
-                    Helpers.ErrorLogger.LogWarning(ex, "[BmsNoteConverter]", "로더 후처리 중 오류");
-                    for (int i = noteList.Count - 1; i >= 0; i--)
-                    {
-                        if (noteList[i] != null)
-                        {
-                            noteList[i].isLast = true;
-                            break;
-                        }
-                    }
-                }
+                ApplyLoaderPostProcessingSafe(noteList);
 
                 var noteArray = noteList.ToArray();
                 MelonLogger.Msg($"[BmsNoteConverter] 변환 완료: {noteArray.Length}개 노트");
@@ -89,6 +67,41 @@ namespace GRC2.Converters
             finally
             {
                 Builders.NoteCreateDataBuilder.ClearCache();
+            }
+        }
+
+        private static bool FinalizeAndValidateNoteList(List<NoteCreateData> noteList)
+        {
+            FilterZeroTimeNotes(noteList);
+
+            // 최종 방어선: 게임에 넘길 수 없는 노트가 남아 있으면 주입 자체를 취소합니다.
+            if (CheckIncompleteConnectedNotes(noteList))
+                return false;
+
+            // 끝이 시작보다 이른 홀드·페어리도 넘기지 않습니다(55차 감사, R31). 짝짓기가 막지만 마지막으로 한 번 더 봅니다.
+            if (CheckReversedConnectedNotes(noteList))
+                return false;
+
+            return true;
+        }
+
+        private static void ApplyLoaderPostProcessingSafe(List<NoteCreateData> noteList)
+        {
+            try
+            {
+                ApplyLoaderPostProcessing(noteList);
+            }
+            catch (Exception ex)
+            {
+                Helpers.ErrorLogger.LogWarning(ex, "[BmsNoteConverter]", "로더 후처리 중 오류");
+                for (int i = noteList.Count - 1; i >= 0; i--)
+                {
+                    if (noteList[i] != null)
+                    {
+                        noteList[i].isLast = true;
+                        break;
+                    }
+                }
             }
         }
 

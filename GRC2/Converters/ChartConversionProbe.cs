@@ -68,78 +68,14 @@ namespace GRC2.Converters
         private static void Summarize(FairyNoteEditorLoader.NoteCreateData[] notes, Summary summary)
         {
             const ulong FnvOffset = 14695981039346656037UL;
-            const ulong FnvPrime = 1099511628211UL;
             ulong hash = FnvOffset;
-            void Mix(int value)
-            {
-                unchecked
-                {
-                    for (int b = 0; b < 4; b++)
-                    {
-                        hash ^= (byte)(value >> (8 * b));
-                        hash *= FnvPrime;
-                    }
-                }
-            }
-
             var typeCounts = new SortedDictionary<int, int>();
             var fairyTurns = new StringBuilder();
             summary.NoteCount = notes.Length;
             int previous = int.MinValue;
 
             for (int i = 0; i < notes.Length; i++)
-            {
-                var note = notes[i];
-                if (note == null)
-                {
-                    summary.Violations.Add($"{i}번 노트가 null");
-                    continue;
-                }
-
-                int type = (int)note.noteTypeID;
-                typeCounts.TryGetValue(type, out int count);
-                typeCounts[type] = count + 1;
-
-                if (note.perfectSample <= 0)
-                    summary.Violations.Add($"{i}번 노트 시각이 0 이하({note.perfectSample})");
-                if (note.perfectSample < previous)
-                    summary.Violations.Add($"{i}번 노트 시각이 앞 노트보다 이름({note.perfectSample} < {previous})");
-                previous = note.perfectSample;
-
-                var end = note.connectNodeDataArray != null && note.connectNodeDataArray.Length > 0 ? note.connectNodeDataArray[0] : null;
-                bool needsEnd = note.noteTypeID == NoteTypeId.Hold || note.noteTypeID == NoteTypeId.Fairy;
-                if (end != null)
-                {
-                    summary.ConnectedCount++;
-                    if (end.perfectSample < note.perfectSample)
-                        summary.Violations.Add($"{i}번 노트의 끝({end.perfectSample})이 시작({note.perfectSample})보다 이름");
-                }
-                else if (needsEnd)
-                {
-                    summary.Violations.Add($"{i}번 {note.noteTypeID} 노트에 끝 노트가 없음(게임이 createAllNote에서 NRE)");
-                }
-
-                if (note.simultaneouslyNote != null)
-                    summary.SimultaneousCount++;
-                if (note.isLast)
-                {
-                    summary.LastFlagCount++;
-                    summary.LastFlagIndex = i;
-                }
-
-                Mix(note.perfectSample);
-                Mix(type);
-                Mix((int)note.laneLeftRightID);
-                Mix((int)note.subLaneID);
-                Mix((int)note.directionIndex);
-                Mix(end != null ? end.perfectSample : -1);
-                Mix((int)note.turnDireciton);
-                if (note.noteTypeID == NoteTypeId.Fairy)
-                {
-                    if (fairyTurns.Length > 0) fairyTurns.Append(',');
-                    fairyTurns.Append(note.turnDireciton.ToString());
-                }
-            }
+                InspectNote(notes[i], i, summary, typeCounts, fairyTurns, ref previous, ref hash);
 
             if (notes.Length > 0)
             {
@@ -149,15 +85,93 @@ namespace GRC2.Converters
                     summary.Violations.Add($"isLast가 마지막 노트 하나에만 있어야 함(개수 {summary.LastFlagCount}, 위치 {summary.LastFlagIndex}/{notes.Length - 1})");
             }
 
+            summary.TypeCounts = FormatTypeCounts(typeCounts);
+            summary.FairyTurns = fairyTurns.ToString();
+            summary.Checksum = hash;
+        }
+
+        private static void MixFnv(ref ulong hash, int value)
+        {
+            const ulong FnvPrime = 1099511628211UL;
+            unchecked
+            {
+                for (int b = 0; b < 4; b++)
+                {
+                    hash ^= (byte)(value >> (8 * b));
+                    hash *= FnvPrime;
+                }
+            }
+        }
+
+        private static void InspectNote(
+            FairyNoteEditorLoader.NoteCreateData note,
+            int index,
+            Summary summary,
+            SortedDictionary<int, int> typeCounts,
+            StringBuilder fairyTurns,
+            ref int previous,
+            ref ulong hash)
+        {
+            if (note == null)
+            {
+                summary.Violations.Add($"{index}번 노트가 null");
+                return;
+            }
+
+            int type = (int)note.noteTypeID;
+            typeCounts.TryGetValue(type, out int count);
+            typeCounts[type] = count + 1;
+
+            if (note.perfectSample <= 0)
+                summary.Violations.Add($"{index}번 노트 시각이 0 이하({note.perfectSample})");
+            if (note.perfectSample < previous)
+                summary.Violations.Add($"{index}번 노트 시각이 앞 노트보다 이름({note.perfectSample} < {previous})");
+            previous = note.perfectSample;
+
+            var end = note.connectNodeDataArray != null && note.connectNodeDataArray.Length > 0 ? note.connectNodeDataArray[0] : null;
+            bool needsEnd = note.noteTypeID == NoteTypeId.Hold || note.noteTypeID == NoteTypeId.Fairy;
+            if (end != null)
+            {
+                summary.ConnectedCount++;
+                if (end.perfectSample < note.perfectSample)
+                    summary.Violations.Add($"{index}번 노트의 끝({end.perfectSample})이 시작({note.perfectSample})보다 이름");
+            }
+            else if (needsEnd)
+            {
+                summary.Violations.Add($"{index}번 {note.noteTypeID} 노트에 끝 노트가 없음(게임이 createAllNote에서 NRE)");
+            }
+
+            if (note.simultaneouslyNote != null)
+                summary.SimultaneousCount++;
+            if (note.isLast)
+            {
+                summary.LastFlagCount++;
+                summary.LastFlagIndex = index;
+            }
+
+            MixFnv(ref hash, note.perfectSample);
+            MixFnv(ref hash, type);
+            MixFnv(ref hash, (int)note.laneLeftRightID);
+            MixFnv(ref hash, (int)note.subLaneID);
+            MixFnv(ref hash, (int)note.directionIndex);
+            MixFnv(ref hash, end != null ? end.perfectSample : -1);
+            MixFnv(ref hash, (int)note.turnDireciton);
+            if (note.noteTypeID == NoteTypeId.Fairy)
+            {
+                if (fairyTurns.Length > 0) fairyTurns.Append(',');
+                fairyTurns.Append(note.turnDireciton.ToString());
+            }
+        }
+
+        private static string FormatTypeCounts(SortedDictionary<int, int> typeCounts)
+        {
             var sb = new StringBuilder();
             foreach (var pair in typeCounts)
             {
                 if (sb.Length > 0) sb.Append(',');
                 sb.Append(pair.Key.ToString(CultureInfo.InvariantCulture)).Append(':').Append(pair.Value.ToString(CultureInfo.InvariantCulture));
             }
-            summary.TypeCounts = sb.ToString();
-            summary.FairyTurns = fairyTurns.ToString();
-            summary.Checksum = hash;
+            return sb.ToString();
         }
     }
 }

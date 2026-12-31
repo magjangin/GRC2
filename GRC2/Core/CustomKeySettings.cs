@@ -350,20 +350,35 @@ namespace GRC2.Core
             foreach (var key in duplicateKeys)
                 SafeWarn($"[CustomKeySettings] {key} 키가 여러 번 있어 마지막 값을 씁니다.");
 
-            var missing = FindMissingKeys(values);
-            if (missing.Count > 0)
-            {
-                List<string> appended = null;
-                if (appendMissingKeys)
-                    TryAppendMissingKeys(filePath, text, encodingName, values, out appended);
-                if (appended != null && appended.Count > 0)
-                    SafeMsg($"[CustomKeySettings] 설정 파일에 없던 키 {appended.Count}개({string.Join(", ", appended)})를 설명과 기본값으로 파일 끝에 덧붙였습니다. " +
-                        "지금 쓰는 값은 그대로이고, 다른 줄은 건드리지 않았습니다(이전 버전이 만든 파일이면 정상).");
-                else
-                    SafeMsg($"[CustomKeySettings] 설정 파일에 없는 키 {missing.Count}개({string.Join(", ", missing)})는 기본값을 씁니다. " +
-                        "이전 버전이 만든 파일이면 정상입니다. 파일을 지우고 게임을 켜면 모든 키와 설명이 든 새 파일이 만들어집니다.");
-            }
+            HandleMissingKeys(filePath, text, encodingName, values, appendMissingKeys);
+            ApplyParsedValues(values);
+            return true;
+        }
 
+        private static void HandleMissingKeys(
+            string filePath,
+            string text,
+            string encodingName,
+            Dictionary<string, string> values,
+            bool appendMissingKeys)
+        {
+            var missing = FindMissingKeys(values);
+            if (missing.Count == 0)
+                return;
+
+            List<string> appended = null;
+            if (appendMissingKeys)
+                TryAppendMissingKeys(filePath, text, encodingName, values, out appended);
+            if (appended != null && appended.Count > 0)
+                SafeMsg($"[CustomKeySettings] 설정 파일에 없던 키 {appended.Count}개({string.Join(", ", appended)})를 설명과 기본값으로 파일 끝에 덧붙였습니다. " +
+                    "지금 쓰는 값은 그대로이고, 다른 줄은 건드리지 않았습니다(이전 버전이 만든 파일이면 정상).");
+            else
+                SafeMsg($"[CustomKeySettings] 설정 파일에 없는 키 {missing.Count}개({string.Join(", ", missing)})는 기본값을 씁니다. " +
+                    "이전 버전이 만든 파일이면 정상입니다. 파일을 지우고 게임을 켜면 모든 키와 설명이 든 새 파일이 만들어집니다.");
+        }
+
+        private static void ApplyParsedValues(Dictionary<string, string> values)
+        {
             AutoPlay = ParseBool(values, "AutoPlay", DefaultAutoPlay);
             AllPerfect = ParseBool(values, "AllPerfect", DefaultAllPerfect);
             BlockSave = ParseBool(values, "BlockSave", DefaultBlockSave);
@@ -384,7 +399,6 @@ namespace GRC2.Core
 
             if (NoteSpeedChaosMin > NoteSpeedChaosMax)
                 SafeWarn($"[CustomKeySettings] NoteSpeedChaosMin({Num(NoteSpeedChaosMin)})이 NoteSpeedChaosMax({Num(NoteSpeedChaosMax)})보다 커서 둘을 바꿔 씁니다.");
-            return true;
         }
     }
 }
