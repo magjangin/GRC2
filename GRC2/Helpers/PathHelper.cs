@@ -51,7 +51,7 @@ namespace GRC2.Helpers
                 return path;
 
             int end = path.Length;
-            while (end > 0 && (path[end - 1] == Path.DirectorySeparatorChar || path[end - 1] == Path.AltDirectorySeparatorChar))
+            while (end > 0 && (path[end - 1] == '\\' || path[end - 1] == '/'))
                 end--;
 
             // 단일 구분자("/")나 드라이브 루트("C:\")를 빈 문자열이나 드라이브 상대 경로("C:")로 망가뜨리지 않습니다.
@@ -69,8 +69,12 @@ namespace GRC2.Helpers
             if (string.IsNullOrEmpty(filePath))
                 return false;
 
-            return Path.GetFileName(filePath).StartsWith("._", StringComparison.Ordinal);
+            int lastSep = filePath.LastIndexOfAny(DirectorySeparators);
+            int nameStart = lastSep >= 0 ? lastSep + 1 : 0;
+            return filePath.Length - nameStart >= 2 && filePath[nameStart] == '.' && filePath[nameStart + 1] == '_';
         }
+
+        private static readonly char[] DirectorySeparators = { '\\', '/' };
 
         /// <summary>모드 전용 데이터 폴더 이름(<c>UserData/GRC2</c>).</summary>
         public const string ModDataFolderName = "GRC2";
@@ -132,6 +136,7 @@ namespace GRC2.Helpers
             }
 
             int pos = restStart;
+            int builderStartLen = builder.Length;
             while (pos < normalized.Length)
             {
                 int slash = normalized.IndexOf('/', pos);
@@ -143,6 +148,12 @@ namespace GRC2.Helpers
                     break;
 
                 pos = slash + 1;
+            }
+
+            if (builder.Length == builderStartLen &&
+                (normalized == "/" || (restStart == 2 && normalized.Length == 3 && normalized[2] == '/')))
+            {
+                builder.Append('/');
             }
 
             return builder.ToString();
