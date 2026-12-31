@@ -86,7 +86,7 @@ namespace GRC2.Helpers
                     catch { }
                 }
 
-                validFiles.Sort((a, b) => string.Compare(Path.GetFileName(a), Path.GetFileName(b), StringComparison.OrdinalIgnoreCase));
+                validFiles.Sort(CompareByFileName);
                 foreach (var file in validFiles)
                     Add(file);
             }
@@ -113,6 +113,9 @@ namespace GRC2.Helpers
 
             return result;
         }
+
+        private static readonly Comparison<string> CompareByFileName =
+            (a, b) => string.Compare(Path.GetFileName(a), Path.GetFileName(b), StringComparison.OrdinalIgnoreCase);
 
         private static bool IsSupportedFontExtension(string extension)
         {
