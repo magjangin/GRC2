@@ -3,6 +3,7 @@ using System.IO;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using GRC2.Core;
+using GRC2.Helpers;
 using Xunit;
 
 namespace GRC2.Tests
@@ -15,7 +16,7 @@ namespace GRC2.Tests
     public class AuditRound153Tests
     {
         private static readonly Regex MessageOnlySafeLog =
-            new Regex(@"SafeLog(?:Error|Warning)\(\$""[^""]*\{ex\.Message\}""\);", RegexOptions.Compiled);
+            new Regex(@"ModLog\.Safe(?:Error|Warning)\(\$""[^""]*\{ex\.Message\}""\);", RegexOptions.Compiled);
 
         private static string ReadSource(params string[] parts)
         {
@@ -35,9 +36,9 @@ namespace GRC2.Tests
         }
 
         [Fact]
-        public void AlbumManager_SafeLogWithException_RecordsUpdateSignal()
+        public void ModLog_SafeErrorWithException_RecordsUpdateSignal()
         {
-            MethodInfo method = typeof(AlbumManager).GetMethod("SafeLogError",
+            MethodInfo method = typeof(ModLog).GetMethod("SafeError",
                 BindingFlags.NonPublic | BindingFlags.Static, null, new[] { typeof(string), typeof(Exception) }, null);
             Assert.NotNull(method);
 

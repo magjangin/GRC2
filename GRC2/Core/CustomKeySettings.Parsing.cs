@@ -268,7 +268,7 @@ namespace GRC2.Core
                 }
 
                 string suggestion = SuggestKnownKey(key);
-                SafeWarn(suggestion != null
+                ModLog.SafeWarning(suggestion != null
                     ? $"[CustomKeySettings] 알 수 없는 설정 키를 무시합니다: {key} ({suggestion}을(를) 쓰려던 것이면 이름을 고치세요)"
                     : $"[CustomKeySettings] 알 수 없는 설정 키를 무시합니다: {key}");
             }
@@ -289,7 +289,7 @@ namespace GRC2.Core
                 return value;
 
             if (!string.IsNullOrWhiteSpace(raw))
-                SafeWarn($"[CustomKeySettings] {key}={raw} 은(는) 알 수 없는 값이라 기본값 {fallback}을 씁니다.");
+                ModLog.SafeWarning($"[CustomKeySettings] {key}={raw} 은(는) 알 수 없는 값이라 기본값 {fallback}을 씁니다.");
 
             return fallback;
         }
@@ -379,17 +379,17 @@ namespace GRC2.Core
             if (!float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed) ||
                 float.IsNaN(parsed) || float.IsInfinity(parsed))
             {
-                SafeWarn($"[CustomKeySettings] {key}={raw} 은(는) 숫자가 아니라 기본값 {Num(fallback)}을 씁니다.");
+                ModLog.SafeWarning($"[CustomKeySettings] {key}={raw} 은(는) 숫자가 아니라 기본값 {Num(fallback)}을 씁니다.");
                 return fallback;
             }
 
             if (!string.Equals(text, raw, StringComparison.Ordinal))
-                SafeMsg($"[CustomKeySettings] {key}={raw} 을(를) {Num(parsed)}(으)로 읽었습니다. 소수점은 마침표(.)로 적어 주세요.");
+                ModLog.SafeInfo($"[CustomKeySettings] {key}={raw} 을(를) {Num(parsed)}(으)로 읽었습니다. 소수점은 마침표(.)로 적어 주세요.");
 
             if (parsed < min || parsed > max)
             {
                 float clamped = Math.Max(min, Math.Min(max, parsed));
-                SafeWarn($"[CustomKeySettings] {key}={raw} 은(는) 허용 범위 {Num(min)}~{Num(max)}를 벗어나 {Num(clamped)}로 맞춥니다.");
+                ModLog.SafeWarning($"[CustomKeySettings] {key}={raw} 은(는) 허용 범위 {Num(min)}~{Num(max)}를 벗어나 {Num(clamped)}로 맞춥니다.");
                 return clamped;
             }
 

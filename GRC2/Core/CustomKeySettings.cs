@@ -97,18 +97,6 @@ namespace GRC2.Core
         /// <summary>곡·노트마다 찍히는 상세 로그를 남길지(ModLog.Verbose). 문제를 조사할 때만 켭니다.</summary>
         public static bool VerboseLog { get; private set; } = DefaultVerboseLog;
 
-        private static void SafeMsg(string message)
-        {
-            try { MelonLogger.Msg(message); }
-            catch { }
-        }
-
-        private static void SafeWarn(string message)
-        {
-            try { MelonLogger.Warning(message); }
-            catch { }
-        }
-
         public static void Initialize(string gameFolder)
         {
             if (string.IsNullOrWhiteSpace(gameFolder))
@@ -120,14 +108,14 @@ namespace GRC2.Core
                 if (!Directory.Exists(folder))
                 {
                     Directory.CreateDirectory(folder);
-                    SafeMsg($"[CustomKeySettings] {FolderName} 폴더 생성 완료: {folder}");
+                    ModLog.SafeInfo($"[CustomKeySettings] {FolderName} 폴더 생성 완료: {folder}");
                 }
 
                 var filePath = Path.Combine(folder, FileName);
                 if (!File.Exists(filePath))
                 {
                     AtomicFile.WriteAllLines(filePath, DefaultLines, Utf8NoBom);
-                    SafeMsg($"[CustomKeySettings] 기본 설정 파일 생성: {filePath}");
+                    ModLog.SafeInfo($"[CustomKeySettings] 기본 설정 파일 생성: {filePath}");
                 }
 
                 _filePath = filePath;
@@ -136,7 +124,7 @@ namespace GRC2.Core
                 // 게임을 켤 때만 빠진 키를 파일 끝에 덧붙입니다(118차, H16). 플레이 중 다시 읽기(Reload)는 파일을 건드리지 않습니다.
                 if (!LoadCore(filePath, out changedWhileReading, appendMissingKeys: true))
                 {
-                    SafeWarn(changedWhileReading
+                    ModLog.SafeWarning(changedWhileReading
                         ? "[CustomKeySettings] 설정 파일을 읽는 도중 파일이 바뀌어 기본값으로 진행합니다. 다음 씬에서 다시 읽습니다."
                         : "[CustomKeySettings] 설정 파일에서 유효한 항목을 찾지 못했습니다. 기본값으로 진행합니다.");
                 }
@@ -144,7 +132,7 @@ namespace GRC2.Core
                 // 읽는 도중 바뀌었으면 "읽은 시각"을 비워 두어 다음 Reload가 반드시 다시 읽게 합니다(57차 감사, R33).
                 _loadedWriteTimeUtc = changedWhileReading ? DateTime.MinValue : PathHelper.GetLastWriteTimeUtcOrMin(filePath);
                 _announcedWriteTimeUtc = _loadedWriteTimeUtc;
-                SafeMsg("[CustomKeySettings] 로드 완료: " + DescribeSettings());
+                ModLog.SafeInfo("[CustomKeySettings] 로드 완료: " + DescribeSettings());
             }
             catch (Exception ex)
             {
@@ -166,7 +154,7 @@ namespace GRC2.Core
             {
                 if (!File.Exists(_filePath))
                 {
-                    SafeWarn($"[CustomKeySettings] 설정 파일이 없어 다시 읽기를 건너뜁니다: {_filePath}");
+                    ModLog.SafeWarning($"[CustomKeySettings] 설정 파일이 없어 다시 읽기를 건너뜁니다: {_filePath}");
                     return;
                 }
 
@@ -180,15 +168,15 @@ namespace GRC2.Core
                 {
                     // 읽는 도중 바뀐 경우는 저장이 끝나지 않은 것이라 경고 대신 안내만 하고, 다음 씬에서 다시 읽습니다(R33).
                     if (changedWhileReading)
-                        SafeMsg("[CustomKeySettings] 설정 파일을 읽는 도중 파일이 바뀌어 이번에는 반영하지 않습니다(이전 값 유지, 다음 씬에서 다시 읽음).");
+                        ModLog.SafeInfo("[CustomKeySettings] 설정 파일을 읽는 도중 파일이 바뀌어 이번에는 반영하지 않습니다(이전 값 유지, 다음 씬에서 다시 읽음).");
                     else
-                        SafeWarn("[CustomKeySettings] 설정 파일에서 유효한 항목을 찾지 못해 이전 값을 유지합니다.");
+                        ModLog.SafeWarning("[CustomKeySettings] 설정 파일에서 유효한 항목을 찾지 못해 이전 값을 유지합니다.");
                     return;
                 }
 
                 _loadedWriteTimeUtc = writeTimeUtc;
                 _announcedWriteTimeUtc = writeTimeUtc;
-                SafeMsg("[CustomKeySettings] 설정 다시 읽음: " + DescribeSettings());
+                ModLog.SafeInfo("[CustomKeySettings] 설정 다시 읽음: " + DescribeSettings());
             }
             catch (Exception ex)
             {
@@ -220,7 +208,7 @@ namespace GRC2.Core
                 }
 
                 _announcedWriteTimeUtc = writeTimeUtc;
-                SafeMsg("[CustomKeySettings] 설정 파일 변경 감지 - 다음 플레이부터 적용됩니다.");
+                ModLog.SafeInfo("[CustomKeySettings] 설정 파일 변경 감지 - 다음 플레이부터 적용됩니다.");
             }
             catch
             {
@@ -325,7 +313,7 @@ namespace GRC2.Core
             changedWhileReading = false;
             string text = Helpers.TextFileDecoder.DecodeWithName(bytes, out string encodingName);
             if (!Helpers.TextFileDecoder.IsReadable(encodingName))
-                SafeWarn($"[CustomKeySettings] 설정 파일의 글자가 깨져 있습니다({filePath}). UTF-8로 다시 저장하세요.");
+                ModLog.SafeWarning($"[CustomKeySettings] 설정 파일의 글자가 깨져 있습니다({filePath}). UTF-8로 다시 저장하세요.");
 
             var values = ParseLines(text, out var duplicateKeys);
 
@@ -336,7 +324,7 @@ namespace GRC2.Core
                 return false;
 
             foreach (var key in duplicateKeys)
-                SafeWarn($"[CustomKeySettings] {key} 키가 여러 번 있어 마지막 값을 씁니다.");
+                ModLog.SafeWarning($"[CustomKeySettings] {key} 키가 여러 번 있어 마지막 값을 씁니다.");
 
             HandleMissingKeys(filePath, text, encodingName, values, appendMissingKeys);
             ApplyParsedValues(values);
@@ -358,10 +346,10 @@ namespace GRC2.Core
             if (appendMissingKeys)
                 TryAppendMissingKeys(filePath, text, encodingName, values, out appended);
             if (appended != null && appended.Count > 0)
-                SafeMsg($"[CustomKeySettings] 설정 파일에 없던 키 {appended.Count}개({string.Join(", ", appended)})를 설명과 기본값으로 파일 끝에 덧붙였습니다. " +
+                ModLog.SafeInfo($"[CustomKeySettings] 설정 파일에 없던 키 {appended.Count}개({string.Join(", ", appended)})를 설명과 기본값으로 파일 끝에 덧붙였습니다. " +
                     "지금 쓰는 값은 그대로이고, 다른 줄은 건드리지 않았습니다(이전 버전이 만든 파일이면 정상).");
             else
-                SafeMsg($"[CustomKeySettings] 설정 파일에 없는 키 {missing.Count}개({string.Join(", ", missing)})는 기본값을 씁니다. " +
+                ModLog.SafeInfo($"[CustomKeySettings] 설정 파일에 없는 키 {missing.Count}개({string.Join(", ", missing)})는 기본값을 씁니다. " +
                     "이전 버전이 만든 파일이면 정상입니다. 파일을 지우고 게임을 켜면 모든 키와 설명이 든 새 파일이 만들어집니다.");
         }
 
@@ -386,7 +374,7 @@ namespace GRC2.Core
             VerboseLog = ParseBool(values, "VerboseLog", DefaultVerboseLog);
 
             if (NoteSpeedChaosMin > NoteSpeedChaosMax)
-                SafeWarn($"[CustomKeySettings] NoteSpeedChaosMin({Num(NoteSpeedChaosMin)})이 NoteSpeedChaosMax({Num(NoteSpeedChaosMax)})보다 커서 둘을 바꿔 씁니다.");
+                ModLog.SafeWarning($"[CustomKeySettings] NoteSpeedChaosMin({Num(NoteSpeedChaosMin)})이 NoteSpeedChaosMax({Num(NoteSpeedChaosMax)})보다 커서 둘을 바꿔 씁니다.");
         }
     }
 }

@@ -184,7 +184,7 @@ namespace GRC2.Processors
             }
             if (matched.Note == null)
             {
-                SafeLogWarning($"[HoldNoteProcessor] noteList에 없는 홀드 시작 스킵: Time={matched.BmsNote.Time:F3}, Lane={matched.BmsNote.Lane}");
+                ModLog.SafeWarning($"[HoldNoteProcessor] noteList에 없는 홀드 시작 스킵: Time={matched.BmsNote.Time:F3}, Lane={matched.BmsNote.Lane}");
                 return HoldAttachResult.Skip;
             }
 
@@ -223,14 +223,14 @@ namespace GRC2.Processors
                 fallbackList.RemoveAt(0);
                 if (fallbackList.Count == 0)
                     holdStartMap.Remove(fallbackSearchKey);
-                SafeLogWarning($"[HoldNoteProcessor] noteList에 없는 홀드 시작 스킵: Time={holdStart.BmsNote.Time:F3}, Lane={holdStart.BmsNote.Lane}");
+                ModLog.SafeWarning($"[HoldNoteProcessor] noteList에 없는 홀드 시작 스킵: Time={holdStart.BmsNote.Time:F3}, Lane={holdStart.BmsNote.Lane}");
                 return HoldAttachResult.Skip;
             }
 
             var timeDiff = Math.Abs(holdStart.BmsNote.Time + holdStart.BmsNote.Duration - holdEnd.Time);
             if (timeDiff >= timeTolerance)
             {
-                SafeLogWarning($"[HoldNoteProcessor] 홀드 끝 노트 시간 불일치: Expected={holdStart.BmsNote.Time + holdStart.BmsNote.Duration:F3}, Actual={holdEnd.Time:F3}, Diff={timeDiff:F3}");
+                ModLog.SafeWarning($"[HoldNoteProcessor] 홀드 끝 노트 시간 불일치: Expected={holdStart.BmsNote.Time + holdStart.BmsNote.Duration:F3}, Actual={holdEnd.Time:F3}, Diff={timeDiff:F3}");
                 return HoldAttachResult.NotMatched;
             }
 
@@ -258,40 +258,13 @@ namespace GRC2.Processors
             if (!holdStartByLane.TryGetValue(laneKey, out var laneNotes))
                 return HoldAttachResult.NotMatched;
 
-            HoldEndKey bestMatchKey = default;
-            bool hasBestMatchKey = false;
-            BmsNote bestMatchedBmsNote = null;
-            int bestLaneEntryIndex = -1;
-            float bestTimeDiff = float.MaxValue;
-
-            for (int i = laneNotes.Count - 1; i >= 0; i--)
-            {
-                var (key, _, bmsNote) = laneNotes[i];
-                if (!holdStartMap.TryGetValue(key, out var keyList) || keyList.Count == 0 ||
-                    FindStartEntryIndex(keyList, bmsNote) < 0)
-                {
-                    laneNotes.RemoveAt(i);
-                    continue;
-                }
-
-                var expectedEndTime = bmsNote.Time + bmsNote.Duration;
-                var timeDiff = Math.Abs(expectedEndTime - holdEnd.Time);
-                if (timeDiff < timeTolerance && timeDiff < bestTimeDiff)
-                {
-                    bestMatchKey = key;
-                    hasBestMatchKey = true;
-                    bestMatchedBmsNote = bmsNote;
-                    bestLaneEntryIndex = i;
-                    bestTimeDiff = timeDiff;
-                }
-            }
-
-            if (bestMatchedBmsNote == null || !hasBestMatchKey || !holdStartMap.TryGetValue(bestMatchKey, out var bestList) || bestList.Count == 0)
+            int bestLaneEntryIndex = FindNearestStart(laneNotes, holdStartMap, holdEnd.Time, timeTolerance, out float bestTimeDiff);
+            if (bestLaneEntryIndex < 0)
                 return HoldAttachResult.NotMatched;
 
-            var idx = FindStartEntryIndex(bestList, bestMatchedBmsNote);
-            if (idx < 0)
-                return HoldAttachResult.NotMatched;
+            var (bestMatchKey, _, bestMatchedBmsNote) = laneNotes[bestLaneEntryIndex];
+            var bestList = holdStartMap[bestMatchKey];
+            int idx = FindStartEntryIndex(bestList, bestMatchedBmsNote);
 
             var pair = bestList[idx];
             NoteCreateData finalNote = pair.Note;
@@ -301,14 +274,10 @@ namespace GRC2.Processors
                 holdStartMap.Remove(bestMatchKey);
                 completedEndKeys.Add(bestMatchKey);
             }
-            if (bestLaneEntryIndex >= 0 && bestLaneEntryIndex < laneNotes.Count &&
-                ReferenceEquals(laneNotes[bestLaneEntryIndex].BmsNote, bestMatchedBmsNote))
-            {
-                laneNotes.RemoveAt(bestLaneEntryIndex);
-            }
+            laneNotes.RemoveAt(bestLaneEntryIndex);
             if (finalNote == null)
             {
-                SafeLogWarning($"[HoldNoteProcessor] noteList에 없는 홀드 시작 스킵(범위검색): Time={bestMatchedBmsNote.Time:F3}, Lane={bestMatchedBmsNote.Lane}");
+                ModLog.SafeWarning($"[HoldNoteProcessor] noteList에 없는 홀드 시작 스킵(범위검색): Time={bestMatchedBmsNote.Time:F3}, Lane={bestMatchedBmsNote.Lane}");
                 return HoldAttachResult.Skip;
             }
 
@@ -317,6 +286,40 @@ namespace GRC2.Processors
                 completedEndKeys.Add(fallbackSearchKey);
             ModLog.Verbose($"[HoldNoteProcessor] ✓ 홀드 끝 노트 매칭 성공 (범위 검색): Time={holdEnd.Time:F3}, StartTime={bestMatchedBmsNote.Time:F3}, Duration={bestMatchedBmsNote.Duration:F3}, Diff={bestTimeDiff:F3}");
             return HoldAttachResult.Matched;
+        }
+
+        /// <summary>
+        /// 같은 레인에서 끝 시각이 <paramref name="endTime"/>에 가장 가까운 시작의 번호(허용 오차 밖이면 -1). 이미 짝을 찾은 시작은 목록에서 지웁니다.
+        /// </summary>
+        private static int FindNearestStart(
+            List<(HoldEndKey Key, NoteCreateData Note, BmsNote BmsNote)> laneNotes,
+            Dictionary<HoldEndKey, List<(NoteCreateData Note, BmsNote BmsNote)>> holdStartMap,
+            float endTime,
+            float timeTolerance,
+            out float bestTimeDiff)
+        {
+            int best = -1;
+            bestTimeDiff = float.MaxValue;
+            for (int i = laneNotes.Count - 1; i >= 0; i--)
+            {
+                var (key, _, bmsNote) = laneNotes[i];
+                if (!holdStartMap.TryGetValue(key, out var keyList) || keyList.Count == 0 ||
+                    FindStartEntryIndex(keyList, bmsNote) < 0)
+                {
+                    laneNotes.RemoveAt(i);
+                    if (best >= 0)
+                        best--; // 앞 항목을 지웠으므로 번호를 당깁니다.
+                    continue;
+                }
+
+                float timeDiff = Math.Abs(bmsNote.Time + bmsNote.Duration - endTime);
+                if (timeDiff < timeTolerance && timeDiff < bestTimeDiff)
+                {
+                    best = i;
+                    bestTimeDiff = timeDiff;
+                }
+            }
+            return best;
         }
 
         private static void AttachEndNote(NoteCreateData startNoteObj, BmsNote holdEnd)

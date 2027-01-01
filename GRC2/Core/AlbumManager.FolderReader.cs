@@ -59,7 +59,7 @@ namespace GRC2.Core
             }
             catch (Exception ex)
             {
-                SafeLogError($"[AlbumManager] 앨범 폴더 스캔 오류 ({albumFolderPath}): {ex.Message}", ex);
+                ModLog.SafeError($"[AlbumManager] 앨범 폴더 스캔 오류 ({albumFolderPath}): {ex.Message}", ex);
                 return null;
             }
         }
@@ -240,7 +240,7 @@ namespace GRC2.Core
             string name = Path.GetFileName(PathHelper.TrimTrailingSeparators(albumFolder));
             string joined = string.Join(", ", described);
             _lastUnsupportedWarnings.Add(name + ": " + joined);
-            SafeLogWarning($"[AlbumManager] '{name}'의 {joined} — 모드가 읽지 않는 형식이라 " +
+            ModLog.SafeWarning($"[AlbumManager] '{name}'의 {joined} — 모드가 읽지 않는 형식이라 " +
                 "템플릿 곡의 것이 대신 나옵니다" + (albumInfo.BmsFiles.Count + albumInfo.BgmFiles.Count + albumInfo.BgaFiles.Count + albumInfo.ImageFiles.Count == 0 && string.IsNullOrEmpty(albumInfo.TxtFile)
                     ? "(읽을 수 있는 파일이 하나도 없어 곡 목록에도 나오지 않습니다)." : "."));
         }
@@ -309,16 +309,16 @@ namespace GRC2.Core
                 if (album != null)
                 {
                     _currentAlbum = album;
-                    SafeLogMsg($"[AlbumManager] 앨범 선택: {album.AlbumName} ({album.AlbumFolderPath})");
+                    ModLog.SafeInfo($"[AlbumManager] 앨범 선택: {album.AlbumName} ({album.AlbumFolderPath})");
                     return true;
                 }
 
-                SafeLogWarning($"[AlbumManager] 앨범을 찾을 수 없습니다: {albumFolderPath}");
+                ModLog.SafeWarning($"[AlbumManager] 앨범을 찾을 수 없습니다: {albumFolderPath}");
                 return false;
             }
             catch (Exception ex)
             {
-                SafeLogError($"[AlbumManager] 앨범 선택 오류: {ex.Message}", ex);
+                ModLog.SafeError($"[AlbumManager] 앨범 선택 오류: {ex.Message}", ex);
                 return false;
             }
         }
@@ -349,40 +349,6 @@ namespace GRC2.Core
             }
 
             return album;
-        }
-
-        private static void SafeLogMsg(string message)
-        {
-            try { MelonLogger.Msg(message); }
-            catch { }
-        }
-
-        private static void SafeLogWarning(string message)
-        {
-            try { MelonLogger.Warning(message); }
-            catch { }
-        }
-
-        private static void SafeLogError(string message)
-        {
-            try { MelonLogger.Error(message); }
-            catch { }
-        }
-
-        /// <summary>
-        /// catch에서 쓰는 판: 예외 객체를 <see cref="ModLog"/>에 넘겨, 사라진 게임 멤버(MissingMethodException 등) 같은 업데이트 신호가
-        /// compat_report.txt에도 남게 합니다(규칙 3, 153차 감사). 예전에는 <c>ex.Message</c>만 찍어 로그에만 남았습니다.
-        /// </summary>
-        private static void SafeLogWarning(string message, Exception ex)
-        {
-            try { ModLog.Warning(message, ex); }
-            catch { }
-        }
-
-        private static void SafeLogError(string message, Exception ex)
-        {
-            try { ModLog.Error(message, ex); }
-            catch { }
         }
 
         internal static void ResetForTest()

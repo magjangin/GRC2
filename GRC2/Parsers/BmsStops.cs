@@ -120,40 +120,56 @@ namespace GRC2.Parsers
             var stops = new List<(float Tick, float Seconds)>();
             int undefined = 0;
 
-            if (lines != null)
+            foreach (var line in lines ?? Array.Empty<string>())
             {
-                foreach (var line in lines)
+                if (!TryReadStopLine(line, out int measure, out string data))
+                    continue;
+
+                var values = BmsNoteDataParser.ParseBase36Data(data, indexWidth);
+                for (int i = 0; i < values.Count; i++)
                 {
-                    if (string.IsNullOrEmpty(line))
+                    if (values[i] == 0)
                         continue;
-                    string trimmed = line.TrimStart();
-                    // #mmm09: 형식만(다른 채널은 위치 4~5가 09가 아님).
-                    if (trimmed.Length < 7 || trimmed[0] != '#' || trimmed[4] != '0' || trimmed[5] != '9' || trimmed[6] != ':' ||
-                        !IsDigit(trimmed[1]) || !IsDigit(trimmed[2]) || !IsDigit(trimmed[3]))
-                        continue;
-
-                    int measure = (trimmed[1] - '0') * 100 + (trimmed[2] - '0') * 10 + (trimmed[3] - '0');
-                    var values = BmsNoteDataParser.ParseBase36Data(trimmed.Substring(7).Trim(), indexWidth);
-                    for (int i = 0; i < values.Count; i++)
+                    if (!definitions.TryGetValue(values[i], out float length))
                     {
-                        if (values[i] == 0)
-                            continue;
-                        if (!definitions.TryGetValue(values[i], out float length))
-                        {
-                            undefined++;
-                            continue;
-                        }
-
-                        float tick = tickOf(measure, (float)i / values.Count);
-                        float seconds = length * freqAt(tick) / 48f;
-                        if (seconds >= 0f && !float.IsInfinity(seconds) && !float.IsNaN(seconds))
-                            stops.Add((tick, seconds));
+                        undefined++;
+                        continue;
                     }
+
+                    float tick = tickOf(measure, (float)i / values.Count);
+                    float seconds = length * freqAt(tick) / 48f;
+                    if (seconds >= 0f && !float.IsInfinity(seconds) && !float.IsNaN(seconds))
+                        stops.Add((tick, seconds));
                 }
             }
 
-            // 같은 위치에는 정지가 하나뿐입니다. 표준 BMS처럼 뒤에 적힌 것을 씁니다(안정 정렬이라 같은 위치에서는 파일 순서).
-            // 예전에는 모두 더해, 채널 09 줄이 두 번 적히면 그 뒤 노트가 전부 정지 시간만큼 더 늦었습니다(2026-12-12, 109차 감사, E11).
+            int overridden = KeepLastPerPosition(stops);
+            return new BmsStops(stops) { UndefinedReferences = undefined, Overridden = overridden };
+        }
+
+        /// <summary><c>#mmm09:</c> 줄이면 마디와 데이터를 꺼냅니다(다른 채널은 위치 4~5가 09가 아님).</summary>
+        private static bool TryReadStopLine(string line, out int measure, out string data)
+        {
+            measure = 0;
+            data = null;
+            if (string.IsNullOrEmpty(line))
+                return false;
+            string trimmed = line.TrimStart();
+            if (trimmed.Length < 7 || trimmed[0] != '#' || trimmed[4] != '0' || trimmed[5] != '9' || trimmed[6] != ':' ||
+                !IsDigit(trimmed[1]) || !IsDigit(trimmed[2]) || !IsDigit(trimmed[3]))
+                return false;
+
+            measure = (trimmed[1] - '0') * 100 + (trimmed[2] - '0') * 10 + (trimmed[3] - '0');
+            data = trimmed.Substring(7).Trim();
+            return true;
+        }
+
+        /// <summary>
+        /// 같은 위치에는 정지가 하나뿐입니다. 표준 BMS처럼 뒤에 적힌 것을 씁니다(안정 정렬이라 같은 위치에서는 파일 순서).
+        /// 예전에는 모두 더해, 채널 09 줄이 두 번 적히면 그 뒤 노트가 전부 정지 시간만큼 더 늦었습니다(2026-12-12, 109차 감사, E11).
+        /// </summary>
+        private static int KeepLastPerPosition(List<(float Tick, float Seconds)> stops)
+        {
             Helpers.StableSort.SortInPlace(stops, CompareStopByTick);
             int kept = 0, overridden = 0;
             for (int i = 0; i < stops.Count; i++)
@@ -164,7 +180,7 @@ namespace GRC2.Parsers
                     stops[kept++] = stops[i];
             }
             stops.RemoveRange(kept, stops.Count - kept);
-            return new BmsStops(stops) { UndefinedReferences = undefined, Overridden = overridden };
+            return overridden;
         }
 
         private static bool IsDigit(char c) => c >= '0' && c <= '9';

@@ -4,6 +4,17 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.15.13] - 2027-01-01
+
+리팩토링 중심이며 플레이 동작은 그대로입니다.
+
+### 리팩토링
+- 여섯 파일에 따로 복사돼 있던 로그 보호 도우미 14개를 `ModLog.SafeInfo`·`SafeWarning`·`SafeError` 셋으로 합쳤습니다.
+- 긴 함수를 단계별로 나눴습니다: `BmsParser.Timeline`의 노트 읽기(`ClassifyChannel`), `BmsStops`(`TryReadStopLine`·`KeepLastPerPosition`), 홀드·페어리 노트 짝짓기(`FindNearestStart`·`AttachFairyEnd`), `MusicScrollViewHooks.RemoveInjectedItems`, IL 점검(`IlReader.OperandSize`, `ModReferenceScanner.ResolveCached`·`AddModCallee`).
+
+### 확인
+- 무작위 채보 5,000개를 이전 버전과 새 버전에 똑같이 넣어 노트 시각·길이·레인·변환 결과가 모두 같은 것을 확인했습니다. 시험 1223개 통과.
+
 ## [0.15.12] - 2026-12-31
 
 ### 리팩토링

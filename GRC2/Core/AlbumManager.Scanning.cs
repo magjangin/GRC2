@@ -45,11 +45,11 @@ namespace GRC2.Core
                     previousSelectedKey = RememberMusicIds(previousIdsByKey);
 
                 ResetScanState(hwaFolderPath, keepCache: sameRoot);
-                SafeLogMsg("[AlbumManager] 앨범 폴더 스캔 시작");
+                ModLog.SafeInfo("[AlbumManager] 앨범 폴더 스캔 시작");
                 if (!Directory.Exists(hwaFolderPath))
                 {
                     _scanCache.Clear();
-                    SafeLogWarning($"[AlbumManager] hwa 폴더가 없습니다: {hwaFolderPath}");
+                    ModLog.SafeWarning($"[AlbumManager] hwa 폴더가 없습니다: {hwaFolderPath}");
                     return;
                 }
 
@@ -86,14 +86,14 @@ namespace GRC2.Core
                 ForgetMissingFolders(seenKeys);
                 LastScanCounts = (rescanned, reused);
                 if (reused > 0)
-                    SafeLogMsg($"[AlbumManager] 폴더 {rescanned + reused}개 중 바뀐 {rescanned}개만 다시 읽었습니다(나머지 {reused}개는 이전 결과).");
+                    ModLog.SafeInfo($"[AlbumManager] 폴더 {rescanned + reused}개 중 바뀐 {rescanned}개만 다시 읽었습니다(나머지 {reused}개는 이전 결과).");
 
                 RestoreMusicIds(previousIdsByKey, previousSelectedKey);
             }
             catch (Exception ex)
             {
-                SafeLogError($"[AlbumManager] 앨범 스캔 오류: {ex.Message}", ex);
-                SafeLogError(ex.StackTrace);
+                ModLog.SafeError($"[AlbumManager] 앨범 스캔 오류: {ex.Message}", ex);
+                ModLog.SafeError(ex.StackTrace);
             }
         }
 
@@ -247,7 +247,7 @@ namespace GRC2.Core
             }
             catch (Exception ex)
             {
-                SafeLogWarning($"[AlbumManager] hwa 폴더 지문 계산 실패: {ex.Message}", ex);
+                ModLog.SafeWarning($"[AlbumManager] hwa 폴더 지문 계산 실패: {ex.Message}", ex);
                 return 0;
             }
         }
@@ -341,7 +341,7 @@ namespace GRC2.Core
                 return;
             string outer = Path.GetFileName(PathHelper.TrimTrailingSeparators(albumFolder));
             _lastNestedSongFolders.Add(outer + Path.DirectorySeparatorChar + inner);
-            SafeLogWarning($"[AlbumManager] '{outer}' 폴더에는 곡 파일이 없고 그 안의 '{inner}' 폴더에 있어 이 곡을 읽지 않았습니다. " +
+            ModLog.SafeWarning($"[AlbumManager] '{outer}' 폴더에는 곡 파일이 없고 그 안의 '{inner}' 폴더에 있어 이 곡을 읽지 않았습니다. " +
                 $"모드는 hwa 바로 아래 폴더만 곡으로 읽습니다. '{inner}' 안의 파일을 '{outer}'로 한 단계 올려 주세요(zip을 풀 때 폴더가 한 겹 더 생긴 경우).");
         }
 
@@ -359,7 +359,7 @@ namespace GRC2.Core
                     albumFolders.Add(dir);
             }
             albumFolders.Add(hwaFolderPath);
-            SafeLogMsg($"[AlbumManager] {albumFolders.Count}개 앨범 폴더 발견");
+            ModLog.SafeInfo($"[AlbumManager] {albumFolders.Count}개 앨범 폴더 발견");
             return albumFolders;
         }
 

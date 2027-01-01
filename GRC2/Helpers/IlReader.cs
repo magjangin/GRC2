@@ -49,35 +49,45 @@ namespace GRC2.Helpers
             }
 
             operand = pos;
-            if (op.Size == 0)
+            int fixedSize = op.Size == 0 ? UnknownOperand : OperandSize(op.OperandType);
+            if (fixedSize == UnknownOperand)
             {
                 unknown = true;
                 return false;
             }
 
-            long size;
-            switch (op.OperandType)
+            long size = fixedSize;
+            if (op.OperandType == OperandType.InlineSwitch)
+            {
+                if (pos + 4 > il.Length)
+                    return false;
+                size = 4L + 4L * BitConverter.ToUInt32(il, pos);
+            }
+
+            if (pos + size > il.Length)
+                return false;
+            pos += (int)size;
+            return true;
+        }
+
+        private const int UnknownOperand = -1;
+
+        /// <summary>피연산자 바이트 수. switch는 갈래 수를 담은 앞 4바이트만 셉니다. 모르는 종류면 <see cref="UnknownOperand"/>.</summary>
+        private static int OperandSize(OperandType type)
+        {
+            switch (type)
             {
                 case OperandType.InlineNone:
-                    size = 0;
-                    break;
+                    return 0;
                 case OperandType.ShortInlineBrTarget:
                 case OperandType.ShortInlineI:
                 case OperandType.ShortInlineVar:
-                    size = 1;
-                    break;
+                    return 1;
                 case OperandType.InlineVar:
-                    size = 2;
-                    break;
+                    return 2;
                 case OperandType.InlineI8:
                 case OperandType.InlineR:
-                    size = 8;
-                    break;
-                case OperandType.InlineSwitch:
-                    if (pos + 4 > il.Length)
-                        return false;
-                    size = 4L + 4L * BitConverter.ToUInt32(il, pos);
-                    break;
+                    return 8;
                 case OperandType.InlineField:
                 case OperandType.InlineMethod:
                 case OperandType.InlineType:
@@ -86,18 +96,12 @@ namespace GRC2.Helpers
                 case OperandType.InlineI:
                 case OperandType.InlineSig:
                 case OperandType.InlineString:
+                case OperandType.InlineSwitch:
                 case OperandType.ShortInlineR:
-                    size = 4;
-                    break;
+                    return 4;
                 default:
-                    unknown = true;
-                    return false;
+                    return UnknownOperand;
             }
-
-            if (pos + size > il.Length)
-                return false;
-            pos += (int)size;
-            return true;
         }
 
         /// <summary>피연산자가 필드·메서드·형식 토큰인지(문자열·시그니처 토큰은 아님).</summary>

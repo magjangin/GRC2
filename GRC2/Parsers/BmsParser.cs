@@ -430,7 +430,7 @@ namespace GRC2.Parsers
             var rejectedLengths = new List<string>();
             var measureLengths = CollectMeasureLengths(lines, rejectedLengths);
             if (rejectedLengths.Count > 0)
-                SafeLogWarning($"[BmsParser] {sourceName}: 마디 길이 {rejectedLengths.Count}개를 읽지 못해 1로 봅니다. 그 뒤 노트가 밀릴 수 있습니다(첫 줄 {rejectedLengths[0]}). 0보다 크고 1000 이하인 소수로 적으세요(예: #00102:0.75).");
+                ModLog.SafeWarning($"[BmsParser] {sourceName}: 마디 길이 {rejectedLengths.Count}개를 읽지 못해 1로 봅니다. 그 뒤 노트가 밀릴 수 있습니다(첫 줄 {rejectedLengths[0]}). 0보다 크고 1000 이하인 소수로 적으세요(예: #00102:0.75).");
             measureStartTicks = measureLengths.Count > 0 ? BuildMeasureStartTicks(measureLengths, 1000) : null;
             return measureLengths;
         }
@@ -543,7 +543,7 @@ namespace GRC2.Parsers
                         }
                         else
                         {
-                            SafeLogWarning($"[BmsParser] BPM 값을 읽지 못해 이 줄을 무시합니다: {trimmed}");
+                            ModLog.SafeWarning($"[BmsParser] BPM 값을 읽지 못해 이 줄을 무시합니다: {trimmed}");
                         }
                     }
 
@@ -558,7 +558,7 @@ namespace GRC2.Parsers
                         }
                         else
                         {
-                            SafeLogWarning($"[BmsParser] BPM 값을 읽지 못해 이 줄을 무시합니다: {trimmed}");
+                            ModLog.SafeWarning($"[BmsParser] BPM 값을 읽지 못해 이 줄을 무시합니다: {trimmed}");
                         }
                     }
                 }
