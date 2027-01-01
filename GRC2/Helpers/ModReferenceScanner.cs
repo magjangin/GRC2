@@ -347,19 +347,7 @@ namespace GRC2.Helpers
                     return;
             }
 
-            bool hasContext = typeArgs != null || methodArgs != null;
-            CacheEntry entry;
-            if (!hasContext && ctx.TokenCache.TryGetValue(token, out var cached))
-            {
-                entry = cached;
-            }
-            else
-            {
-                entry = Resolve(ctx, token, typeArgs, methodArgs);
-                if (!hasContext)
-                    ctx.TokenCache[token] = entry;
-            }
-
+            CacheEntry entry = ResolveCached(ctx, token, typeArgs, methodArgs);
             bool firstTime = ctx.CountedTokens.Add(token);
 
             if (entry.Member == null)
@@ -381,15 +369,31 @@ namespace GRC2.Helpers
                 }
             }
 
-            // 닫힌 제네릭 모드 타입(LazyFieldRef<게임타입, …>)의 메서드처럼 MemberRef로 가리킨 모드 메서드도 호출 관계에 넣습니다.
-            if (entry.Member is MethodBase callee && callee.Module == ctx.Module)
-                AddCallee(ctx, method, callee.MetadataToken);
-            else if (entry.Member is FieldInfo staticField && staticField.IsStatic && staticField.Module == ctx.Module)
+            AddModCallee(ctx, method, entry.Member);
+        }
+
+        /// <summary>제네릭 문맥이 없으면 같은 토큰은 한 번만 풀어 둡니다(문맥이 있으면 같은 토큰도 다른 형식이 됩니다).</summary>
+        private static CacheEntry ResolveCached(Context ctx, int token, Type[] typeArgs, Type[] methodArgs)
+        {
+            if (typeArgs != null || methodArgs != null)
+                return Resolve(ctx, token, typeArgs, methodArgs);
+            if (!ctx.TokenCache.TryGetValue(token, out var entry))
             {
-                var cctor = staticField.DeclaringType?.TypeInitializer;
-                if (cctor != null)
-                    AddCallee(ctx, method, cctor.MetadataToken);
+                entry = Resolve(ctx, token, null, null);
+                ctx.TokenCache[token] = entry;
             }
+            return entry;
+        }
+
+        /// <summary>닫힌 제네릭 모드 타입(LazyFieldRef&lt;게임타입, …&gt;)의 메서드처럼 MemberRef로 가리킨 모드 멤버도 호출 관계에 넣습니다.</summary>
+        private static void AddModCallee(Context ctx, MethodBase caller, MemberInfo member)
+        {
+            if (member.Module != ctx.Module)
+                return;
+            if (member is MethodBase callee)
+                AddCallee(ctx, caller, callee.MetadataToken);
+            else if (member is FieldInfo field && field.IsStatic && field.DeclaringType?.TypeInitializer is ConstructorInfo cctor)
+                AddCallee(ctx, caller, cctor.MetadataToken);
         }
 
         private static void AddStateMachineMoveNextEdge(Context ctx, MethodBase caller, int methodToken, Type[] typeArgs, Type[] methodArgs)

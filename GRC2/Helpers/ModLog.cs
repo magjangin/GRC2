@@ -85,6 +85,29 @@ namespace GRC2.Helpers
             MelonLogger.Error(message);
         }
 
+        /// <summary>
+        /// 로그 기록이 실패해도 부르는 쪽(채보 해석·폴더 스캔·설정 읽기)이 멈추지 않게 하는 판. 예전에는 여섯 파일이 같은 코드를 따로 갖고 있었습니다.
+        /// </summary>
+        internal static void SafeInfo(string message)
+        {
+            try { MelonLogger.Msg(message); }
+            catch { }
+        }
+
+        /// <summary><see cref="SafeInfo"/>와 같습니다. catch에서는 <paramref name="ex"/>도 넘겨 게임 업데이트 신호가 보고서에 남게 합니다(규칙 3, 153차 감사).</summary>
+        internal static void SafeWarning(string message, Exception ex = null)
+        {
+            try { Warning(message, ex); }
+            catch { }
+        }
+
+        /// <summary><see cref="SafeWarning"/>의 오류 판.</summary>
+        internal static void SafeError(string message, Exception ex = null)
+        {
+            try { Error(message, ex); }
+            catch { }
+        }
+
         /// <summary>문구 맨 앞의 <c>[태그]</c>(없으면 null). 보고서 기록의 위치로 씁니다.</summary>
         internal static string TagOf(string message)
         {

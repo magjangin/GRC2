@@ -21,9 +21,9 @@ namespace GRC2.Parsers
                 : $"#RANDOM 분기 {report.RandomBlocks}개";
             string message = $"[BmsParser] {sourceName}: {blocks} - 매번 같은 차트가 나오도록 분기 {BmsControlFlow.DefaultBranch}(또는 #SETRANDOM·#SETSWITCH 값)만 씁니다(버린 줄 {report.SkippedLines}개).";
             if (report.Mismatches > 0)
-                SafeLogWarning(message + $" #IF/#ENDIF/#ENDRANDOM/#CASE/#ENDSW 짝이 {report.Mismatches}곳 맞지 않습니다. 차트를 확인하세요.");
+                ModLog.SafeWarning(message + $" #IF/#ENDIF/#ENDRANDOM/#CASE/#ENDSW 짝이 {report.Mismatches}곳 맞지 않습니다. 차트를 확인하세요.");
             else
-                SafeLogMsg(message);
+                ModLog.SafeInfo(message);
         }
 
         /// <summary>마디·마디 안 위치(0~1)를 tick으로 바꿉니다. ParseNotes·ProcessBpmChange와 같은 식이라 같은 위치면 같은 값이 나옵니다.</summary>
@@ -44,14 +44,14 @@ namespace GRC2.Parsers
         {
             if (unmapped == null || unmapped.Count == 0)
                 return;
-            SafeLogWarning($"[BmsParser] {sourceName}: 레인 채널에 노트 종류 표(01~0A, 11~1B)에 없는 값이 {unmapped.Count}개 있어 일반 노트로 읽었습니다(첫 값 {unmapped.FirstToken}). 의도한 것이 아니면 차트를 확인하세요.");
+            ModLog.SafeWarning($"[BmsParser] {sourceName}: 레인 채널에 노트 종류 표(01~0A, 11~1B)에 없는 값이 {unmapped.Count}개 있어 일반 노트로 읽었습니다(첫 값 {unmapped.FirstToken}). 의도한 것이 아니면 차트를 확인하세요.");
         }
 
         private static void ReportOverlaps(int removed, BmsNote first, float[] measureStartTicks, string sourceName)
         {
             if (removed == 0)
                 return;
-            SafeLogWarning($"[BmsParser] {sourceName}: 같은 칸·같은 시각에 겹친 노트가 {removed}개 있어 뒤에 적힌 것만 남겼습니다(첫 위치 #{MeasureOf(first.Tick, measureStartTicks):D3} 채널 {first.Channel}). 같은 채널 줄이 두 번 적혔는지 확인하세요.");
+            ModLog.SafeWarning($"[BmsParser] {sourceName}: 같은 칸·같은 시각에 겹친 노트가 {removed}개 있어 뒤에 적힌 것만 남겼습니다(첫 위치 #{MeasureOf(first.Tick, measureStartTicks):D3} 채널 {first.Channel}). 같은 채널 줄이 두 번 적혔는지 확인하세요.");
         }
 
         /// <summary><see cref="TickOf"/>의 역: tick이 들어 있는 마디 번호.</summary>
@@ -79,15 +79,15 @@ namespace GRC2.Parsers
 
             if (lnType != 1)
             {
-                SafeLogWarning($"[BmsParser] {sourceName}: #LNTYPE {lnType}은(는) 지원하지 않아 롱노트 채널의 {longNotes.CellCount}칸을 버렸습니다. 에디터에서 LNTYPE 1로 저장하세요.");
+                ModLog.SafeWarning($"[BmsParser] {sourceName}: #LNTYPE {lnType}은(는) 지원하지 않아 롱노트 채널의 {longNotes.CellCount}칸을 버렸습니다. 에디터에서 LNTYPE 1로 저장하세요.");
                 return;
             }
 
             var converted = longNotes.BuildNotes(baseBpm, out int pairs, out int unpaired);
             notes.AddRange(converted);
-            SafeLogMsg($"[BmsParser] {sourceName}: 롱노트 채널의 롱노트 {pairs}개를 홀드로 바꿨습니다(LNTYPE 1).");
+            ModLog.SafeInfo($"[BmsParser] {sourceName}: 롱노트 채널의 롱노트 {pairs}개를 홀드로 바꿨습니다(LNTYPE 1).");
             if (unpaired > 0)
-                SafeLogWarning($"[BmsParser] {sourceName}: 롱노트 채널에 끝이 없는 시작이 {unpaired}개 있어 일반 노트로 넣었습니다. 차트를 확인하세요.");
+                ModLog.SafeWarning($"[BmsParser] {sourceName}: 롱노트 채널에 끝이 없는 시작이 {unpaired}개 있어 일반 노트로 넣었습니다. 차트를 확인하세요.");
         }
 
         /// <summary>
@@ -97,15 +97,15 @@ namespace GRC2.Parsers
         private static void ApplyLnObj(BmsLnObj.Marker lnObj, List<string> rejectedTokens, List<BmsNote> notes, string sourceName)
         {
             if (rejectedTokens != null && rejectedTokens.Count > 0)
-                SafeLogWarning($"[BmsParser] {sourceName}: #LNOBJ {string.Join(", ", rejectedTokens)}은(는) 노트 종류 표의 값(01~0A, 11~1B)과 겹쳐 쓰지 않습니다. 표에 없는 값(예: ZZ)으로 바꾸세요.");
+                ModLog.SafeWarning($"[BmsParser] {sourceName}: #LNOBJ {string.Join(", ", rejectedTokens)}은(는) 노트 종류 표의 값(01~0A, 11~1B)과 겹쳐 쓰지 않습니다. 표에 없는 값(예: ZZ)으로 바꾸세요.");
             if (lnObj == null || lnObj.EndCount == 0)
                 return;
 
             lnObj.Apply(notes, out int converted, out int dropped);
             if (converted > 0)
-                SafeLogMsg($"[BmsParser] {sourceName}: #LNOBJ 롱노트 {converted}개를 홀드로 바꿨습니다.");
+                ModLog.SafeInfo($"[BmsParser] {sourceName}: #LNOBJ 롱노트 {converted}개를 홀드로 바꿨습니다.");
             if (dropped > 0)
-                SafeLogWarning($"[BmsParser] {sourceName}: #LNOBJ 끝 칸 {dropped}개는 같은 채널 바로 앞에 홀드 시작이 될 노트(일반 노트·02)가 없어 버렸습니다. 플릭·페어리는 홀드 시작이 될 수 없습니다.");
+                ModLog.SafeWarning($"[BmsParser] {sourceName}: #LNOBJ 끝 칸 {dropped}개는 같은 채널 바로 앞에 홀드 시작이 될 노트(일반 노트·02)가 없어 버렸습니다. 플릭·페어리는 홀드 시작이 될 수 없습니다.");
         }
 
         /// <summary>
@@ -118,7 +118,7 @@ namespace GRC2.Parsers
         {
             if (ignored == null || ignored.Count == 0)
                 return;
-            SafeLogWarning($"[BmsParser] {sourceName}: 게임 레인이 없는 채널({string.Join(", ", ignored.Channels)})에 노트 값(01~0A, 11~1B)이 {ignored.Count}개 있어 버렸습니다. " +
+            ModLog.SafeWarning($"[BmsParser] {sourceName}: 게임 레인이 없는 채널({string.Join(", ", ignored.Channels)})에 노트 값(01~0A, 11~1B)이 {ignored.Count}개 있어 버렸습니다. " +
                 "레인 채널은 16·11·12(왼쪽)와 14·15·18(오른쪽)이고, 홀드는 같은 레인에 02(시작)·19(끝)로 찍습니다.");
         }
 
@@ -129,30 +129,18 @@ namespace GRC2.Parsers
             string hint = noteValueWidth == 3 && misaligned.FirstWidth == 3
                 ? " 3자리 #WAV 키가 있어 노트 값도 3자리로 읽습니다. 레인 줄을 2자리로 썼다면 3자리로 맞추세요."
                 : string.Empty;
-            SafeLogWarning($"[BmsParser] {sourceName}: 데이터 길이가 칸 폭의 배수가 아닌 마디 줄이 {misaligned.Count}개 있습니다(첫 줄 {misaligned.First}, 칸 폭 {misaligned.FirstWidth}자). " +
+            ModLog.SafeWarning($"[BmsParser] {sourceName}: 데이터 길이가 칸 폭의 배수가 아닌 마디 줄이 {misaligned.Count}개 있습니다(첫 줄 {misaligned.First}, 칸 폭 {misaligned.FirstWidth}자). " +
                 "글자가 빠졌거나 남은 줄이라 그 뒤 칸의 노트 값·위치가 틀릴 수 있습니다(마지막 칸은 0을 붙여 읽음)." + hint);
         }
 
         private static void ReportStops(BmsStops stops, string sourceName)
         {
             if (stops.Count > 0)
-                SafeLogMsg($"[BmsParser] {sourceName}: #STOP {stops.Count}개 반영(정지 합계 {stops.TotalSeconds.ToString("F3", CultureInfo.InvariantCulture)}초).");
+                ModLog.SafeInfo($"[BmsParser] {sourceName}: #STOP {stops.Count}개 반영(정지 합계 {stops.TotalSeconds.ToString("F3", CultureInfo.InvariantCulture)}초).");
             if (stops.Overridden > 0)
-                SafeLogWarning($"[BmsParser] {sourceName}: 같은 위치에 겹친 정지(채널 09)가 {stops.Overridden}개 있어 뒤에 적힌 것만 씁니다. 같은 줄이 두 번 적혔는지 확인하세요.");
+                ModLog.SafeWarning($"[BmsParser] {sourceName}: 같은 위치에 겹친 정지(채널 09)가 {stops.Overridden}개 있어 뒤에 적힌 것만 씁니다. 같은 줄이 두 번 적혔는지 확인하세요.");
             if (stops.UndefinedReferences > 0)
-                SafeLogWarning($"[BmsParser] {sourceName}: 채널 09가 정의되지 않은 #STOPxx를 {stops.UndefinedReferences}번 가리켜 그 정지는 건너뜁니다.");
-        }
-
-        private static void SafeLogMsg(string message)
-        {
-            try { MelonLogger.Msg(message); }
-            catch { }
-        }
-
-        private static void SafeLogWarning(string message)
-        {
-            try { MelonLogger.Warning(message); }
-            catch { }
+                ModLog.SafeWarning($"[BmsParser] {sourceName}: 채널 09가 정의되지 않은 #STOPxx를 {stops.UndefinedReferences}번 가리켜 그 정지는 건너뜁니다.");
         }
 
         /// <summary>
@@ -245,12 +233,8 @@ namespace GRC2.Parsers
                 if (!TryReadMeasureHeader(trimmed, out int measure, out int channel))
                     continue;
 
-                bool isBpmChannel = channel == 0x03 || channel == 0x08;
-                bool isLaneChannel = !isBpmChannel && BmsNoteDataParser.ChannelToLaneMap.ContainsKey(channel);
-                bool isLongNoteChannel = !isBpmChannel && !isLaneChannel && longNotes != null && BmsLongNoteChannels.IsLaneLongNoteChannel(channel);
-                bool isIgnoredChannel = !isBpmChannel && !isLaneChannel && !isLongNoteChannel && ignoredChannelNotes != null && BmsNoteDataParser.IsIgnoredPlayableChannel(channel);
-                bool isStopChannel = channel == 0x09;
-                if (!isBpmChannel && !isLaneChannel && !isLongNoteChannel && !isIgnoredChannel && !isStopChannel)
+                var kind = ClassifyChannel(channel, longNotes != null, ignoredChannelNotes != null);
+                if (kind == ChannelKind.Unused)
                     continue;
 
                 string rawData = trimmed.Substring(MeasureHeaderLength);
@@ -258,38 +242,52 @@ namespace GRC2.Parsers
                 float startTick = measureStartTicks != null && measure >= 0 && measure < measureStartTicks.Length ? measureStartTicks[measure] : measure;
                 float length = measureLengths != null && measureLengths.TryGetValue(measure, out float len) ? len : 1.0f;
 
-                // BPM 변화 처리 (채널 03은 직접 BPM 값, 채널 08은 #BPMxx 인덱스. 04~07 BGA 채널은 건너뜁니다)
-                if (isBpmChannel)
+                switch (kind)
                 {
-                    // BPM 채널의 폭은 #WAV 폭과 따로입니다(H5): 03은 16진 2자리, 08은 #BPM 정의가 3자리일 때만 3자리(H5c).
-                    int bpmValueWidth = channel == 0x08 ? bpmIndexWidth : BpmChannelValueWidth;
-                    misaligned?.Check(measure, channel, data, bpmValueWidth);
-                    ProcessBpmChange(channel, data, measure, bpmIndexTable, bpmChanges, startTick, length, bpmValueWidth);
-                }
-                else if (isLaneChannel)
-                {
-                    // 노트 채널 처리 (11-12, 14-16, 18)
-                    misaligned?.Check(measure, channel, data, noteValueWidth);
-                    var parsedNotes = BmsNoteDataParser.ParseNoteData(measure, channel, data, noteValueWidth, startTick, length, unmappedNoteValues, lnObj);
-                    foreach (var note in parsedNotes)
-                        note.BaseBpm = baseBpm; // 매칭 시간 오차 범위 계산용
-                    notes.AddRange(parsedNotes);
-                }
-                else if (isLongNoteChannel)
-                {
-                    misaligned?.Check(measure, channel, data, noteValueWidth);
-                    longNotes.AddLine(channel, data, noteValueWidth, startTick, length);
-                }
-                else if (isIgnoredChannel)
-                {
-                    ignoredChannelNotes.AddLine(channel, rawData, noteValueWidth);
-                }
-                else
-                {
-                    // 정지 채널은 BmsStops가 읽습니다. 여기서는 길이만 봅니다.
-                    misaligned?.Check(measure, channel, data, stopIndexWidth);
+                    case ChannelKind.Bpm:
+                        // BPM 변화 처리 (채널 03은 직접 BPM 값, 채널 08은 #BPMxx 인덱스. 04~07 BGA 채널은 건너뜁니다).
+                        // BPM 채널의 폭은 #WAV 폭과 따로입니다(H5): 03은 16진 2자리, 08은 #BPM 정의가 3자리일 때만 3자리(H5c).
+                        int bpmValueWidth = channel == 0x08 ? bpmIndexWidth : BpmChannelValueWidth;
+                        misaligned?.Check(measure, channel, data, bpmValueWidth);
+                        ProcessBpmChange(channel, data, measure, bpmIndexTable, bpmChanges, startTick, length, bpmValueWidth);
+                        break;
+                    case ChannelKind.Lane:
+                        // 노트 채널 처리 (11-12, 14-16, 18)
+                        misaligned?.Check(measure, channel, data, noteValueWidth);
+                        var parsedNotes = BmsNoteDataParser.ParseNoteData(measure, channel, data, noteValueWidth, startTick, length, unmappedNoteValues, lnObj);
+                        foreach (var note in parsedNotes)
+                            note.BaseBpm = baseBpm; // 매칭 시간 오차 범위 계산용
+                        notes.AddRange(parsedNotes);
+                        break;
+                    case ChannelKind.LongNote:
+                        misaligned?.Check(measure, channel, data, noteValueWidth);
+                        longNotes.AddLine(channel, data, noteValueWidth, startTick, length);
+                        break;
+                    case ChannelKind.IgnoredPlayable:
+                        ignoredChannelNotes.AddLine(channel, rawData, noteValueWidth);
+                        break;
+                    case ChannelKind.Stop:
+                        // 정지 채널은 BmsStops가 읽습니다. 여기서는 길이만 봅니다.
+                        misaligned?.Check(measure, channel, data, stopIndexWidth);
+                        break;
                 }
             }
+        }
+
+        private enum ChannelKind { Unused, Bpm, Lane, LongNote, IgnoredPlayable, Stop }
+
+        /// <summary>마디 줄의 채널이 무엇인지. 롱노트·무시 채널은 모으는 쪽이 있을 때만 봅니다.</summary>
+        private static ChannelKind ClassifyChannel(int channel, bool collectLongNotes, bool collectIgnored)
+        {
+            if (channel == 0x03 || channel == 0x08)
+                return ChannelKind.Bpm;
+            if (BmsNoteDataParser.ChannelToLaneMap.ContainsKey(channel))
+                return ChannelKind.Lane;
+            if (collectLongNotes && BmsLongNoteChannels.IsLaneLongNoteChannel(channel))
+                return ChannelKind.LongNote;
+            if (collectIgnored && BmsNoteDataParser.IsIgnoredPlayableChannel(channel))
+                return ChannelKind.IgnoredPlayable;
+            return channel == 0x09 ? ChannelKind.Stop : ChannelKind.Unused;
         }
 
         /// <summary>
@@ -332,7 +330,7 @@ namespace GRC2.Parsers
                     // 미정의 #BPMxx 인덱스일 때 baseBpm으로 리셋하면 선행 변속 타이밍이 모두 어긋나므로 경고 후 건너뜁니다.
                     if (bpmIndexTable == null || !bpmIndexTable.TryGetValue(value, out bpmValue))
                     {
-                        SafeLogWarning($"[BmsParser] 마디 {currentMeasure} 채널 08에서 정의되지 않은 #BPM{BmsNoteDataParser.FormatBase36(value, indexWidth)} 인덱스를 참조해 건너뜁니다.");
+                        ModLog.SafeWarning($"[BmsParser] 마디 {currentMeasure} 채널 08에서 정의되지 않은 #BPM{BmsNoteDataParser.FormatBase36(value, indexWidth)} 인덱스를 참조해 건너뜁니다.");
                         continue;
                     }
                 }
@@ -404,7 +402,7 @@ namespace GRC2.Parsers
             // 노트가 되므로 빼고 알립니다(123차, E13). 시각은 Tick 순이라 넘친 노트는 뒤쪽에 모입니다.
             int removed = notes.RemoveAll(IsNonFiniteNote);
             if (removed > 0)
-                SafeLogWarning($"[BmsParser] {sourceName}: 시각을 계산할 수 없는(무한대로 넘친) 노트 {removed}개를 뺐습니다. 마디 길이(02)·BPM·#STOP 값이 너무 크거나 작지 않은지 보세요.");
+                ModLog.SafeWarning($"[BmsParser] {sourceName}: 시각을 계산할 수 없는(무한대로 넘친) 노트 {removed}개를 뺐습니다. 마디 길이(02)·BPM·#STOP 값이 너무 크거나 작지 않은지 보세요.");
         }
 
         private static bool IsFiniteTime(float seconds) => !float.IsNaN(seconds) && !float.IsInfinity(seconds);

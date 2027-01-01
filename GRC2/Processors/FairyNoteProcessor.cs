@@ -63,7 +63,7 @@ namespace GRC2.Processors
                 forced += groupForced;
             }
 
-            SafeLogMsg($"[FairyNoteProcessor] 2차 보정 완료: invalidated={invalidated}개, recovered={recovered}개, forced={forced}개, tolerance={timeTolerance:F4}s");
+            ModLog.SafeInfo($"[FairyNoteProcessor] 2차 보정 완료: invalidated={invalidated}개, recovered={recovered}개, forced={forced}개, tolerance={timeTolerance:F4}s");
             LogFairyMatchSummary(notes, "2차 보정");
         }
 
@@ -351,13 +351,7 @@ namespace GRC2.Processors
             int unmatchedStarts = startCount - matchedStarts;
             int unmatchedEnds = endCount - matchedEnds;
 
-            SafeLogMsg($"[FairyNoteProcessor] {stage} 요약: start={startCount}개, end={endCount}개, matchedStart={matchedStarts}개, matchedEnd={matchedEnds}개, unmatchedStart={unmatchedStarts}개, unmatchedEnd={unmatchedEnds}개");
-        }
-
-        private static void SafeLogMsg(string message)
-        {
-            try { MelonLogger.Msg(message); }
-            catch { }
+            ModLog.SafeInfo($"[FairyNoteProcessor] {stage} 요약: start={startCount}개, end={endCount}개, matchedStart={matchedStarts}개, matchedEnd={matchedEnds}개, unmatchedStart={unmatchedStarts}개, unmatchedEnd={unmatchedEnds}개");
         }
 
         private sealed class FairyStartLookupEntry
@@ -427,7 +421,7 @@ namespace GRC2.Processors
             // 변환은 읽기 전용입니다(2026-12-06, 29차 감사, H5). allBmsNotes는 SceneDetector의 BMS 캐시 목록 그 자체라,
             // 예전처럼 대체 짝을 LinkFairyPair로 써 넣으면 같은 곡을 다시 변환할 때 입력이 달라졌습니다(첫 변환과 두 번째 변환의 턴 방향·검증 대상이 다름).
             // 이번 변환 안에서 대체 짝으로 쓴 시작 노트만 따로 기억합니다.
-            HashSet<BmsNote> fallbackStarts = null;
+            var fallbackStarts = new HashSet<BmsNote>();
 
             int success = 0;
             int fail = 0;
@@ -438,46 +432,10 @@ namespace GRC2.Processors
                     continue;
                 try
                 {
-                    var startBms = fairyEnd.StartNote;
-                    bool usedFallback = false;
-                    if (startBms == null || startBms.Duration <= 0f)
-                    {
-                        startBms = FindFallbackStartForEnd(fairyEnd, allBmsNotes, timeTolerance, fallbackStarts);
-                        if (startBms != null)
-                        {
-                            if (fallbackStarts == null)
-                                fallbackStarts = new HashSet<BmsNote>();
-                            fallbackStarts.Add(startBms);
-                            usedFallback = true;
-                        }
-                    }
-
-                    if (startBms == null)
-                    {
+                    if (AttachFairyEnd(fairyEnd, allBmsNotes, startNoteMap, timeTolerance, fallbackStarts))
+                        success++;
+                    else
                         fail++;
-                        continue;
-                    }
-
-                    NoteCreateData startNoteObj = FindStartNoteObject(startBms, startNoteMap, timeTolerance);
-
-                    if (startNoteObj == null)
-                    {
-                        fail++;
-                        MelonLogger.Warning($"[FairyNoteProcessor] 시작 노트 역매핑 실패: Time={startBms.Time:F3}, Lane={startBms.Lane}, IsLeft={startBms.IsLeft}");
-                        continue;
-                    }
-
-                    // 파싱 때 짝지어진 시작은 NoteCreateData를 만들 때 이미 끝 노트의 턴 방향을 받았습니다. 대체 짝만 여기서 줍니다.
-                    if (usedFallback)
-                        NoteFieldInitializer.ApplyFairyEndTurn(startNoteObj, fairyEnd);
-
-                    NoteProcessorHelper.AddEndNoteToConnectNodeArray(
-                        startNoteObj,
-                        fairyEnd,
-                        endDirection: NoteDirectionIndex.CENTER_TOP,
-                        processorName: "FairyNoteProcessor");
-
-                    success++;
                 }
                 catch (Exception ex)
                 {
@@ -487,6 +445,43 @@ namespace GRC2.Processors
             }
 
             MelonLogger.Msg($"[FairyNoteProcessor] 페어리 끝 노트 처리 완료: 성공={success}개, 실패={fail}개");
+        }
+
+        /// <summary>페어리 끝 하나를 시작 노트에 붙입니다. 시작을 못 찾으면 false.</summary>
+        private static bool AttachFairyEnd(
+            BmsNote fairyEnd,
+            List<BmsNote> allBmsNotes,
+            FairyStartLookup startNoteMap,
+            float timeTolerance,
+            HashSet<BmsNote> fallbackStarts)
+        {
+            var startBms = fairyEnd.StartNote;
+            bool usedFallback = startBms == null || startBms.Duration <= 0f;
+            if (usedFallback)
+            {
+                startBms = FindFallbackStartForEnd(fairyEnd, allBmsNotes, timeTolerance, fallbackStarts);
+                if (startBms == null)
+                    return false;
+                fallbackStarts.Add(startBms);
+            }
+
+            NoteCreateData startNoteObj = FindStartNoteObject(startBms, startNoteMap, timeTolerance);
+            if (startNoteObj == null)
+            {
+                MelonLogger.Warning($"[FairyNoteProcessor] 시작 노트 역매핑 실패: Time={startBms.Time:F3}, Lane={startBms.Lane}, IsLeft={startBms.IsLeft}");
+                return false;
+            }
+
+            // 파싱 때 짝지어진 시작은 NoteCreateData를 만들 때 이미 끝 노트의 턴 방향을 받았습니다. 대체 짝만 여기서 줍니다.
+            if (usedFallback)
+                NoteFieldInitializer.ApplyFairyEndTurn(startNoteObj, fairyEnd);
+
+            NoteProcessorHelper.AddEndNoteToConnectNodeArray(
+                startNoteObj,
+                fairyEnd,
+                endDirection: NoteDirectionIndex.CENTER_TOP,
+                processorName: "FairyNoteProcessor");
+            return true;
         }
 
         private static NoteCreateData FindStartNoteObject(

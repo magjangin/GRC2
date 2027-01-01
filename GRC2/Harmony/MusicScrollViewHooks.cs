@@ -105,15 +105,7 @@ namespace GRC2.Harmony
             // 항목이 남아있다면 먼저 제거하고 다시 주입합니다. 중복 항목이 하나라도 있으면
             // 뒤쪽 곡의 스크롤 위치 계산(getNeedsScrollCountUntilID)이 어긋나 엉뚱한 곡이
             // 선택된 채로 화면에 표시됩니다.
-            int writeIdx = 0;
-            for (int readIdx = 0; readIdx < cellList.Count; readIdx++)
-            {
-                var item = cellList[readIdx];
-                if (item == null || !IsCustomMusicId(item.mMusicSelectData.musicID))
-                    cellList[writeIdx++] = item;
-            }
-            if (writeIdx < cellList.Count)
-                cellList.RemoveRange(writeIdx, cellList.Count - writeIdx);
+            RemoveInjectedItems(cellList);
             if (cellList.Count == 0 || cellList[0] == null)
                 return;
 
@@ -148,6 +140,19 @@ namespace GRC2.Harmony
             // 곡 선택 씬 한 번에 이 postfix가 4번쯤 불리므로 결과가 달라질 때만 남깁니다.
             ModLog.InfoOnChange("MusicScrollViewHooks.inject",
                 $"[MusicScrollViewHooks] 커스텀 곡 주입 완료: {injectedCount}개 (총 {cellList.Count}개)");
+        }
+
+        private static void RemoveInjectedItems(List<MusicSelectScrollItemData> cellList)
+        {
+            int writeIdx = 0;
+            for (int readIdx = 0; readIdx < cellList.Count; readIdx++)
+            {
+                var item = cellList[readIdx];
+                if (item == null || !IsCustomMusicId(item.mMusicSelectData.musicID))
+                    cellList[writeIdx++] = item;
+            }
+            if (writeIdx < cellList.Count)
+                cellList.RemoveRange(writeIdx, cellList.Count - writeIdx);
         }
 
         private static int _lastAllocatedAlbumsVersion = -1;

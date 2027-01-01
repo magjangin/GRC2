@@ -325,12 +325,12 @@ namespace GRC2.Core
                     return true;
                 }
 
-                SafeLogMsg($"[AlbumManager] MusicID로 앨범을 찾을 수 없습니다: {musicID}");
+                ModLog.SafeInfo($"[AlbumManager] MusicID로 앨범을 찾을 수 없습니다: {musicID}");
                 return false;
             }
             catch (Exception ex)
             {
-                SafeLogError($"[AlbumManager] MusicID로 앨범 선택 오류: {ex.Message}", ex);
+                ModLog.SafeError($"[AlbumManager] MusicID로 앨범 선택 오류: {ex.Message}", ex);
                 return false;
             }
         }
