@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -58,8 +59,8 @@ namespace GRC2.Tests.GameMono
             var report = new StringBuilder();
             try
             {
-                if (parts[0] == "tests")
-                    RunTests(report);
+                if (parts[0] == "tests" || parts[0].StartsWith("tests:", StringComparison.Ordinal))
+                    RunTests(report, parts[0]);
                 else if (parts[0] == "perf")
                     RunPerf(report, File.ReadAllText(parts[2], Encoding.UTF8).Split('\f'));
                 else if (parts[0] == "start")
@@ -306,12 +307,26 @@ namespace GRC2.Tests.GameMono
             return cases;
         }
 
-        private static void RunTests(StringBuilder report)
+        /// <summary>"tests"는 전부, "tests:1/4"는 네 몫 가운데 둘째. 한 클래스의 시험은 늘 같은 몫에 들어갑니다.</summary>
+        internal static List<TestCase> SelectShare(string mode)
+        {
+            List<TestCase> all = DiscoverTests();
+            int colon = mode.IndexOf(':');
+            if (colon < 0)
+                return all;
+            string[] share = mode.Substring(colon + 1).Split('/');
+            int index = int.Parse(share[0], CultureInfo.InvariantCulture), count = int.Parse(share[1], CultureInfo.InvariantCulture);
+            List<Type> classes = all.Select(test => test.Class).Distinct().ToList();
+            return all.Where(test => classes.IndexOf(test.Class) % count == index).ToList();
+        }
+
+        private static void RunTests(StringBuilder report, string mode)
         {
             int passed = 0;
-            foreach (TestCase test in DiscoverTests())
+            foreach (TestCase test in SelectShare(mode))
             {
                 object instance = null;
+                var watch = System.Diagnostics.Stopwatch.StartNew();
                 try
                 {
                     if (!test.Method.IsStatic)
@@ -332,6 +347,8 @@ namespace GRC2.Tests.GameMono
                 {
                     (instance as IDisposable)?.Dispose();
                 }
+                if (watch.ElapsedMilliseconds >= 1000)
+                    Line(report, "test_slow", test.Name + " " + watch.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture) + "ms");
             }
             Line(report, "test_ok", passed.ToString(CultureInfo.InvariantCulture));
         }

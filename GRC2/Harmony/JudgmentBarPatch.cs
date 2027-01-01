@@ -94,33 +94,36 @@ namespace GRC2.Harmony
                 if (__state < JudgeType.PERFECT || __state >= JudgeType.MISS || judgeParam.isHoldContinueJudge)
                     return;
 
-                bool showTick;
-                switch (createParam.createData.noteTypeID)
-                {
-                    case NoteTypeId.Hold_Middle:
-                        return;
-                    case NoteTypeId.Hold:
-                        var hold = __instance as cFairyHoldNoteWork;
-                        if (hold != null && HoldJudgedFirstRef.IsAvailable && HoldJudgedFirstRef[hold])
-                            return;
-                        showTick = true;
-                        break;
-                    case NoteTypeId.Fairy:
-                        var slide = __instance as cFairySlideNoteWork;
-                        if (slide == null || !SlideJudgedFirstNoteRef.IsAvailable || !SlideJudgedFirstNoteRef[slide])
-                            return;
-                        showTick = false;
-                        break;
-                    default:
-                        showTick = true;
-                        break;
-                }
+                if (!ShouldReport(__instance, createParam.createData.noteTypeID, out bool showTick))
+                    return;
 
                 GameHud.ReportHit((int)__state, judgeParam.subSample, NoteSampleTime.SampleRate, showTick);
             }
             catch (System.Exception ex)
             {
                 GRC2.Helpers.ModLog.WarningThrottled("judgment-bar", "[JudgmentBarPatch] 판정바 갱신 오류: " + ex.Message, ex);
+            }
+        }
+
+        /// <summary>
+        /// 이 판정을 세는지, 판정바에 오차 눈금을 그리는지. 홀드는 첫 판정만, 페어리는 첫 노트를 친 뒤의 판정만 세고 눈금은 그리지 않습니다.
+        /// </summary>
+        private static bool ShouldReport(cNotecWorkBase work, NoteTypeId noteTypeId, out bool showTick)
+        {
+            showTick = true;
+            switch (noteTypeId)
+            {
+                case NoteTypeId.Hold_Middle:
+                    return false;
+                case NoteTypeId.Hold:
+                    var hold = work as cFairyHoldNoteWork;
+                    return hold == null || !HoldJudgedFirstRef.IsAvailable || !HoldJudgedFirstRef[hold];
+                case NoteTypeId.Fairy:
+                    showTick = false;
+                    var slide = work as cFairySlideNoteWork;
+                    return slide != null && SlideJudgedFirstNoteRef.IsAvailable && SlideJudgedFirstNoteRef[slide];
+                default:
+                    return true;
             }
         }
 

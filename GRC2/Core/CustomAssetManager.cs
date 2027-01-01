@@ -239,7 +239,7 @@ namespace GRC2.Core
                     }
                     catch (Exception ex)
                     {
-                        try { request?.Dispose(); } catch { }
+                        WebRequests.Dispose(request);
                         ModLog.Warning(
                             $"[CustomAssetManager] 비동기 아트워크 요청 생성 실패 ({Path.GetFileName(imagePath)}): {ex.Message}", ex);
                         yield break;

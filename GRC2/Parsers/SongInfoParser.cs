@@ -22,26 +22,26 @@ namespace GRC2.Parsers
         /// </summary>
         private static readonly (string Label, Regex Pattern, Action<SongInfo, string> Assign)[] CreditFields =
         {
-            ("아티스트", CreditPattern("아티스트|artist"), (info, value) => info.Artist = value),
-            ("작사", CreditPattern("작사가|작사|lyricist|lyrics|作詞"), (info, value) => info.Lyricist = value),
+            ("아티스트", CreditPattern("아티스트|artist|アーティスト|艺术家|藝術家|曲师|曲師"), (info, value) => info.Artist = value),
+            ("작사", CreditPattern("작사가|작사|lyricist|lyrics|作詞|作词"), (info, value) => info.Lyricist = value),
             ("작곡", CreditPattern("작곡가|작곡|composer|作曲"), (info, value) => info.Composer = value),
-            ("편곡", CreditPattern("편곡가|편곡|arranger|arrange|編曲"), (info, value) => info.Arranger = value),
+            ("편곡", CreditPattern("편곡가|편곡|arranger|arrange|編曲|编曲"), (info, value) => info.Arranger = value),
             ("채보", CreditPattern("채보자|채보|charter|譜面制作者|譜面制作|譜面"), (info, value) => info.Charter = value),
             ("수록 CD", CreditPattern(@"수록\s*cd|수록\s*앨범|収録\s*cd|cd\s*title|cd"), (info, value) => info.CdTitle = value),
             ("원작 게임", CreditPattern(@"원작\s*게임|원작|게임|game\s*title|game|原作"), (info, value) => info.GameTitle = value)
         };
 
         private static readonly char[] DifficultySeparators = { ',', '，', '|', ';' };
-        private static readonly char[] KeyValueSeparators = { ':', '=', '：' };
+        private static readonly char[] KeyValueSeparators = { ':', '=', '：', '＝' };
 
         private static readonly Regex TitleRegex =
-            new Regex(@"^#?(곡\s*제목|곡명|제목|title|name)(?>\s*[:=：]\s*|\s+)(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            new Regex(@"^#?(곡\s*제목|곡명|제목|title|name|曲名|歌名|曲目|标题|標題|タイトル)(?>\s*[:=：＝]\s*|\s+)(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         private static readonly Regex DifficultyRegex =
-            new Regex(@"^#?(난이도|difficulty|level)(?>\s*[:=：]\s*|\s+)(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            new Regex(@"^#?(난이도|difficulty|level|难度|難度|難易度|レベル)(?>\s*[:=：＝]\s*|\s+)(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         private static readonly Regex CharacterRegex =
-            new Regex(@"^#?(캐릭터|character|artistid)(?>\s*[:=：]\s*|\s+)(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            new Regex(@"^#?(캐릭터|character|artistid)(?>\s*[:=：＝]\s*|\s+)(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         private static readonly Regex DifficultyNumberRegex =
-            new Regex(@"^#?(easy|normal|hard|expert)(?>\s*[:=：]\s*|\s+)([0-9]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            new Regex(@"^#?(easy|normal|hard|expert)(?>\s*[:=：＝]\s*|\s+)([0-9]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         /// <summary>구분자 없이 난이도 이름으로 시작하는 줄(<c>expert 하</c>). 숫자가 아니어서 쓰지 못한 것을 알리는 데만 씁니다.</summary>
         private static readonly Regex DifficultyKeyRegex =
@@ -49,7 +49,7 @@ namespace GRC2.Parsers
 
         private static Regex CreditPattern(string keys)
         {
-            return new Regex(@"^#?(" + keys + @")(?>\s*[:=：]\s*|\s+)(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            return new Regex(@"^#?(" + keys + @")(?>\s*[:=：＝]\s*|\s+)(.+)", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         }
 
         /// <summary>

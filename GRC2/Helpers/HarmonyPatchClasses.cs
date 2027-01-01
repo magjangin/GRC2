@@ -13,6 +13,18 @@ namespace GRC2.Helpers
         private const BindingFlags DeclaredMethods = BindingFlags.Static | BindingFlags.Instance |
             BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
 
+        private static readonly Type[] ClassAttributes =
+        {
+            typeof(HarmonyPatch), typeof(HarmonyPatchAll), typeof(HarmonyReversePatch),
+        };
+
+        private static readonly Type[] MethodAttributes =
+        {
+            typeof(HarmonyPatch), typeof(HarmonyPrefix), typeof(HarmonyPostfix), typeof(HarmonyFinalizer),
+            typeof(HarmonyTranspiler), typeof(HarmonyReversePatch), typeof(HarmonyILManipulator),
+            typeof(HarmonyTargetMethod), typeof(HarmonyTargetMethods), typeof(HarmonyPrepare), typeof(HarmonyCleanup),
+        };
+
         /// <summary>
         /// 클래스에 [HarmonyPatch]/[HarmonyPatchAll]/[HarmonyReversePatch] 등 패치 특성이 있거나
         /// 메서드에 Prefix/Postfix/Finalizer/Transpiler/TargetMethod/Prepare/Cleanup 특성이 있으면 true입니다.
@@ -23,37 +35,28 @@ namespace GRC2.Helpers
             if (type == null)
                 return false;
 
-            foreach (var attribute in type.GetCustomAttributes(inherit: false))
-            {
-                if (attribute is HarmonyPatch ||
-                    attribute is HarmonyPatchAll ||
-                    attribute is HarmonyReversePatch)
-                {
-                    return true;
-                }
-            }
+            if (HasAny(type, ClassAttributes))
+                return true;
 
             foreach (var method in type.GetMethods(DeclaredMethods))
             {
-                foreach (var attribute in method.GetCustomAttributes(inherit: false))
-                {
-                    if (attribute is HarmonyPatch ||
-                        attribute is HarmonyPrefix ||
-                        attribute is HarmonyPostfix ||
-                        attribute is HarmonyFinalizer ||
-                        attribute is HarmonyTranspiler ||
-                        attribute is HarmonyReversePatch ||
-                        attribute is HarmonyILManipulator ||
-                        attribute is HarmonyTargetMethod ||
-                        attribute is HarmonyTargetMethods ||
-                        attribute is HarmonyPrepare ||
-                        attribute is HarmonyCleanup)
-                    {
-                        return true;
-                    }
-                }
+                if (HasAny(method, MethodAttributes))
+                    return true;
             }
 
+            return false;
+        }
+
+        private static bool HasAny(MemberInfo member, Type[] attributeTypes)
+        {
+            foreach (var attribute in member.GetCustomAttributes(inherit: false))
+            {
+                foreach (var attributeType in attributeTypes)
+                {
+                    if (attributeType.IsInstanceOfType(attribute))
+                        return true;
+                }
+            }
             return false;
         }
     }

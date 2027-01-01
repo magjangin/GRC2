@@ -31,24 +31,7 @@ namespace GRC2.Parsers
 
             foreach (var line in lines)
             {
-                if (string.IsNullOrEmpty(line))
-                    continue;
-                int start = 0;
-                while (start < line.Length && char.IsWhiteSpace(line[start]))
-                    start++;
-                if (line.Length - start < 7 || line[start] != '#')
-                    continue;
-                if (string.Compare(line, start, "#LNOBJ", 0, 6, StringComparison.OrdinalIgnoreCase) != 0)
-                    continue;
-                char next = line[start + 6];
-                if (next != ' ' && next != '\t' && next != ':')
-                    continue;
-
-                var token = line.Substring(start + 7).Trim().TrimStart(':').Trim();
-                int space = token.IndexOfAny(SpaceOrTab);
-                if (space >= 0)
-                    token = token.Substring(0, space);
-                if (token.Length < 1 || token.Length > 3)
+                if (!TryReadToken(line, out string token))
                     continue;
 
                 var parsed = BmsNoteDataParser.ParseNoteValues(token, token.Length);
@@ -62,6 +45,31 @@ namespace GRC2.Parsers
             }
 
             return values;
+        }
+
+        /// <summary><c>#LNOBJ</c> 줄이면 값 글자(1~3자)를 돌려줍니다. 이름과 값 사이는 빈칸·탭·콜론을 받습니다.</summary>
+        private static bool TryReadToken(string line, out string token)
+        {
+            const string name = "#LNOBJ";
+            token = null;
+            if (string.IsNullOrEmpty(line))
+                return false;
+
+            int start = 0;
+            while (start < line.Length && char.IsWhiteSpace(line[start]))
+                start++;
+            if (line.Length - start <= name.Length ||
+                string.Compare(line, start, name, 0, name.Length, StringComparison.OrdinalIgnoreCase) != 0)
+                return false;
+            char next = line[start + name.Length];
+            if (next != ' ' && next != '\t' && next != ':')
+                return false;
+
+            token = line.Substring(start + name.Length + 1).Trim().TrimStart(':').Trim();
+            int space = token.IndexOfAny(SpaceOrTab);
+            if (space >= 0)
+                token = token.Substring(0, space);
+            return token.Length >= 1 && token.Length <= 3;
         }
 
         /// <summary>레인 채널에서 LNOBJ 끝 칸을 표시하고, 정렬된 노트 목록에서 앞 노트와 짝짓습니다.</summary>

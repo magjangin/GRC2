@@ -80,7 +80,7 @@ namespace GRC2.Harmony
             }
             catch (Exception ex)
             {
-                try { request?.Dispose(); } catch { }
+                WebRequests.Dispose(request);
                 ModLog.Warning($"[CustomBgmPlayer] 프리뷰 요청 생성 실패 ({Path.GetFileName(normalizedPath)}): {ex.Message}", ex);
                 yield break;
             }
@@ -210,20 +210,8 @@ namespace GRC2.Harmony
 
         private static void CancelActiveRequest()
         {
-            if (_activeRequest == null)
-            {
-                return;
-            }
-
-            try
-            {
-                _activeRequest.Abort();
-            }
-            catch
-            {
-                // 이미 완료/폐기 중인 요청은 다음 코루틴 프레임에서 정리됩니다.
-            }
-
+            // 해제는 요청을 만든 코루틴이 다음 프레임에 합니다.
+            WebRequests.Abort(_activeRequest);
             _activeRequest = null;
         }
 

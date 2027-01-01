@@ -100,7 +100,7 @@ namespace GRC2.Tests
             int timeoutIdx = source.IndexOf("if (!request.isDone)", StringComparison.Ordinal);
             Assert.True(timeoutIdx >= 0, "BgmLoader.cs에서 타임아웃 분기를 찾지 못했습니다.");
             string snippet = source.Substring(timeoutIdx, Math.Min(200, source.Length - timeoutIdx));
-            Assert.Contains("request.Abort()", snippet);
+            Assert.Contains("WebRequests.Abort(request)", snippet);
         }
     }
 }

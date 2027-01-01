@@ -43,6 +43,20 @@ namespace GRC2.Tests
             Assert.Equal(12, info.DifficultyNumbers["expert"]);
         }
 
+        /// <summary>같은 <c>info.txt</c>를 다른 리듬게임 모드에 넣어도 읽히도록 키 이름을 맞췄습니다(2027-01-01).</summary>
+        [Theory]
+        [InlineData("曲名 : A", "曲師 : B", "難易度 : hard")]
+        [InlineData("标题＝A", "艺术家＝B", "难度＝hard")]
+        [InlineData("標題：A", "藝術家：B", "難度：hard")]
+        [InlineData("タイトル=A", "アーティスト=B", "レベル=hard")]
+        public void KeysOfOtherMods_AreRead(string title, string artist, string difficulty)
+        {
+            var info = SongInfoParser.ParseText(title + "\n" + artist + "\n" + difficulty);
+            Assert.Equal("A", info.Title);
+            Assert.Equal("B", info.Artist);
+            Assert.Equal(new[] { "hard" }, info.Difficulties);
+        }
+
         [Fact]
         public void Compose_JoinsDecomposedHangul()
         {
