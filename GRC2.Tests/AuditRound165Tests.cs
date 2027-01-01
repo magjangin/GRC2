@@ -23,7 +23,12 @@ namespace GRC2.Tests
 
             int start = Math.Max(0, catchIdx - 200);
             string snippet = source.Substring(start, catchIdx - start);
-            Assert.Contains("try { request?.Dispose(); } catch { }", snippet);
+            Assert.Contains("WebRequests.Dispose(request);", snippet);
+
+            // 도우미 자체가 예외를 삼켜야 호출부의 로그와 정리가 끝까지 갑니다.
+            string helper = File.ReadAllText(Path.Combine(TestSourceHelper.FindRepoRoot(), "GRC2", "Helpers", "WebRequests.cs"));
+            Assert.Matches(@"try \{ request\?\.Dispose\(\); \}\s*catch", helper);
+            Assert.Matches(@"try \{ request\?\.Abort\(\); \}\s*catch", helper);
         }
 
         [Fact]

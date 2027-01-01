@@ -92,33 +92,36 @@ namespace GRC2.Helpers
             }
         }
 
+        private static bool StartsWith(byte[] bytes, params byte[] mark)
+        {
+            if (bytes.Length < mark.Length)
+                return false;
+            for (int i = 0; i < mark.Length; i++)
+            {
+                if (bytes[i] != mark[i])
+                    return false;
+            }
+            return true;
+        }
+
         public static string DecodeWithName(byte[] bytes, out string encodingName)
         {
             encodingName = Utf8Name;
             if (bytes == null || bytes.Length == 0)
                 return string.Empty;
 
-            // UTF-32 BOM이면 StreamReader의 BOM 판별을 그대로 씁니다(UTF-16 LE와 앞 2바이트가 같아 먼저 확인).
-            if (bytes.Length >= 4 &&
-                ((bytes[0] == 0xFF && bytes[1] == 0xFE && bytes[2] == 0x00 && bytes[3] == 0x00) ||
-                 (bytes[0] == 0x00 && bytes[1] == 0x00 && bytes[2] == 0xFE && bytes[3] == 0xFF)))
+            // UTF-32·UTF-16 BOM이면 StreamReader의 BOM 판별을 그대로 씁니다(UTF-8 검사 대상 아님).
+            // UTF-32 LE는 앞 2바이트가 UTF-16 LE와 같아 먼저 확인합니다.
+            bool utf32 = StartsWith(bytes, 0xFF, 0xFE, 0x00, 0x00) || StartsWith(bytes, 0x00, 0x00, 0xFE, 0xFF);
+            if (utf32 || StartsWith(bytes, 0xFF, 0xFE) || StartsWith(bytes, 0xFE, 0xFF))
             {
-                encodingName = Utf32Name;
+                encodingName = utf32 ? Utf32Name : Utf16Name;
                 using (var ms = new MemoryStream(bytes))
                 using (var reader = new StreamReader(ms, Encoding.UTF8, true))
                     return reader.ReadToEnd();
             }
 
-            // UTF-16 BOM이면 StreamReader의 BOM 판별을 그대로 씁니다(UTF-8 검사 대상 아님).
-            if (bytes.Length >= 2 && ((bytes[0] == 0xFF && bytes[1] == 0xFE) || (bytes[0] == 0xFE && bytes[1] == 0xFF)))
-            {
-                encodingName = Utf16Name;
-                using (var ms = new MemoryStream(bytes))
-                using (var reader = new StreamReader(ms, Encoding.UTF8, true))
-                    return reader.ReadToEnd();
-            }
-
-            bool hasUtf8Bom = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
+            bool hasUtf8Bom = StartsWith(bytes, 0xEF, 0xBB, 0xBF);
             int offset = hasUtf8Bom ? 3 : 0;
             try
             {

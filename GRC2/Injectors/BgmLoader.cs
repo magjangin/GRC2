@@ -42,8 +42,8 @@ namespace GRC2.Injectors
                 return;
 
             _activeRequest = null;
-            try { active.Abort(); } catch { }
-            try { active.Dispose(); } catch { }
+            WebRequests.Abort(active);
+            WebRequests.Dispose(active);
         }
 
         /// <summary>이전에 주입했던 커스텀 AudioClip의 네이티브 메모리와 진행 중인 웹 요청을 해제합니다.</summary>
@@ -91,7 +91,7 @@ namespace GRC2.Injectors
             {
                 if (ReferenceEquals(_activeRequest, request))
                     _activeRequest = null;
-                try { request?.Dispose(); } catch { }
+                WebRequests.Dispose(request);
                 ModLog.Warning($"[BgmLoader] BGM 요청 생성 오류: {ex.Message}", ex);
                 Report(onOutcome, BgmLoadOutcome.GiveUp);
                 yield break;
@@ -107,7 +107,7 @@ namespace GRC2.Injectors
 
                 if (!request.isDone)
                 {
-                    try { request.Abort(); } catch { }
+                    WebRequests.Abort(request);
                     MelonLogger.Error($"[BgmLoader] BGM 로딩 타임아웃 (최대 {maxWaitSeconds:F1}초)");
                     Report(onOutcome, BgmLoadOutcome.RetryLater);
                     yield break;
@@ -128,7 +128,7 @@ namespace GRC2.Injectors
             {
                 if (ReferenceEquals(_activeRequest, request))
                     _activeRequest = null;
-                try { request.Dispose(); } catch { }
+                WebRequests.Dispose(request);
             }
         }
 

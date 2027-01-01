@@ -4,6 +4,21 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.15.14] - 2027-01-01
+
+곡 정보 파일을 더 너그럽게 읽습니다. 플레이 동작은 그대로입니다.
+
+### 개선
+- 같은 곡 폴더를 다른 커스텀 차트 모드와 함께 쓸 수 있게, `info.txt`의 이름표를 일곱 모드가 같은 목록으로 읽습니다. 중국어·일본어로 적은 제목·아티스트·편곡 줄과 전각 등호(`＝`)를 새로 받습니다.
+
+### 리팩토링
+- 세 파일에 흩어져 있던 네트워크 요청 정리 코드를 `WebRequests`로 합쳤습니다.
+- 인코딩 표시(BOM) 판별을 표로, `#LNOBJ` 읽기(`BmsLnObj.TryReadToken`)·판정바 집계 여부(`JudgmentBarPatch.ShouldReport`)·패치 클래스 판별(`HarmonyPatchClasses`)을 작은 함수로 나눴습니다.
+- 형제 모드와 함께 쓰는 파일이 서로 어긋났는지 보는 `tools/check_shared_sources.py`를 더했습니다.
+
+### 확인
+- 글자·곡 정보·채보 무작위 입력 98,000건을 이전 버전과 견줘 결과가 같습니다. 시험 1227개 통과. 게임 Mono 전체 시험은 여섯으로 나눠 동시에 돌려 더 빨리 끝납니다.
+
 ## [0.15.13] - 2027-01-01
 
 리팩토링 중심이며 플레이 동작은 그대로입니다.

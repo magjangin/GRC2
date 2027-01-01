@@ -92,22 +92,7 @@ namespace GRC2.Core
                     continue;
 
                 scanned++;
-                text.ForceMeshUpdate();
-                var fontName = text.font != null ? text.font.name : null;
-                var matName = text.fontSharedMaterial != null ? text.fontSharedMaterial.name : null;
-                MelonLogger.Msg($"{Prefix} 글자 칸 {PathOf(text.transform)}: '{s}' 폰트 {fontName}, 머티리얼 {matName}");
-
-                var info = text.textInfo;
-                if (info != null && info.characterInfo != null)
-                {
-                    int limit = Math.Min(info.characterCount, info.characterInfo.Length);
-                    for (int i = 0; i < limit; i++)
-                    {
-                        var ch = info.characterInfo[i];
-                        if (ch.character < 0x80) continue;
-                        MelonLogger.Msg($"{Prefix}   {DescribeChar(ch)}");
-                    }
-                }
+                LogTmpText(text, s);
             }
 
             foreach (var legacy in Resources.FindObjectsOfTypeAll<UnityEngine.UI.Text>())
@@ -117,13 +102,38 @@ namespace GRC2.Core
                 if (string.IsNullOrEmpty(legacy.text) || !HasNonAscii(legacy.text))
                     continue;
                 scanned++;
-                var legacyFont = legacy.font;
-                var legacyFontName = legacyFont != null ? legacyFont.name : null;
-                var legacyDynamic = legacyFont != null ? legacyFont.dynamic.ToString() : "";
-                MelonLogger.Msg($"{Prefix} 일반 Text {PathOf(legacy.transform)}: '{legacy.text}' 폰트 {legacyFontName}(dynamic {legacyDynamic})");
+                LogLegacyText(legacy);
             }
 
             MelonLogger.Msg($"{Prefix} 비ASCII 글자가 있는 활성 글자 칸 {scanned}개를 기록했습니다.");
+        }
+
+        private static void LogTmpText(TMP_Text text, string s)
+        {
+            text.ForceMeshUpdate();
+            var fontName = text.font != null ? text.font.name : null;
+            var matName = text.fontSharedMaterial != null ? text.fontSharedMaterial.name : null;
+            MelonLogger.Msg($"{Prefix} 글자 칸 {PathOf(text.transform)}: '{s}' 폰트 {fontName}, 머티리얼 {matName}");
+
+            var info = text.textInfo;
+            if (info != null && info.characterInfo != null)
+            {
+                int limit = Math.Min(info.characterCount, info.characterInfo.Length);
+                for (int i = 0; i < limit; i++)
+                {
+                    var ch = info.characterInfo[i];
+                    if (ch.character < 0x80) continue;
+                    MelonLogger.Msg($"{Prefix}   {DescribeChar(ch)}");
+                }
+            }
+        }
+
+        private static void LogLegacyText(UnityEngine.UI.Text legacy)
+        {
+            var legacyFont = legacy.font;
+            var legacyFontName = legacyFont != null ? legacyFont.name : null;
+            var legacyDynamic = legacyFont != null ? legacyFont.dynamic.ToString() : "";
+            MelonLogger.Msg($"{Prefix} 일반 Text {PathOf(legacy.transform)}: '{legacy.text}' 폰트 {legacyFontName}(dynamic {legacyDynamic})");
         }
 
         private static string DescribeChar(TMP_CharacterInfo ch)
