@@ -38,8 +38,7 @@ namespace GRC2.Core
             if (keys == null || keys.Count == 0)
                 return string.Empty;
             string text = existingText ?? string.Empty;
-            string newline = text.IndexOf("\r\n", StringComparison.Ordinal) >= 0 ? "\r\n"
-                : text.IndexOf('\n') >= 0 ? "\n" : Environment.NewLine;
+            string newline = DetectNewline(text);
 
             var sb = new StringBuilder();
             if (text.Length > 0 && !text.EndsWith("\n", StringComparison.Ordinal))
@@ -58,6 +57,15 @@ namespace GRC2.Core
                 sb.Append(DefaultLines[line]).Append(newline);
             }
             return sb.ToString();
+        }
+
+        internal static string DetectNewline(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+                return Environment.NewLine;
+            if (text.IndexOf("\r\n", StringComparison.Ordinal) >= 0)
+                return "\r\n";
+            return text.IndexOf('\n') >= 0 ? "\n" : Environment.NewLine;
         }
 
         private static int FindDefaultLine(string key)
@@ -79,7 +87,8 @@ namespace GRC2.Core
                 i--;
             var comments = new List<string>();
             for (; i >= 0 && DefaultLines[i].StartsWith("#", StringComparison.Ordinal); i--)
-                comments.Insert(0, DefaultLines[i]);
+                comments.Add(DefaultLines[i]);
+            comments.Reverse();
             return comments;
         }
 
@@ -208,9 +217,7 @@ namespace GRC2.Core
                 while ((line = reader.ReadLine()) != null)
                 {
                     var trimmed = line.Trim();
-                    if (trimmed.Length == 0 ||
-                        trimmed.StartsWith("#", StringComparison.Ordinal) ||
-                        trimmed.StartsWith("//", StringComparison.Ordinal))
+                    if (trimmed.Length == 0 || IsCommentLine(trimmed))
                         continue;
 
                     var idx = trimmed.IndexOfAny(KeyValueSeparators);
@@ -235,12 +242,23 @@ namespace GRC2.Core
 
             for (int i = 0; i < value.Length; i++)
             {
-                bool startsComment = value[i] == '#' || (value[i] == '/' && i + 1 < value.Length && value[i + 1] == '/');
-                if (startsComment && i > 0 && char.IsWhiteSpace(value[i - 1]))
+                if (IsInlineCommentStart(value, i))
                     return value.Substring(0, i).Trim();
             }
 
             return value.Trim();
+        }
+
+        private static bool IsCommentLine(string trimmed) =>
+            trimmed.StartsWith("#", StringComparison.Ordinal) ||
+            trimmed.StartsWith("//", StringComparison.Ordinal);
+
+        private static bool IsInlineCommentStart(string value, int index)
+        {
+            if (index <= 0 || !char.IsWhiteSpace(value[index - 1]))
+                return false;
+            return value[index] == '#' ||
+                (value[index] == '/' && index + 1 < value.Length && value[index + 1] == '/');
         }
 
         /// <summary>파일에 없는 아는 키를 새 설정 파일 순서로 돌려줍니다.</summary>
@@ -343,12 +361,7 @@ namespace GRC2.Core
             for (int i = 0; i < raw.Length; i++)
             {
                 char c = raw[i];
-                char mapped = c >= '０' && c <= '９' ? (char)(c - '０' + '0')
-                    : c == '．' ? '.'
-                    : c == '，' ? ','
-                    : c == '－' || c == '−' ? '-'
-                    : c == '＋' ? '+'
-                    : c;
+                char mapped = NormalizeNumberChar(c);
                 if (mapped != c)
                 {
                     if (chars == null) chars = raw.ToCharArray();
@@ -364,6 +377,20 @@ namespace GRC2.Core
                 chars[commaAt] = '.';
             }
             return chars == null ? raw : new string(chars);
+        }
+
+        private static char NormalizeNumberChar(char c)
+        {
+            if (c >= '０' && c <= '９') return (char)(c - '０' + '0');
+            switch (c)
+            {
+                case '．': return '.';
+                case '，': return ',';
+                case '－':
+                case '−': return '-';
+                case '＋': return '+';
+                default: return c;
+            }
         }
 
         /// <summary>

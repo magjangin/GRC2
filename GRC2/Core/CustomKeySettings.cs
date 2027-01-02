@@ -108,20 +108,7 @@ namespace GRC2.Core
 
             try
             {
-                var folder = Path.Combine(gameFolder, FolderName);
-                if (!Directory.Exists(folder))
-                {
-                    Directory.CreateDirectory(folder);
-                    ModLog.SafeInfo($"[CustomKeySettings] {FolderName} 폴더 생성 완료: {folder}");
-                }
-
-                var filePath = Path.Combine(folder, FileName);
-                if (!File.Exists(filePath))
-                {
-                    AtomicFile.WriteAllLines(filePath, DefaultLines, Utf8NoBom);
-                    ModLog.SafeInfo($"[CustomKeySettings] 기본 설정 파일 생성: {filePath}");
-                }
-
+                var filePath = EnsureConfigFileExists(gameFolder);
                 _filePath = filePath;
 
                 bool changedWhileReading = false;
@@ -142,6 +129,25 @@ namespace GRC2.Core
             {
                 ErrorLogger.LogException(ex, "[CustomKeySettings]", "초기화 오류");
             }
+        }
+
+        private static string EnsureConfigFileExists(string gameFolder)
+        {
+            var folder = Path.Combine(gameFolder, FolderName);
+            if (!Directory.Exists(folder))
+            {
+                Directory.CreateDirectory(folder);
+                ModLog.SafeInfo($"[CustomKeySettings] {FolderName} 폴더 생성 완료: {folder}");
+            }
+
+            var filePath = Path.Combine(folder, FileName);
+            if (!File.Exists(filePath))
+            {
+                AtomicFile.WriteAllLines(filePath, DefaultLines, Utf8NoBom);
+                ModLog.SafeInfo($"[CustomKeySettings] 기본 설정 파일 생성: {filePath}");
+            }
+
+            return filePath;
         }
 
         /// <summary>
