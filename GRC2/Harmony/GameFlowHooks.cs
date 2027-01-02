@@ -334,33 +334,10 @@ namespace GRC2.Harmony
                 if (artworkImage == null)
                     return;
 
-                if (CustomAssetManager.TryGetCustomArtwork(imageFile, out Sprite sprite) &&
-                    sprite != null &&
-                    sprite.texture != null)
-                {
-                    artworkImage.sprite = sprite;
-                    return;
-                }
-
-                string requestedImage = PathHelper.GetFullPathOrNull(imageFile);
-                if (string.IsNullOrEmpty(requestedImage))
-                    return;
-
-                CustomAssetManager.RequestCustomArtwork(
-                    requestedImage,
-                    loadedSprite =>
-                    {
-                        if (loadedSprite == null ||
-                            loadedSprite.texture == null ||
-                            artworkImage == null ||
-                            !CustomAssetManager.ShouldInjectCustomContent() ||
-                            !CustomAssetManager.IsCurrentAlbumArtwork(requestedImage))
-                        {
-                            return;
-                        }
-
-                        artworkImage.sprite = loadedSprite;
-                    });
+                CustomAssetManager.ApplyOrRequestArtwork(
+                    imageFile,
+                    () => artworkImage != null && CustomAssetManager.ShouldInjectCustomContent(),
+                    sprite => artworkImage.sprite = sprite);
             }
             catch (Exception ex)
             {

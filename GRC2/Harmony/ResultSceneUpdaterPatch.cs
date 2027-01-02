@@ -244,34 +244,10 @@ namespace GRC2.Harmony
             if (string.IsNullOrEmpty(requestedPath))
                 return;
 
-            if (CustomAssetManager.TryGetCustomArtwork(
+            CustomAssetManager.ApplyOrRequestArtwork(
                 requestedPath,
-                out Sprite cachedSprite) &&
-                cachedSprite != null &&
-                cachedSprite.texture != null)
-            {
-                MelonCoroutines.Start(
-                    WaitAndApplyArtwork(updater, cachedSprite));
-                return;
-            }
-
-            CustomAssetManager.RequestCustomArtwork(
-                requestedPath,
-                sprite =>
-                {
-                    if (updater == null ||
-                        !updater ||
-                        sprite == null ||
-                        sprite.texture == null ||
-                        !CustomAssetManager.IsCustomChartSelected() ||
-                        !CustomAssetManager.IsCurrentAlbumArtwork(requestedPath))
-                    {
-                        return;
-                    }
-
-                    MelonCoroutines.Start(
-                        WaitAndApplyArtwork(updater, sprite));
-                });
+                () => updater != null && CustomAssetManager.IsCustomChartSelected(),
+                sprite => MelonCoroutines.Start(WaitAndApplyArtwork(updater, sprite)));
         }
 
         private static IEnumerator WaitAndApplyArtwork(

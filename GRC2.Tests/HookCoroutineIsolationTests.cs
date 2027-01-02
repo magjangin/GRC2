@@ -35,8 +35,10 @@ namespace GRC2.Tests
             Assert.True(end > start);
 
             string method = source.Substring(start, end - start);
-            Assert.Contains("sprite.texture != null", method, StringComparison.Ordinal);
-            Assert.Contains("loadedSprite.texture == null", method, StringComparison.Ordinal);
+            // 죽은 스프라이트·바뀐 화면을 거르는 일은 세 화면이 함께 쓰는 ApplyOrRequestArtwork가 한다
+            Assert.Contains("CustomAssetManager.ApplyOrRequestArtwork(", method, StringComparison.Ordinal);
+            string manager = File.ReadAllText(Path.Combine(root, "GRC2", "Core", "CustomAssetManager.cs"));
+            Assert.Contains("if (IsSpriteAlive(sprite) && stillWanted() && IsCurrentAlbumArtwork(requestedPath))", manager, StringComparison.Ordinal);
         }
 
         [Fact]

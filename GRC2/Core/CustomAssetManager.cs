@@ -152,6 +152,29 @@ namespace GRC2.Core
             }
         }
 
+        /// <summary>
+        /// 캐시에 있으면 바로, 없으면 다 읽은 뒤 <paramref name="apply"/>를 부릅니다. 읽는 사이에 화면이나 곡이 바뀌었으면
+        /// (<paramref name="stillWanted"/>가 false이거나 다른 앨범이 골라졌으면) 엉뚱한 곳에 그리지 않도록 버립니다.
+        /// </summary>
+        public static void ApplyOrRequestArtwork(string imagePath, Func<bool> stillWanted, Action<Sprite> apply)
+        {
+            if (TryGetCustomArtwork(imagePath, out Sprite cachedSprite))
+            {
+                apply(cachedSprite);
+                return;
+            }
+
+            string requestedPath = PathHelper.GetFullPathOrNull(imagePath);
+            if (string.IsNullOrEmpty(requestedPath))
+                return;
+
+            RequestCustomArtwork(requestedPath, sprite =>
+            {
+                if (IsSpriteAlive(sprite) && stillWanted() && IsCurrentAlbumArtwork(requestedPath))
+                    apply(sprite);
+            });
+        }
+
         public static bool TryGetCustomArtwork(string imagePath, out Sprite sprite)
         {
             sprite = null;
