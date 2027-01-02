@@ -129,7 +129,7 @@ namespace GRC2.Harmony
             try
             {
                 var clip = DownloadHandlerAudioClip.GetContent(request);
-                if (clip != null && (clip.samples <= 0 || clip.length <= 0f || float.IsNaN(clip.length) || float.IsInfinity(clip.length)))
+                if (clip != null && !Injectors.BgmLoader.IsValidAudioMetrics(clip.samples, clip.length))
                 {
                     UnityEngine.Object.Destroy(clip);
                     return null;
@@ -195,7 +195,7 @@ namespace GRC2.Harmony
         private static void StopPlayback()
         {
             _currentPath = null;
-            if (_customBgmAudioSource == null)
+            if (_customBgmAudioSource == null || _customBgmAudioSource.gameObject == null)
             {
                 return;
             }

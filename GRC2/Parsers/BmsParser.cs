@@ -360,11 +360,7 @@ namespace GRC2.Parsers
                     BmsSummaryPrinter.PrintParseSummary(notes, sourceName);
                 }
 
-                try
-                {
-                    MelonLogger.Msg($"[BmsParser] 파싱 완료: {notes.Count}개 노트");
-                }
-                catch { }
+                ModLog.SafeInfo($"[BmsParser] 파싱 완료: {notes.Count}개 노트");
                 return notes;
             }
             catch (Exception ex)
