@@ -28,7 +28,7 @@ GRC2 は、GUNVOLT RECORDS Cychronicle にカスタム譜面、BGM、BGA、ア�
 | `Mods\GRC2.dll` | MOD 本体 |
 | `hwa\<楽曲フォルダ>\` | 楽曲 1 曲：`*.bms`、`info.txt`（UTF-8 推奨、メモ帳の ANSI・Shift-JIS も読み込み可）、BGM（`.ogg/.mp3/.wav`、48kHz）、アートワーク（`.png/.jpg`）、BGA（`.mp4`）。ファイルは楽曲フォルダの直下に置きます — zip を展開して `楽曲\楽曲\…` のように階層が一段増えると、その楽曲は読み込まれず、ログと `check_songs.ps1` が知らせます（v0.9.107、G6）。`.bmson`・`.flac`・`.webm`・`.bmp` のような他の形式は読み込まず、それしかない場合はテンプレート楽曲のものが使われることを知らせます（v0.9.108、G7）。 |
 | `hwa\fonts\` | （任意）ゲームのフォントにない文字を描画するためのフォント（`.ttf/.otf/.ttc`）。このフォルダ → MOD 内蔵の Sunflower Light → Windows のフォント（YaHei・JhengHei・Yu Gothic・Malgun Gothic）の順に使います。楽曲フォルダとしてはスキャンしません。 |
-| `savecustomkey\config.txt` | AutoPlay・判定バー・BlockSave などの設定。変更すると次のプレイから適用されます。`VerboseLog=1` にすると、楽曲・ノーツごとの詳細ログを残します（デフォルトは 0）。 |
+| `savecustomkey\config.txt` | AutoPlay・判定バー・BlockSave などの設定。変更すると次のプレイから適用されます。`VerboseLog=1` にすると、楽曲・ノーツごとの詳細ログを残します（デフォルトは 0）。`SmokeTest=1` にしてゲームを起動すると、無音のままカスタム曲を 1 曲プレイし、ログに `[SmokeTest] PASS`/`FAIL` を残します（デフォルトは 0、記録は保存されません）。 |
 
 - **設定ファイルの書き方：** 1 行に `キー=値` を書き、`#`・`//` で始まる行はコメントです。値の後に空白を置いて行末コメントを付けられます（`AutoPlay=1 # 練習用`、v0.9.15、H3b）。
   同じキーが複数回ある場合は最後の値を使い、警告します。以前のバージョンが作ったファイルで新しいキーが抜けている場合は、ゲーム起動時にそのキーを説明・デフォルト値と一緒にファイルの末尾へ追記します（v0.9.97、H16。他の行には手を加えません）。
@@ -49,7 +49,7 @@ GRC2 は、GUNVOLT RECORDS Cychronicle にカスタム譜面、BGM、BGA、ア�
 
 - メイン MOD のソース：`GRC2/`
 - テスト：`GRC2.Tests/`
-- `bin/obj` を除く現在管理している C# ソース：`GRC2` 101 個、`GRC2.Tests` 159 個
+- `bin/obj` を除く現在管理している C# ソース：`GRC2` 102 個、`GRC2.Tests` 159 個
 - SDK 形式のプロジェクト規則により、`GRC2/` および `GRC2.Tests/` 以下の `.cs` ソースは自動的にコンパイル対象に含まれます。
 - 現在のフックの所有構造は [`GRC 리드미/maintenance/HOOK_MAP.ja.md`](GRC%20리드미-ja/maintenance/HOOK_MAP.md) にまとめています。
 
@@ -61,7 +61,7 @@ GRC2 は、GUNVOLT RECORDS Cychronicle にカスタム譜面、BGM、BGA、ア�
 dotnet test GRC2.sln --logger "console;verbosity=normal"
 ```
 
-または `test_debug.bat` を実行するか、以下のようにテストプロジェクトを直接指定してください（2027-01-02 v0.15.16 時点、実際の譜面・楽曲フォルダのゴールデンテストを含む）。インストールされたゲームが検証済みビルドと同じかどうかは、`tools\check_game_version.ps1` でゲームを起動せずに確認できます。
+または `test_debug.bat` を実行するか、以下のようにテストプロジェクトを直接指定してください（2027-01-02 v0.16.0 時点、実際の譜面・楽曲フォルダのゴールデンテストを含む）。インストールされたゲームが検証済みビルドと同じかどうかは、`tools\check_game_version.ps1` でゲームを起動せずに確認できます。
 
 ```powershell
 dotnet test GRC2.Tests\GRC2.Tests.csproj --no-restore --logger "console;verbosity=normal"

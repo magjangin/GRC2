@@ -207,6 +207,7 @@ namespace GRC2.Core
         {
             MelonLogger.Msg($"[SceneDetector] 씬 로드: {sceneName} (BuildIndex: {buildIndex})");
             SafeNotifyTextPatchSceneLoaded(sceneName);
+            if (SmokeTest.Enabled) SmokeTest.OnSceneLoaded(sceneName);
 
             if (!_isInitialized)
             {

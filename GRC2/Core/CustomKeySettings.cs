@@ -38,6 +38,7 @@ namespace GRC2.Core
         private const float DefaultNoteSpeedChaosMax = 1.8f;
         private const bool DefaultNoteSpeedChaosPerLane = true;
         private const bool DefaultVerboseLog = false;
+        private const bool DefaultSmokeTest = false;
 
         // 허용 범위. 범위를 벗어난 값은 가장 가까운 한계로 맞추고 경고를 남깁니다. 0이면 노트가 멈추고 음수면 거꾸로 가므로 하한을 둡니다(H3).
         private const float MinNoteSwayAmplitude = 0f;
@@ -59,7 +60,7 @@ namespace GRC2.Core
             "EnableJudgmentBar", "JudgmentBarVertical", "JudgmentBarCapsule", "JudgmentBarLeft",
             "NoteSway", "NoteSwayAmplitude", "NoteSwaySpeed", "NoteSwayDamping", "NoteSwayDampingTime",
             "NoteSpeedChaos", "NoteSpeedChaosMin", "NoteSpeedChaosMax", "NoteSpeedChaosPerLane",
-            "VerboseLog"
+            "VerboseLog", "SmokeTest"
         };
 
         private static readonly HashSet<string> KnownKeys = new HashSet<string>(KnownKeyOrder, StringComparer.OrdinalIgnoreCase);
@@ -96,6 +97,9 @@ namespace GRC2.Core
 
         /// <summary>곡·노트마다 찍히는 상세 로그를 남길지(ModLog.Verbose). 문제를 조사할 때만 켭니다.</summary>
         public static bool VerboseLog { get; private set; } = DefaultVerboseLog;
+
+        /// <summary>무인 점검(<see cref="Core.SmokeTest"/>). 게임을 켤 때만 읽습니다. 도중에 켜지면 하던 플레이의 설정이 바뀌기 때문입니다.</summary>
+        public static bool SmokeTest { get; private set; } = DefaultSmokeTest;
 
         public static void Initialize(string gameFolder)
         {
@@ -289,7 +293,11 @@ namespace GRC2.Core
             $"NoteSpeedChaosPerLane={Bit(DefaultNoteSpeedChaosPerLane)}",
             "",
             "# 상세 로그 (1 = 켜짐, 0 = 꺼짐). 곡·노트마다 찍히는 진단 로그입니다. 문제를 조사할 때만 켜세요.",
-            $"VerboseLog={Bit(DefaultVerboseLog)}"
+            $"VerboseLog={Bit(DefaultVerboseLog)}",
+            "",
+            "# 무인 점검: 1로 두고 게임을 켜면 소리 없이 커스텀 곡 하나를 스스로 플레이하고 로그에 [SmokeTest] PASS/FAIL을 남깁니다. 기록은 저장되지 않습니다.",
+            "# 모드가 잘 도는지 볼 때만 켜고, 다 보았으면 0으로 되돌리세요. 다른 설정과 달리 게임을 켤 때만 읽습니다.",
+            $"SmokeTest={Bit(DefaultSmokeTest)}"
         };
 
         /// <summary>
@@ -327,7 +335,11 @@ namespace GRC2.Core
                 ModLog.SafeWarning($"[CustomKeySettings] {key} 키가 여러 번 있어 마지막 값을 씁니다.");
 
             HandleMissingKeys(filePath, text, encodingName, values, appendMissingKeys);
+            if (appendMissingKeys)
+                SmokeTest = ParseBool(values, "SmokeTest", DefaultSmokeTest);
             ApplyParsedValues(values);
+            if (SmokeTest)
+                ApplySmokeTestValues(_autoPlayInSmokeTest);
             return true;
         }
 
@@ -351,6 +363,19 @@ namespace GRC2.Core
             else
                 ModLog.SafeInfo($"[CustomKeySettings] 설정 파일에 없는 키 {missing.Count}개({string.Join(", ", missing)})는 기본값을 씁니다. " +
                     "이전 버전이 만든 파일이면 정상입니다. 파일을 지우고 게임을 켜면 모든 키와 설명이 든 새 파일이 만들어집니다.");
+        }
+
+        /// <summary>무인 점검이 고른 곡을 오토 플레이로 돌리는지. 씬마다 설정을 다시 읽어도 유지되어야 합니다.</summary>
+        private static bool _autoPlayInSmokeTest;
+
+        /// <summary>무인 점검은 늘 같은 조건으로 돕니다. 판정바도 켜서 함께 확인합니다. 파일의 값은 그대로 둡니다.</summary>
+        internal static void ApplySmokeTestValues(bool autoPlay)
+        {
+            _autoPlayInSmokeTest = autoPlay;
+            AutoPlay = autoPlay;
+            AllPerfect = false;
+            BlockSave = true;
+            EnableJudgmentBar = true;
         }
 
         private static void ApplyParsedValues(Dictionary<string, string> values)

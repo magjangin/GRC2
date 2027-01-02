@@ -119,6 +119,8 @@ namespace GRC2.Core
                 {
                     ErrorLogger.LogException(harmonyEx, "[SceneDetector]", "Harmony 초기화 중 예외");
                 }
+                if (CustomKeySettings.SmokeTest)
+                    SmokeTest.Begin(HarmonyInstance);
                 Mark("Harmony");
 
                 // 게임 업데이트 내성: 빌드 ID, 어셈블리 MVID, 이름으로 접근하는 필드를 점검해 로그 한 곳에 모읍니다(진단 전용).
@@ -177,6 +179,7 @@ namespace GRC2.Core
         }
         public override void OnUpdate()
         {
+            if (SmokeTest.Enabled) SmokeTest.Tick();
             if (!_isInitialized) return;
 
             if (!BgmBgaInjector.IsPlayScene())

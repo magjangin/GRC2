@@ -28,7 +28,7 @@ GRC2 是一个 MelonLoader/Harmony 模组项目，用于向 GUNVOLT RECORDS Cych
 | `Mods\GRC2.dll` | 模组本体 |
 | `hwa\<曲目文件夹>\` | 一首曲目：`*.bms`、`info.txt`（推荐 UTF-8，也能读取记事本的 ANSI·Shift-JIS）、BGM（`.ogg/.mp3/.wav`，48kHz）、插图（`.png/.jpg`）、BGA（`.mp4`）。文件直接放在曲目文件夹内 — 如果解压 zip 后多出一层，变成 `曲目\曲目\…` 这样，该曲目不会被读取，日志和 `check_songs.ps1` 会给出提示（v0.9.107，G6）。`.bmson`·`.flac`·`.webm`·`.bmp` 等其他格式不会被读取，如果只有这些文件，会提示将使用模板曲目的对应文件（v0.9.108，G7）。 |
 | `hwa\fonts\` | （可选）用于绘制游戏字体中缺少的字符的字体（`.ttf/.otf/.ttc`）。按照“此文件夹 → 模组内置的 Sunflower Light → Windows 字体（YaHei·JhengHei·Yu Gothic·Malgun Gothic）”的顺序使用。不会作为曲目文件夹扫描。 |
-| `savecustomkey\config.txt` | AutoPlay·判定条·BlockSave 等设置。修改后从下一次游玩起生效。设为 `VerboseLog=1` 时会记录每首曲目·每个音符的详细日志（默认 0）。 |
+| `savecustomkey\config.txt` | AutoPlay·判定条·BlockSave 等设置。修改后从下一次游玩起生效。设为 `VerboseLog=1` 时会记录每首曲目·每个音符的详细日志（默认 0）。设为 `SmokeTest=1` 后启动游戏，会静音自动游玩一首自定义曲，并在日志中写入 `[SmokeTest] PASS`/`FAIL`（默认 0，不保存记录）。 |
 
 - **设置文件的写法：** 每行一个 `键=值`，以 `#`·`//` 开头的行为注释。可以在值后面空一格添加行尾注释（`AutoPlay=1 # 练习用`，v0.9.15，H3b）。
   同一个键出现多次时使用最后一个值，并给出警告。如果是旧版本生成的文件而缺少新键，游戏启动时会把这些键连同说明和默认值追加到文件末尾（v0.9.97，H16。其他行不会改动）。
@@ -49,7 +49,7 @@ GRC2 是一个 MelonLoader/Harmony 模组项目，用于向 GUNVOLT RECORDS Cych
 
 - 主模组源码：`GRC2/`
 - 测试：`GRC2.Tests/`
-- 不含 `bin/obj` 的当前维护中 C# 源码：`GRC2` 101 个，`GRC2.Tests` 159 个
+- 不含 `bin/obj` 的当前维护中 C# 源码：`GRC2` 102 个，`GRC2.Tests` 159 个
 - 根据 SDK 风格项目的规则，`GRC2/` 和 `GRC2.Tests/` 下的 `.cs` 源码会自动纳入编译。
 - 当前的 Hook 归属结构整理在 [`GRC 리드미/maintenance/HOOK_MAP.zh-CN.md`](GRC%20리드미-zh-CN/maintenance/HOOK_MAP.md) 中。
 
@@ -61,7 +61,7 @@ GRC2 是一个 MelonLoader/Harmony 模组项目，用于向 GUNVOLT RECORDS Cych
 dotnet test GRC2.sln --logger "console;verbosity=normal"
 ```
 
-或者运行 `test_debug.bat`，或如下直接指定测试项目（以 2027-01-02 v0.15.16 为准，包含基于真实谱面·曲目文件夹的黄金测试）。安装的游戏是否与验证构建一致，可通过 `tools\check_game_version.ps1` 在不启动游戏的情况下确认。
+或者运行 `test_debug.bat`，或如下直接指定测试项目（以 2027-01-02 v0.16.0 为准，包含基于真实谱面·曲目文件夹的黄金测试）。安装的游戏是否与验证构建一致，可通过 `tools\check_game_version.ps1` 在不启动游戏的情况下确认。
 
 ```powershell
 dotnet test GRC2.Tests\GRC2.Tests.csproj --no-restore --logger "console;verbosity=normal"
