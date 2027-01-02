@@ -14,6 +14,7 @@ namespace GRC2.Core
     /// </summary>
     public static class GameSceneNames
     {
+        public const string Title = "TitleScene";
         public const string FairyMode = "FairyModeScene";
         public const string PlayMovie = "PlayMovieScene";
         public const string RenderCutin = "RenderCutinScene";
@@ -27,6 +28,9 @@ namespace GRC2.Core
         /// </summary>
         public const string MusicSelectPrefix = "MusicSelectScene";
 
+        /// <summary>메인 메뉴 씬 이름의 앞부분(무인 점검 전용).</summary>
+        private const string MainMenuPrefix = "MainMenu";
+
         /// <summary>정확한 이름으로 비교하는 씬들. 시작 점검이 빌드 설정에 모두 있는지 봅니다.</summary>
         public static readonly string[] ExactNames =
         {
@@ -35,6 +39,9 @@ namespace GRC2.Core
 
         public static bool IsMusicSelect(string sceneName)
             => sceneName != null && sceneName.StartsWith(MusicSelectPrefix, StringComparison.Ordinal);
+
+        public static bool IsMainMenu(string sceneName)
+            => sceneName != null && sceneName.StartsWith(MainMenuPrefix, StringComparison.Ordinal);
 
         public static bool IsInjectionDisallowed(string sceneName)
             => sceneName == SoundPlayer || sceneName == MoviePlayerSelect;

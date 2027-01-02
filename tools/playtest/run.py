@@ -5,15 +5,14 @@
 시험 곡에는 연음(5·7), 변박(채널 02), 변속(03·08), 정지(09)가 섞여 있다. 자동 재생이 아니라 게임의 키 입력 함수로 직접 치며,
 앞 절반은 20ms 늦게, 뒤 절반은 20ms 빠르게 쳐서 판정바까지 확인한다. 약 2분 걸리고 게임 창이 뜨지만 다른 창을 써도 된다.
 소리는 나지 않고, 게임 저장 파일에는 아무것도 쓰지 않는다.
-설정·시험 곡·자동 진행 모드는 끝나면(실패해도) 원래대로 되돌린다. --dll 로 넣은 모드 DLL 만 남는다.
+화면을 넘기고 연주하는 일은 모드 안의 무인 점검(설정 SmokeTest=1)이 한다. v0.15.15 이하의 DLL 에는 이 기능이 없다.
+설정·시험 곡은 끝나면(실패해도) 원래대로 되돌린다. --dll 로 넣은 모드 DLL 만 남는다.
 """
 import argparse, math, pathlib, random, re, shutil, struct, subprocess, sys, time, wave
 
-HERE = pathlib.Path(__file__).resolve().parent
 EXE = 'GUNVOLT_RECORDS_Cychronicle.exe'
 CONFIG = 'savecustomkey/config.txt'
 MOD_DLL = 'GRC2.dll'
-SETTINGS = {'AutoPlay': '0', 'AllPerfect': '0', 'BlockSave': '1', 'EnableJudgmentBar': '1'}
 INFO = '곡 제목 : 000 playtest\n아티스트 : test\n난이도 : easy, normal, hard, expert\n캐릭터 : 르호\neasy = 1\nnormal = 1\nhard = 1\nexpert = 1\n'
 MAX_ERROR_MS = 1.0
 WORST_JUDGE = 1  # 20ms쯤 빗나가게 치므로 PERFECT(0)·GREAT(1)까지 정상
@@ -71,27 +70,24 @@ def main():
     if EXE.lower() in subprocess.run(['tasklist'], capture_output=True, text=True, errors='replace').stdout.lower():
         sys.exit('게임이 이미 실행 중입니다. 끄고 다시 실행하세요.')
     song, notes = a.game / 'hwa' / '000 playtest', a.game / 'UserData' / 'playtest-notes.txt'
-    driver, log = a.game / 'Mods' / 'zz_playtest.dll', a.game / 'MelonLoader' / 'Latest.log'
+    log = a.game / 'MelonLoader' / 'Latest.log'
     if song.exists():
         sys.exit(f'{song} 가 이미 있습니다. 지난 점검이 남긴 것이면 지우고 다시 실행하세요.')
-    subprocess.run(['dotnet', 'build', str(HERE / 'playtest.csproj'), '-c', 'Release', '-v', 'q', '-nologo', f'-p:GameDir={a.game}'], check=True)
-    saved = {f: f.read_bytes() for f in (a.game / x for x in [CONFIG]) if f.exists()}
+    saved = {f: f.read_bytes() if f.exists() else None for f in (a.game / x for x in (CONFIG, CONFIG + '.bak'))}
+    if saved[a.game / CONFIG] is None:
+        sys.exit(f'{CONFIG} 가 없습니다. 모드를 넣고 게임을 한 번 켜 주세요.')
     game = None
     try:
         expected = make_song(song)
         text = saved[a.game / CONFIG].decode('utf-8-sig')
-        for k, v in SETTINGS.items():
-            text, n = re.subn(rf'(?mi)^({k}\s*=[ \t]*)[^\r\n]*', rf'\g<1>{v}', text)
-            if n != 1:
-                sys.exit(f'{CONFIG} 에서 {k} 를 찾지 못했습니다.')
+        text = re.sub(r'(?mi)^[ \t]*SmokeTest[ \t]*=.*\n?', '', text).rstrip() + '\r\nSmokeTest=1\r\n'  # 옛 판의 설정 파일에는 이 줄이 없다
         (a.game / CONFIG).write_bytes(text.encode('utf-8-sig'))
         if a.dll:
             shutil.copy2(a.dll, a.game / 'Mods' / MOD_DLL)
-        shutil.copy2(HERE / 'bin/Release/net472/zz_playtest.dll', driver)
         log.unlink(missing_ok=True)
         game = subprocess.Popen([str(a.game / EXE), '--melonloader.hideconsole'], cwd=a.game, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         end, seen = time.time() + a.timeout, ''
-        while time.time() < end and game.poll() is None and not re.search(r'\[playtest\] (DONE|FAIL)', seen):
+        while time.time() < end and game.poll() is None and not re.search(r'\[SmokeTest\] (PASS|FAIL)', seen):
             time.sleep(1)
             seen = log.read_text(encoding='utf-8', errors='replace') if log.exists() else ''
         got = sorted(tuple(map(float, x.split())) for x in notes.read_text().splitlines()) if notes.exists() else None
@@ -100,10 +96,9 @@ def main():
             game.kill()
             game.wait(20)
         for f, b in saved.items():
-            f.write_bytes(b)
+            f.unlink(missing_ok=True) if b is None else f.write_bytes(b)
         shutil.rmtree(song, ignore_errors=True)
-        for f in (driver, notes):
-            f.unlink(missing_ok=True)
+        notes.unlink(missing_ok=True)
     if got is None:
         print('\n'.join(seen.splitlines()[-8:]))
         sys.exit('FAIL 결과 화면까지 가지 못했습니다(위는 로그 끝부분).')
@@ -114,7 +109,7 @@ def main():
         print('  게임에만 있음(초, 판정):', [(round(g[0], 3), int(g[1])) for g in got if not near(g[0], expected)][:10])
         print('  게임에 두 번 나옴(초, 판정):', [(round(b[0], 3), int(a[1]), int(b[1])) for a, b in zip(got, got[1:]) if abs(a[0] - b[0]) < 0.002 and sum(abs(e - b[0]) < 0.002 for e in expected) < 2][:10])
         sys.exit(f'FAIL 노트 수가 다릅니다: 계산 {len(expected)}, 게임 {len(got)}')
-    stops = [(float(s), float(ms)) for s, ms in re.findall(r'\[playtest\] 멈춤 ([\d.]+) (\d+)', seen)]
+    stops = [(float(s), float(ms)) for s, ms in re.findall(r'\[SmokeTest\] 멈춤 ([\d.]+) (\d+)', seen)]
     for s, ms in stops[:12]:
         print(f'  게임이 멈춤: {s:.3f}초부터 {ms:.0f}ms')
     worst = max(abs(g[0] - e) * 1000 for g, e in zip(got, expected))

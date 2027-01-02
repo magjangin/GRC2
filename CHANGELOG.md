@@ -4,6 +4,15 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.16.0] - 2027-01-02
+
+### 추가
+- 무인 점검(스모크 테스트)을 모드 안에 합쳤습니다. `savecustomkey/config.txt`에서 `SmokeTest=1`로 두고 게임을 켜면 소리 없이 커스텀 곡 하나를 스스로 플레이해 결과 화면까지 가 보고, 로그에 `[SmokeTest] PASS` 또는 `FAIL`을 남깁니다. 기본은 꺼짐이고, 꺼져 있으면 훅도 붙지 않습니다. 켜져 있는 동안 저장 파일에는 아무것도 쓰지 않습니다.
+- 점검할 때 `Mods`에 잠깐 넣던 도우미 모드(`zz_playtest.dll`)는 없앴습니다.
+
+### 변경
+- 처음 켤 때 설정 파일 끝에 `SmokeTest=0`이 덧붙습니다. 쓰던 값과 다른 줄은 그대로입니다.
+
 ## [0.15.15] - 2027-01-02
 
 리팩토링 중심이며 플레이 동작은 그대로입니다.

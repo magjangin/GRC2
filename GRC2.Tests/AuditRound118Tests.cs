@@ -74,7 +74,7 @@ namespace GRC2.Tests
                 var values = CustomKeySettings.ParseLines(text, out _);
 
                 Assert.True(CustomKeySettings.TryAppendMissingKeys(path, text, encoding, values, out var appended));
-                Assert.Equal(new[] { "VerboseLog" }, appended);
+                Assert.Equal(new[] { "VerboseLog", "SmokeTest" }, appended);
 
                 byte[] after = File.ReadAllBytes(path);
                 Assert.True(after.Take(original.Length).SequenceEqual(original), "기존 내용이 바뀌었습니다.");

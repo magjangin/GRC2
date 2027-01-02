@@ -28,7 +28,7 @@ Paths are relative to the game folder (`GUNVOLT RECORDS Cychronicle\`).
 | `Mods\GRC2.dll` | The mod itself |
 | `hwa\<song folder>\` | One song: `*.bms`, `info.txt` (UTF-8 recommended; Notepad ANSI and Shift-JIS are also read), BGM (`.ogg/.mp3/.wav`, 48kHz), artwork (`.png/.jpg`), BGA (`.mp4`). Put the files directly inside the song folder — if unzipping creates an extra level such as `song\song\…`, that song is not loaded and the log and `check_songs.ps1` report it (v0.9.107, G6). Other formats such as `.bmson`, `.flac`, `.webm` and `.bmp` are not read; if only those are present, you are told that the template song's file will be used instead (v0.9.108, G7). |
 | `hwa\fonts\` | (Optional) Fonts (`.ttf/.otf/.ttc`) for drawing characters missing from the game fonts. They are used in this order: this folder → the mod's built-in Sunflower Light → Windows fonts (YaHei, JhengHei, Yu Gothic, Malgun Gothic). This folder is not scanned as a song folder. |
-| `savecustomkey\config.txt` | Settings such as AutoPlay, the judgment bar and BlockSave. Changes apply from the next play. With `VerboseLog=1`, detailed per-song and per-note logs are written (default 0). |
+| `savecustomkey\config.txt` | Settings such as AutoPlay, the judgment bar and BlockSave. Changes apply from the next play. With `VerboseLog=1`, detailed per-song and per-note logs are written (default 0). Set `SmokeTest=1` and start the game: with the sound muted it plays one custom song by itself and logs `[SmokeTest] PASS`/`FAIL` (default 0, nothing is saved). |
 
 - **How to write the settings file:** One `key=value` per line; lines starting with `#` or `//` are comments. You can add an end-of-line comment after a space following the value (`AutoPlay=1 # for practice`, v0.9.15, H3b).
   If the same key appears more than once, the last value is used and a warning is shown. If the file was created by an older version and lacks new keys, those keys are appended to the end of the file with descriptions and default values when the game starts (v0.9.97, H16; other lines are left untouched).
@@ -61,7 +61,7 @@ You can run the tests for the whole solution or for a specific test project.
 dotnet test GRC2.sln --logger "console;verbosity=normal"
 ```
 
-Alternatively, run `test_debug.bat` or specify the test project directly as below (as of v0.15.15 on 2027-01-02, including golden tests on real chart and song folders). Use `tools\check_game_version.ps1` to check, without starting the game, whether the installed game matches the verified build.
+Alternatively, run `test_debug.bat` or specify the test project directly as below (as of v0.16.0 on 2027-01-02, including golden tests on real chart and song folders). Use `tools\check_game_version.ps1` to check, without starting the game, whether the installed game matches the verified build.
 
 ```powershell
 dotnet test GRC2.Tests\GRC2.Tests.csproj --no-restore --logger "console;verbosity=normal"

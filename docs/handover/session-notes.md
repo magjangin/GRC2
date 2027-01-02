@@ -40,6 +40,7 @@
 
 ### 7.2 회차별 기록 (최신이 위)
 
+- **2027-01-02 v0.16.0(181차, 무인 점검을 모드 안에 합침):** 점검 때 `Mods`에 잠깐 넣던 도우미(`tools/playtest/Driver.cs`)를 `GRC2/Core/SmokeTest.cs`로 옮겼다(사용자 요청). `config.txt`의 `SmokeTest=1`일 때만 훅 3개(저장 막기·포커스 무시·판정 기록)를 직접 붙인다. 시험 곡 `000 playtest`가 없으면 첫 커스텀 곡을 오토 플레이로 돌린다(직접 치기는 롱노트를 못 누름). `SmokeTest`는 켤 때만 읽고, 점검용 설정 값은 `ApplySmokeTestValues`가 메모리에서만 바꾼다. 시험 1227개 통과, **게임에서는 아직 확인하지 않음**.
 - **2027-01-02 v0.15.15(180차 감사, 리팩토링만):** `ScanAlbums`를 `TryReuseFolder`·`RescanFolder`로, 제목·아티스트 읽기를 `TryReadHeader`로 나눴다. `tools/CsSymbolTool`은 나누기 전후의 출력 5,057줄과 뼈대 파일을 견줘 차이 0. `check_shared_sources.py`에 KALPA를 더했다(아홉 곳). 시험 1227개 통과. 노트 81개, 시각 오차 최대 0.016ms, 놓친 노트 0개로 통과.
 - **2027-01-01 v0.15.14(179차 감사):** `info.txt` 이름표를 형제 모드 일곱 개가 같은 목록으로 읽게 맞췄다(`AuditRound106Tests.KeysOfOtherMods_AreRead`). `WebRequests`(요청 중단·해제)로 세 파일의 중복을 합쳤고, `BmsLnObj`·`JudgmentBarPatch`·`HarmonyPatchClasses`·`TextFileDecoder`를 나눴다. 게임 Mono 전체 시험은 `tests:i/n` 인자로 여섯 몫을 나눠 동시에 돌린다(1초 넘는 시험은 `test_slow`로 남는다). 형제 레포 공용 파일은 `tools/check_shared_sources.py`로 견준다. 이전 판과 98,000건 차이 0, 시험 1227개 통과. 게시 전 실기 점검 첫 회 PASS(노트 81개, 시각 오차 최대 0.016ms, 놓친 노트 0).
 - **2027-01-01 v0.15.13(178차 감사, 리팩토링만):** 여섯 파일에 복사돼 있던 로그 보호 도우미 14개를 `ModLog.SafeInfo/SafeWarning/SafeError`로 합치고(`AuditRound153Tests`가 새 이름을 본다), 긴 함수 아홉 개를 나눴다. 이전 판과 새 판 소스에 같은 무작위 채보 5,000개(변환 성공 4,972개)를 넣어 `BmsParser`·`ChartConversionProbe` 결과를 견줬고 차이 0. 빌드 경고 0, 시험 1223개 통과. 게시 전 `tools/playtest/run.py` 첫 회 PASS(노트 81개, 오차 최대 0.016ms, 놓침 0).
