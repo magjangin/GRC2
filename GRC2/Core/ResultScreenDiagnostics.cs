@@ -85,28 +85,31 @@ namespace GRC2.Core
             int scanned = 0;
             foreach (var text in Resources.FindObjectsOfTypeAll<TMP_Text>())
             {
-                if (text == null || text.gameObject == null || !text.gameObject.scene.isLoaded || !text.isActiveAndEnabled)
-                    continue;
-                string s = text.text;
-                if (string.IsNullOrEmpty(s) || !HasNonAscii(s))
+                if (text == null || !IsScannableActiveText(text, text.isActiveAndEnabled, text.text))
                     continue;
 
                 scanned++;
-                LogTmpText(text, s);
+                LogTmpText(text, text.text);
             }
 
             foreach (var legacy in Resources.FindObjectsOfTypeAll<UnityEngine.UI.Text>())
             {
-                if (legacy == null || legacy.gameObject == null || !legacy.gameObject.scene.isLoaded || !legacy.isActiveAndEnabled)
+                if (legacy == null || !IsScannableActiveText(legacy, legacy.isActiveAndEnabled, legacy.text))
                     continue;
-                if (string.IsNullOrEmpty(legacy.text) || !HasNonAscii(legacy.text))
-                    continue;
+
                 scanned++;
                 LogLegacyText(legacy);
             }
 
             MelonLogger.Msg($"{Prefix} 비ASCII 글자가 있는 활성 글자 칸 {scanned}개를 기록했습니다.");
         }
+
+        private static bool IsScannableActiveText(Component component, bool isActiveAndEnabled, string value) =>
+            component.gameObject != null &&
+            component.gameObject.scene.isLoaded &&
+            isActiveAndEnabled &&
+            !string.IsNullOrEmpty(value) &&
+            HasNonAscii(value);
 
         private static void LogTmpText(TMP_Text text, string s)
         {
@@ -142,34 +145,42 @@ namespace GRC2.Core
             sb.Append(ch.character).Append("(U+").Append(((int)ch.character).ToString("X4")).Append(") ");
             sb.Append("보임 ").Append(ch.isVisible).Append(", 폰트 ").Append(ch.fontAsset != null ? ch.fontAsset.name : "없음");
 
-            var glyph = ch.textElement?.glyph;
-            if (glyph != null)
-            {
-                var r = glyph.glyphRect;
-                sb.Append(", 글리프 #").Append(glyph.index).Append(" 아틀라스 ").Append(glyph.atlasIndex)
-                  .Append(" 칸 ").Append(r.x).Append(',').Append(r.y).Append(' ').Append(r.width).Append('x').Append(r.height);
-
-                var atlas = ch.fontAsset != null && ch.fontAsset.atlasTextures != null &&
-                            glyph.atlasIndex >= 0 && glyph.atlasIndex < ch.fontAsset.atlasTextures.Length
-                    ? ch.fontAsset.atlasTextures[glyph.atlasIndex] : null;
-                sb.Append(", 아틀라스 텍스처 ").Append(atlas != null ? $"{atlas.name}#{atlas.GetInstanceID()} {atlas.width}x{atlas.height} {atlas.format}" : "없음");
-                sb.Append(", 칸 알파 ").Append(DescribeAlpha(atlas, r));
-            }
-
-            var mat = ch.material;
-            if (mat != null)
-            {
-                var tex = mat.HasProperty("_MainTex") ? mat.GetTexture("_MainTex") : null;
-                var shaderName = mat.shader != null ? mat.shader.name : null;
-                sb.Append(", 그린 머티리얼 ").Append(mat.name).Append(" 셰이더 ").Append(shaderName)
-                  .Append(" _MainTex ").Append(tex != null ? $"{tex.name}#{tex.GetInstanceID()}" : "없음")
-                  .Append(" _GradientScale ").Append(GetFloat(mat, "_GradientScale"))
-                  .Append(" _UnderlayDilate ").Append(GetFloat(mat, "_UnderlayDilate"))
-                  .Append(" _UnderlaySoftness ").Append(GetFloat(mat, "_UnderlaySoftness"))
-                  .Append(" _ScaleRatioC ").Append(GetFloat(mat, "_ScaleRatioC"))
-                  .Append(" 키워드 ").Append(string.Join("|", mat.shaderKeywords ?? Array.Empty<string>()));
-            }
+            AppendGlyphDetails(sb, ch);
+            AppendMaterialDetails(sb, ch.material);
             return sb.ToString();
+        }
+
+        private static void AppendGlyphDetails(StringBuilder sb, TMP_CharacterInfo ch)
+        {
+            var glyph = ch.textElement?.glyph;
+            if (glyph == null)
+                return;
+
+            var r = glyph.glyphRect;
+            sb.Append(", 글리프 #").Append(glyph.index).Append(" 아틀라스 ").Append(glyph.atlasIndex)
+              .Append(" 칸 ").Append(r.x).Append(',').Append(r.y).Append(' ').Append(r.width).Append('x').Append(r.height);
+
+            var atlas = ch.fontAsset != null && ch.fontAsset.atlasTextures != null &&
+                        glyph.atlasIndex >= 0 && glyph.atlasIndex < ch.fontAsset.atlasTextures.Length
+                ? ch.fontAsset.atlasTextures[glyph.atlasIndex] : null;
+            sb.Append(", 아틀라스 텍스처 ").Append(atlas != null ? $"{atlas.name}#{atlas.GetInstanceID()} {atlas.width}x{atlas.height} {atlas.format}" : "없음");
+            sb.Append(", 칸 알파 ").Append(DescribeAlpha(atlas, r));
+        }
+
+        private static void AppendMaterialDetails(StringBuilder sb, Material mat)
+        {
+            if (mat == null)
+                return;
+
+            var tex = mat.HasProperty("_MainTex") ? mat.GetTexture("_MainTex") : null;
+            var shaderName = mat.shader != null ? mat.shader.name : null;
+            sb.Append(", 그린 머티리얼 ").Append(mat.name).Append(" 셰이더 ").Append(shaderName)
+              .Append(" _MainTex ").Append(tex != null ? $"{tex.name}#{tex.GetInstanceID()}" : "없음")
+              .Append(" _GradientScale ").Append(GetFloat(mat, "_GradientScale"))
+              .Append(" _UnderlayDilate ").Append(GetFloat(mat, "_UnderlayDilate"))
+              .Append(" _UnderlaySoftness ").Append(GetFloat(mat, "_UnderlaySoftness"))
+              .Append(" _ScaleRatioC ").Append(GetFloat(mat, "_ScaleRatioC"))
+              .Append(" 키워드 ").Append(string.Join("|", mat.shaderKeywords ?? Array.Empty<string>()));
         }
 
         private static string GetFloat(Material mat, string name)

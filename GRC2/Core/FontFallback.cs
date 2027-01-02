@@ -141,13 +141,7 @@ namespace GRC2.Core
 
                 asset.name = "GRC2 Fallback - " + font.name;
                 // 씬 전환의 Resources.UnloadUnusedAssets에 아틀라스·머티리얼이 내려가지 않게 붙잡아 둡니다.
-                asset.hideFlags = HideFlags.DontUnloadUnusedAsset;
-                if (asset.material != null) asset.material.hideFlags = HideFlags.DontUnloadUnusedAsset;
-                if (asset.atlasTextures != null)
-                {
-                    foreach (var tex in asset.atlasTextures)
-                        if (tex != null) tex.hideFlags = HideFlags.DontUnloadUnusedAsset;
-                }
+                MarkAssetDontUnload(asset);
                 return asset;
             }
             catch (Exception ex)
@@ -190,16 +184,7 @@ namespace GRC2.Core
                     return false;
             }
 
-            int added = 0;
-            foreach (var font in _fallbackFonts)
-            {
-                if (!list.Contains(font))
-                {
-                    list.Add(font);
-                    added++;
-                }
-            }
-
+            int added = AddMissingFallbackFonts(list);
             if (added > 0)
                 MelonLogger.Msg($"{LogPrefix} TMP 전역 fallback에 {added}개 추가(전체 {list.Count}개)");
             return true;
@@ -214,20 +199,40 @@ namespace GRC2.Core
                 if (gameFont.fallbackFontAssetTable == null)
                     gameFont.fallbackFontAssetTable = new List<TMP_FontAsset>();
 
-                bool changed = false;
-                foreach (var font in _fallbackFonts)
-                {
-                    if (font != null && !gameFont.fallbackFontAssetTable.Contains(font))
-                    {
-                        gameFont.fallbackFontAssetTable.Add(font);
-                        changed = true;
-                    }
-                }
-                if (changed) touched++;
+                if (AddMissingFallbackFonts(gameFont.fallbackFontAssetTable) > 0)
+                    touched++;
             }
 
             if (touched > 0)
                 MelonLogger.Msg($"{LogPrefix} 게임 폰트 {touched}개에 fallback 추가");
+        }
+
+        private static void MarkAssetDontUnload(TMP_FontAsset asset)
+        {
+            asset.hideFlags = HideFlags.DontUnloadUnusedAsset;
+            if (asset.material != null)
+                asset.material.hideFlags = HideFlags.DontUnloadUnusedAsset;
+            if (asset.atlasTextures == null)
+                return;
+            foreach (var tex in asset.atlasTextures)
+            {
+                if (tex != null)
+                    tex.hideFlags = HideFlags.DontUnloadUnusedAsset;
+            }
+        }
+
+        private static int AddMissingFallbackFonts(List<TMP_FontAsset> target)
+        {
+            int added = 0;
+            foreach (var font in _fallbackFonts)
+            {
+                if (font != null && !target.Contains(font))
+                {
+                    target.Add(font);
+                    added++;
+                }
+            }
+            return added;
         }
 
         private static List<TMP_FontAsset> GetLoadedGameFonts()
