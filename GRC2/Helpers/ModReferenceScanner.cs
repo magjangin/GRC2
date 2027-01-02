@@ -252,6 +252,18 @@ namespace GRC2.Helpers
 
         private static void ScanMethod(Context ctx, MethodBase method)
         {
+            ValidateMethodSignature(ctx, method);
+
+            byte[] il = ReadAndValidateMethodBody(ctx, method);
+            if (il == null || il.Length == 0)
+                return;
+
+            GetGenericContext(method, out Type[] typeArgs, out Type[] methodArgs);
+            WalkInstructions(ctx, method, il, typeArgs, methodArgs);
+        }
+
+        private static void ValidateMethodSignature(Context ctx, MethodBase method)
+        {
             // 시그니처(매개변수·반환형)에 사라진 타입이 있으면 이 메서드도 불릴 때 실패합니다.
             try
             {
@@ -264,13 +276,15 @@ namespace GRC2.Helpers
             {
                 RecordProblem(ctx, method, ex.Message, IsDefinitive(ex));
             }
+        }
 
-            byte[] il;
+        private static byte[] ReadAndValidateMethodBody(Context ctx, MethodBase method)
+        {
             try
             {
                 var body = method.GetMethodBody();
                 if (body == null)
-                    return;
+                    return null;
                 // 지역 변수 타입과 catch 절 예외 타입도 JIT가 해석하므로 명시적으로 만져 확인합니다(R15).
                 foreach (var local in body.LocalVariables)
                     _ = local.LocalType;
@@ -279,19 +293,19 @@ namespace GRC2.Helpers
                     if (clause.Flags == ExceptionHandlingClauseOptions.Clause)
                         _ = clause.CatchType;
                 }
-                il = body.GetILAsByteArray();
+                return body.GetILAsByteArray();
             }
             catch (Exception ex)
             {
                 RecordProblem(ctx, method, ex.Message, IsDefinitive(ex));
-                return;
+                return null;
             }
+        }
 
-            if (il == null || il.Length == 0)
-                return;
-
-            Type[] typeArgs = null;
-            Type[] methodArgs = null;
+        private static void GetGenericContext(MethodBase method, out Type[] typeArgs, out Type[] methodArgs)
+        {
+            typeArgs = null;
+            methodArgs = null;
             try
             {
                 if (method.DeclaringType != null && method.DeclaringType.IsGenericType)
@@ -303,8 +317,6 @@ namespace GRC2.Helpers
             {
                 // 문맥을 못 얻으면 문맥 없이 해석합니다(실패는 판단 불가로 셈).
             }
-
-            WalkInstructions(ctx, method, il, typeArgs, methodArgs);
         }
 
         private static void WalkInstructions(Context ctx, MethodBase method, byte[] il, Type[] typeArgs, Type[] methodArgs)

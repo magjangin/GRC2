@@ -170,13 +170,8 @@ namespace GRC2.Harmony
                 else
                 {
                     string currentOriginalTitle = ResolveCurrentOriginalTitle();
-                    if (string.IsNullOrEmpty(currentOriginalTitle) ||
-                        value.Length < currentOriginalTitle.Length ||
-                        string.Equals(currentOriginalTitle, songTitle, StringComparison.Ordinal) ||
-                        value.IndexOf(currentOriginalTitle, StringComparison.Ordinal) < 0)
-                    {
+                    if (string.IsNullOrEmpty(currentOriginalTitle))
                         return;
-                    }
 
                     string replaced = ReplaceOriginalTitleSafely(value, currentOriginalTitle, songTitle);
                     if (string.Equals(replaced, value, StringComparison.Ordinal))

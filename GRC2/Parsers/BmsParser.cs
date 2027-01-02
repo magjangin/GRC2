@@ -532,6 +532,7 @@ namespace GRC2.Parsers
                         {
                             ModLog.SafeWarning($"[BmsParser] BPM 값을 읽지 못해 이 줄을 무시합니다: {trimmed}");
                         }
+                        continue;
                     }
 
                     // BPM 인덱스 테이블 (#BPMXX: value) — measure 데이터에서 hexValue로 참조됨
