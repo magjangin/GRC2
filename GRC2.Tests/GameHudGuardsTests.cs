@@ -40,5 +40,40 @@ namespace GRC2.Tests
             Assert.Contains("하나도 찾지 못했습니다", FontFallback.DescribeFallbackOutcome(0, 0));
             Assert.Contains("모두 TMP 폰트로 만들지 못했습니다", FontFallback.DescribeFallbackOutcome(3, 0));
         }
+
+        [Fact]
+        public void TextMarquee_LateUpdate_ChecksTextGameObjectLiveness()
+        {
+            string source = File.ReadAllText(Path.Combine(TestSourceHelper.FindRepoRoot(), "GRC2", "Core", "TextMarquee.cs"));
+            Assert.Contains("_text == null || _text.gameObject == null || _rect == null", source);
+        }
+
+        [Fact]
+        public void SmokeTest_CalcTimeoutSeconds_UsesLongerLimitWhenPlaying()
+        {
+            Assert.True(SmokeTest.CalcTimeoutSeconds(hasActivePlay: true) > SmokeTest.CalcTimeoutSeconds(hasActivePlay: false));
+        }
+
+        [Fact]
+        public void SmokeTest_CalcMiddleSample_ReturnsHalfOrNegative()
+        {
+            Assert.Equal(-1f, SmokeTest.CalcMiddleSample(0));
+            Assert.Equal(-1f, SmokeTest.CalcMiddleSample(-10));
+            Assert.Equal(24000f, SmokeTest.CalcMiddleSample(48000));
+        }
+
+        [Fact]
+        public void SmokeTest_ShouldPressTouchNote_AppliesLeanAndLateWindow()
+        {
+            const float sr = 48000f;
+            const float middle = 100000f;
+            // 앞 절반(noteSample < middle): +0.02s (+960 샘플) 뒤부터 입력
+            Assert.False(SmokeTest.ShouldPressTouchNote(50000 + 959, 50000f, middle, sr, 0.02f, 0.1f));
+            Assert.True(SmokeTest.ShouldPressTouchNote(50000 + 960, 50000f, middle, sr, 0.02f, 0.1f));
+            Assert.False(SmokeTest.ShouldPressTouchNote(50000 + 4801, 50000f, middle, sr, 0.02f, 0.1f));
+            // 뒤 절반(noteSample >= middle): -0.02s (-960 샘플)부터 입력
+            Assert.False(SmokeTest.ShouldPressTouchNote(150000 - 961, 150000f, middle, sr, 0.02f, 0.1f));
+            Assert.True(SmokeTest.ShouldPressTouchNote(150000 - 960, 150000f, middle, sr, 0.02f, 0.1f));
+        }
     }
 }

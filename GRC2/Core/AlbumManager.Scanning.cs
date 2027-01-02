@@ -38,9 +38,7 @@ namespace GRC2.Core
                 // initializePreDataLoad의 getIsUsableMusicID(lastPlayedMusicID)가 커서를 초기화하지 않게 합니다.
                 var previousIdsByKey = new Dictionary<string, MusicID>(StringComparer.OrdinalIgnoreCase);
                 string previousSelectedKey = null;
-                bool sameRoot = !string.IsNullOrEmpty(_hwaRootPath) &&
-                    !string.IsNullOrEmpty(hwaFolderPath) &&
-                    string.Equals(_hwaRootPath, hwaFolderPath, StringComparison.OrdinalIgnoreCase);
+                bool sameRoot = IsSameHwaRoot(hwaFolderPath);
                 if (sameRoot)
                     previousSelectedKey = RememberMusicIds(previousIdsByKey);
 
@@ -85,6 +83,11 @@ namespace GRC2.Core
                 ModLog.SafeError(ex.StackTrace);
             }
         }
+
+        private static bool IsSameHwaRoot(string hwaFolderPath) =>
+            !string.IsNullOrEmpty(_hwaRootPath) &&
+            !string.IsNullOrEmpty(hwaFolderPath) &&
+            string.Equals(_hwaRootPath, hwaFolderPath, StringComparison.OrdinalIgnoreCase);
 
         /// <summary>파일 이름·크기·수정 시각이 모두 지난번과 같으면 그 결과를 씁니다. info.txt·BMS 헤더를 다시 읽지 않습니다.</summary>
         private static bool TryReuseFolder(string albumFolder, string albumKey, ulong? signature, out AlbumInfo albumInfo)
@@ -221,17 +224,13 @@ namespace GRC2.Core
                     return 0;
 
                 ulong rootSignature = ComputeSingleFolderSignature(root, out string[] rootNames, perFolderFileNames != null);
-                if (perFolderSignatures != null)
-                    perFolderSignatures[RootAlbumKey] = rootSignature;
-                if (perFolderFileNames != null)
-                    perFolderFileNames[RootAlbumKey] = rootNames;
+                RecordFolderSignature(RootAlbumKey, rootSignature, rootNames, perFolderSignatures, perFolderFileNames);
                 MixInt64(ref hash, (long)rootSignature);
 
                 var dirs = new List<DirectoryInfo>();
                 foreach (var d in root.EnumerateDirectories())
                 {
-                    if (!PathHelper.IsMacSidecarFile(d.Name) &&
-                        !string.Equals(d.Name, FallbackFontCandidates.UserFontFolderName, StringComparison.OrdinalIgnoreCase))
+                    if (ShouldIncludeAlbumDirectory(d.Name))
                         dirs.Add(d);
                 }
                 StableSort.SortInPlace(dirs, CompareDirectoryByName);
@@ -242,10 +241,7 @@ namespace GRC2.Core
                     try
                     {
                         ulong folderSignature = ComputeSingleFolderSignature(dir, out string[] names, perFolderFileNames != null);
-                        if (perFolderSignatures != null)
-                            perFolderSignatures[dir.Name] = folderSignature;
-                        if (perFolderFileNames != null)
-                            perFolderFileNames[dir.Name] = names;
+                        RecordFolderSignature(dir.Name, folderSignature, names, perFolderSignatures, perFolderFileNames);
                         MixInt64(ref hash, (long)folderSignature);
                     }
                     catch (Exception subEx)
@@ -357,6 +353,23 @@ namespace GRC2.Core
                 $"모드는 hwa 바로 아래 폴더만 곡으로 읽습니다. '{inner}' 안의 파일을 '{outer}'로 한 단계 올려 주세요(zip을 풀 때 폴더가 한 겹 더 생긴 경우).");
         }
 
+        internal static bool ShouldIncludeAlbumDirectory(string dirName) =>
+            !PathHelper.IsMacSidecarFile(dirName) &&
+            !string.Equals(dirName, FallbackFontCandidates.UserFontFolderName, StringComparison.OrdinalIgnoreCase);
+
+        private static void RecordFolderSignature(
+            string key,
+            ulong signature,
+            string[] fileNames,
+            Dictionary<string, ulong> perFolderSignatures,
+            Dictionary<string, string[]> perFolderFileNames)
+        {
+            if (perFolderSignatures != null)
+                perFolderSignatures[key] = signature;
+            if (perFolderFileNames != null)
+                perFolderFileNames[key] = fileNames;
+        }
+
         private static List<string> EnumerateAlbumFolders(string hwaFolderPath)
         {
             // hwa/fonts는 FontFallback이 읽는 사용자 폰트 폴더입니다. 라이선스 txt 등이 있으면 가짜 곡으로 잡히므로 뺍니다.
@@ -365,9 +378,7 @@ namespace GRC2.Core
             for (int i = 0; i < rawDirs.Length; i++)
             {
                 var dir = rawDirs[i];
-                string dirName = Path.GetFileName(dir);
-                if (!PathHelper.IsMacSidecarFile(dirName) &&
-                    !string.Equals(dirName, FallbackFontCandidates.UserFontFolderName, StringComparison.OrdinalIgnoreCase))
+                if (ShouldIncludeAlbumDirectory(Path.GetFileName(dir)))
                     albumFolders.Add(dir);
             }
             albumFolders.Add(hwaFolderPath);

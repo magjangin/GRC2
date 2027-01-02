@@ -55,14 +55,7 @@ namespace GRC2.Harmony
             {
                 GetUpdaterSources(updater, out AudioSource preview, out AudioSource ambient);
                 RememberMixerGroup(preview);
-                if (preview != null && TrySanitizePositiveVolume(preview.volume, out float previewVolume))
-                {
-                    LastPreviewVolume = previewVolume;
-                }
-                else if (ambient != null && TrySanitizePositiveVolume(ambient.volume, out float ambientVolume))
-                {
-                    LastPreviewVolume = ambientVolume;
-                }
+                RememberPreviewVolume(preview, ambient);
 
                 MuteSource(preview);
                 if (ambient != preview)
@@ -90,14 +83,7 @@ namespace GRC2.Harmony
                 foreach (KeyValuePair<AudioSource, MutedAudioState> entry in MutedSources)
                 {
                     AudioSource source = entry.Key;
-                    if (source == null || source.gameObject == null)
-                    {
-                        continue;
-                    }
-
-                    // 뮤트 중에 풀링된 AudioSource 슬롯을 다른 사운드(커서 효과음 등)가 재사용했다면
-                    // 해당 재생을 덮어쓰지 않고 건너뜁니다.
-                    if (source.clip != null && source.clip != entry.Value.Clip)
+                    if (!IsAlive(source) || !IsSlotStillOwned(source, entry.Value.Clip))
                     {
                         continue;
                     }
@@ -161,23 +147,12 @@ namespace GRC2.Harmony
             {
                 try
                 {
-                    GetUpdaterSources(updater, out AudioSource preview, out AudioSource ambient);
-                    MuteSource(preview);
-                    if (ambient != preview)
-                        MuteSource(ambient);
+                    MuteUpdaterSources(updater);
 
                     foreach (KeyValuePair<AudioSource, MutedAudioState> entry in MutedSources)
                     {
                         AudioSource source = entry.Key;
-                        if (source == null || source.gameObject == null)
-                        {
-                            continue;
-                        }
-
-                        // clip을 비운 뒤로 이 슬롯을 sSoundManager2D 풀의 다른 사운드가
-                        // 가져갔을 수 있습니다(clip이 우리가 비운 null이 아닌 값으로 바뀜).
-                        // 그런 경우 계속 건드리면 그 무관한 사운드를 우리가 끊어버리게 됩니다.
-                        if (source.clip != null && source.clip != entry.Value.Clip)
+                        if (!IsAlive(source) || !IsSlotStillOwned(source, entry.Value.Clip))
                         {
                             continue;
                         }
@@ -205,8 +180,7 @@ namespace GRC2.Harmony
 
             if (MutedSources.TryGetValue(source, out MutedAudioState existing))
             {
-                // 풀링된 슬롯을 다른 사운드(SE 등)가 재사용한 상태라면 건드리지 않습니다.
-                if (source.clip != null && source.clip != existing.Clip)
+                if (!IsSlotStillOwned(source, existing.Clip))
                 {
                     return;
                 }
@@ -244,6 +218,33 @@ namespace GRC2.Harmony
             // 만으로 우리 쪽 무음 처리는 충분합니다.
             source.clip = null;
         }
+
+        /// <summary>원본 미리듣기/환경음 소스의 유효한 양수 볼륨을 기억합니다.</summary>
+        private static void RememberPreviewVolume(AudioSource preview, AudioSource ambient)
+        {
+            if (preview != null && TrySanitizePositiveVolume(preview.volume, out float previewVolume))
+            {
+                LastPreviewVolume = previewVolume;
+            }
+            else if (ambient != null && TrySanitizePositiveVolume(ambient.volume, out float ambientVolume))
+            {
+                LastPreviewVolume = ambientVolume;
+            }
+        }
+
+        private static void MuteUpdaterSources(cMusicSelectSceneUIUpdater updater)
+        {
+            GetUpdaterSources(updater, out AudioSource preview, out AudioSource ambient);
+            MuteSource(preview);
+            if (ambient != preview)
+                MuteSource(ambient);
+        }
+
+        private static bool IsAlive(AudioSource source) => source != null && source.gameObject != null;
+
+        /// <summary>풀링된 AudioSource 슬롯을 다른 사운드(SE 등)가 재사용하지 않았는지 확인합니다.</summary>
+        private static bool IsSlotStillOwned(AudioSource source, AudioClip expectedClip) =>
+            source.clip == null || source.clip == expectedClip;
 
         /// <summary>미리듣기 소스의 믹서 그룹을 기억합니다. 소스·그룹이 없으면 이전 값을 둡니다(다음 곡 선택에서 다시 봄).</summary>
         private static void RememberMixerGroup(AudioSource preview)

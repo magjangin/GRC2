@@ -126,19 +126,12 @@ namespace GRC2.Core
                 normalizedPath,
                 out List<Action<Sprite>> callbacks))
             {
-                if (onLoaded != null)
-                {
-                    callbacks.Add(onLoaded);
-                }
-
+                AddCallbackIfNotNull(callbacks, onLoaded);
                 return;
             }
 
             callbacks = new List<Action<Sprite>>();
-            if (onLoaded != null)
-            {
-                callbacks.Add(onLoaded);
-            }
+            AddCallbackIfNotNull(callbacks, onLoaded);
 
             PendingArtworkCallbacks[normalizedPath] = callbacks;
             try
@@ -209,10 +202,7 @@ namespace GRC2.Core
             {
                 ArtworkCache.Remove(normalizedPath);
                 ArtworkCacheWriteTimeUtc.Remove(normalizedPath);
-                if (customArtworkSprite == staleSprite)
-                {
-                    customArtworkSprite = null;
-                }
+                ReplaceCurrentSpriteIfSame(staleSprite, null);
                 if (staleSprite != null)
                     DestroySpriteAndTexture(staleSprite);
             }
@@ -372,20 +362,36 @@ namespace GRC2.Core
 
             if (ArtworkCache.TryGetValue(path, out Sprite oldSprite) && oldSprite != null && oldSprite != sprite)
             {
-                if (customArtworkSprite == oldSprite)
-                    customArtworkSprite = sprite;
+                ReplaceCurrentSpriteIfSame(oldSprite, sprite);
                 DestroySpriteAndTexture(oldSprite, sprite.texture);
             }
 
             ArtworkCache[path] = sprite;
             ArtworkCacheWriteTimeUtc[path] = PathHelper.GetLastWriteTimeUtcOrMin(path);
             FailedArtworkWriteTimeUtc.Remove(path);
+            EvictOverflowArtwork(path);
+        }
+
+        private static void EvictOverflowArtwork(string path)
+        {
             string evicted = ArtworkCacheOrder.Touch(path);
             if (evicted != null)
             {
                 EvictCachedArtwork(evicted);
                 ModLog.Verbose($"[CustomAssetManager] 아트워크 캐시 상한 {MaxCachedArtwork}장 - 오래된 이미지 해제: {Path.GetFileName(evicted)}");
             }
+        }
+
+        private static void AddCallbackIfNotNull(List<Action<Sprite>> callbacks, Action<Sprite> onLoaded)
+        {
+            if (onLoaded != null)
+                callbacks.Add(onLoaded);
+        }
+
+        private static void ReplaceCurrentSpriteIfSame(Sprite previous, Sprite replacement)
+        {
+            if (customArtworkSprite == previous)
+                customArtworkSprite = replacement;
         }
 
         private static void DestroySpriteAndTexture(Sprite sprite, Texture2D keepTexture = null)

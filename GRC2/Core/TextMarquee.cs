@@ -70,7 +70,7 @@ namespace GRC2.Core
 
         private void LateUpdate()
         {
-            if (_text == null || _rect == null)
+            if (_text == null || _text.gameObject == null || _rect == null)
                 return;
 
             try
@@ -295,10 +295,7 @@ namespace GRC2.Core
                 if (rt == null)
                     continue;
 
-                RectMask2D rectMask = t.GetComponent<RectMask2D>();
-                Mask mask = t.GetComponent<Mask>();
-                bool clips = (rectMask != null && rectMask.isActiveAndEnabled) || (mask != null && mask.isActiveAndEnabled);
-                if (!clips)
+                if (!IsMaskClipping(t))
                     continue;
 
                 rt.GetWorldCorners(_corners);
@@ -312,6 +309,16 @@ namespace GRC2.Core
                 }
             }
             return name;
+        }
+
+        private static bool IsMaskClipping(Transform target)
+        {
+            RectMask2D rectMask = target.GetComponent<RectMask2D>();
+            if (rectMask != null && rectMask.isActiveAndEnabled)
+                return true;
+
+            Mask mask = target.GetComponent<Mask>();
+            return mask != null && mask.isActiveAndEnabled;
         }
 
         private void ApplyOffset(float offset)

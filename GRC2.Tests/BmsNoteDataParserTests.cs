@@ -65,5 +65,25 @@ namespace GRC2.Tests
 
             Assert.Equal(2, width);
         }
+
+        [Fact]
+        public void ParseHexData_TrimsOuterWhitespace_AndPadsOddRemainder()
+        {
+            var values = BmsNoteDataParser.ParseHexData("  010A1\t", valueWidth: 2);
+
+            Assert.Equal(new[] { 0x01, 0x0A, 0x10 }, values);
+            Assert.Empty(BmsNoteDataParser.ParseHexData("   \t  ", valueWidth: 2));
+        }
+
+        [Fact]
+        public void IgnoredChannelNotes_AddLine_CountsMappedValuesWithWhitespaceAndRemainder()
+        {
+            var ignored = new BmsNoteDataParser.IgnoredChannelNotes();
+            ignored.AddLine(21, "  010I0A00  ", valueWidth: 2);
+            ignored.AddLine(22, "021", valueWidth: 2); // 홀수 끝 '1' -> '10'(0x10) 매핑 외
+
+            Assert.Equal(3, ignored.Count);
+            Assert.Equal(new[] { "21", "22" }, ignored.Channels);
+        }
     }
 }

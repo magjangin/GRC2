@@ -77,5 +77,36 @@ namespace GRC2.Tests
         {
             Assert.Equal(fallback, CustomKeySettings.ParseBool(valueRaw, fallback));
         }
+
+        [Theory]
+        [InlineData("a=1\r\nb=2", "\r\n")]
+        [InlineData("a=1\nb=2", "\n")]
+        public void DetectNewline_PreservesCrlfAndLf(string text, string expected)
+        {
+            Assert.Equal(expected, CustomKeySettings.DetectNewline(text));
+        }
+
+        [Fact]
+        public void DetectNewline_EmptyReturnsEnvironmentNewLine()
+        {
+            Assert.Equal(System.Environment.NewLine, CustomKeySettings.DetectNewline(string.Empty));
+        }
+
+        [Fact]
+        public void NormalizeNumberText_NormalizesFullWidthAndDecimalComma()
+        {
+            Assert.Equal("1.5", CustomKeySettings.NormalizeNumberText("１．５"));
+            Assert.Equal("-2.5", CustomKeySettings.NormalizeNumberText("－２．５"));
+            Assert.Equal("1.5", CustomKeySettings.NormalizeNumberText("1,5"));
+            Assert.Equal("1.5", CustomKeySettings.NormalizeNumberText("1.5"));
+        }
+
+        [Fact]
+        public void StripInlineComment_StripsAfterWhitespaceOnly()
+        {
+            Assert.Equal("1", CustomKeySettings.StripInlineComment("1 # 주석"));
+            Assert.Equal("1", CustomKeySettings.StripInlineComment("1 // 주석"));
+            Assert.Equal("1#x", CustomKeySettings.StripInlineComment("1#x"));
+        }
     }
 }
