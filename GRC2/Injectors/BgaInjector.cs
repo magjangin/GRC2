@@ -16,6 +16,10 @@ namespace GRC2.Injectors
         private const int MaxAttemptCount = 5;
         private const int MaxEmptySearchCount = 10;
         private const float PlayStartVerifyDelaySeconds = 0.5f;
+        private const float BasePrepareTimeoutSeconds = 5f;
+        private const float MaxPrepareTimeoutSeconds = 60f;
+        private const double BytesPerMb = 1024.0 * 1024.0;
+        private const double MbPerExtraSecond = 100.0;
 
         private static bool _bgaInjected = false;
         private static int _bgaAttemptCount = 0;
@@ -179,6 +183,14 @@ namespace GRC2.Injectors
             }
         }
 
+        internal static float CalcPrepareTimeoutSeconds(long fileSizeBytes)
+        {
+            if (fileSizeBytes <= 0)
+                return BasePrepareTimeoutSeconds;
+            double fileSizeMB = fileSizeBytes / BytesPerMb;
+            return Math.Min(BasePrepareTimeoutSeconds + (float)(fileSizeMB / MbPerExtraSecond), MaxPrepareTimeoutSeconds);
+        }
+
         private static IEnumerator WaitForPlayersPreparedCoroutine(
             List<VideoPlayer> activeVideoPlayers,
             long fileSizeBytes,
@@ -186,12 +198,7 @@ namespace GRC2.Injectors
         {
             // 기본 5초 + 파일 크기당 추가 시간 (100MB당 1초, 최대 60초).
             // 프레임이 아니라 실제 시간으로 셉니다. 프레임으로 세면 144Hz 화면에서 2.4배 짧아집니다(F3).
-            float maxWaitSeconds = 5f;
-            if (fileSizeBytes > 0)
-            {
-                var fileSizeMB = fileSizeBytes / (1024.0 * 1024.0);
-                maxWaitSeconds = Math.Min(5f + (float)(fileSizeMB / 100.0), 60f);
-            }
+            float maxWaitSeconds = CalcPrepareTimeoutSeconds(fileSizeBytes);
 
             float waitStart = Time.realtimeSinceStartup;
             float nextLogAt = waitStart + 1f;
