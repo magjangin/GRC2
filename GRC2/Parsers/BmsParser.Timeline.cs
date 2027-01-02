@@ -154,12 +154,12 @@ namespace GRC2.Parsers
 
             foreach (var line in lines)
             {
-                if (string.IsNullOrWhiteSpace(line))
-                    continue;
-                var trimmed = line.TrimStart();
-                if (trimmed.Length < 7 || trimmed[0] != '#' || trimmed[4] != '0' || trimmed[5] != '2' || trimmed[6] != ':')
+                int start = FindFirstNonWhitespace(line);
+                if (start < 0 || line.Length - start < 7 ||
+                    line[start] != '#' || line[start + 4] != '0' || line[start + 5] != '2' || line[start + 6] != ':')
                     continue;
 
+                var trimmed = start == 0 ? line : line.Substring(start);
                 if (TryReadMeasureHeader(trimmed, out int measure, out int channel))
                 {
                     if (channel == 0x02)
