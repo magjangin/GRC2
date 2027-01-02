@@ -50,7 +50,16 @@ namespace GRC2.Injectors
 
             // 지속적인 동기화 모니터링 시작
             _isSyncing = true;
-            _syncCoroutine = MelonCoroutines.Start(SyncCoroutine());
+            try
+            {
+                _syncCoroutine = MelonCoroutines.Start(SyncCoroutine());
+            }
+            catch (Exception ex)
+            {
+                CleanupSyncCoroutineState();
+                ModLog.Warning($"[BGAPlayerHook] BGA-BGM 동기화 코루틴 시작 실패: {ex.Message}", ex);
+                return;
+            }
 
             MelonLogger.Msg($"[BGAPlayerHook] BGA-BGM 동기화 시작: {_videoPlayers.Length}개 VideoPlayer");
         }

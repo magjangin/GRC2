@@ -289,21 +289,12 @@ namespace GRC2.Harmony
             ClipCache[path] = clip;
             ClipCacheWriteTimeUtc[path] = PathHelper.GetLastWriteTimeUtcOrMin(path);
             string evictedPath = CacheOrder.Touch(path);
-            if (evictedPath == null)
+            if (evictedPath == null || string.Equals(evictedPath, path, StringComparison.OrdinalIgnoreCase))
             {
                 return clip;
             }
 
-            ClipCacheWriteTimeUtc.Remove(evictedPath);
-            if (ClipCache.TryGetValue(evictedPath, out AudioClip evictedClip))
-            {
-                ClipCache.Remove(evictedPath);
-                if (evictedClip != null && evictedClip != clip)
-                {
-                    DestroyClipSafely(evictedClip);
-                }
-            }
-
+            EvictCachedClip(evictedPath);
             return clip;
         }
 
