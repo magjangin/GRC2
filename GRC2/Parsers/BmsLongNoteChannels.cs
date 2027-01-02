@@ -37,23 +37,33 @@ namespace GRC2.Parsers
 
             foreach (var line in lines)
             {
-                if (string.IsNullOrEmpty(line))
-                    continue;
-                int start = 0;
-                while (start < line.Length && char.IsWhiteSpace(line[start]))
-                    start++;
-                if (line.Length - start < 8 || line[start] != '#')
-                    continue;
-                if (string.Compare(line, start, "#LNTYPE", 0, 7, StringComparison.OrdinalIgnoreCase) != 0)
-                    continue;
-                char next = line[start + 7];
-                if (!char.IsWhiteSpace(next) && next != ':')
-                    continue;
-                var value = line.Substring(start + 8).Trim().TrimStart(':').Trim();
-                return int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int lnType) && lnType > 0 ? lnType : 1;
+                if (TryReadLnType(line, out int lnType))
+                    return lnType;
             }
 
             return 1;
+        }
+
+        internal static bool TryReadLnType(string line, out int lnType)
+        {
+            lnType = 1;
+            if (string.IsNullOrEmpty(line))
+                return false;
+
+            int start = 0;
+            while (start < line.Length && char.IsWhiteSpace(line[start]))
+                start++;
+            if (line.Length - start < 8 || line[start] != '#')
+                return false;
+            if (string.Compare(line, start, "#LNTYPE", 0, 7, StringComparison.OrdinalIgnoreCase) != 0)
+                return false;
+            char next = line[start + 7];
+            if (!char.IsWhiteSpace(next) && next != ':')
+                return false;
+
+            var value = line.Substring(start + 8).Trim().TrimStart(':').Trim();
+            lnType = int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int parsed) && parsed > 0 ? parsed : 1;
+            return true;
         }
 
         /// <summary>롱노트 채널 칸을 모아 짝지은 뒤 게임 노트로 바꿉니다.</summary>
@@ -138,22 +148,7 @@ namespace GRC2.Parsers
                 int i = 0;
                 for (; i + 1 < cells.Count; i += 2)
                 {
-                    var start = cells[i];
-                    var end = cells[i + 1];
-                    bool fairy = IsFairyStart(start.Value) && IsFairyEnd(end.Value);
-
-                    NoteDirection? startDirection = null;
-                    NoteDirection? endDirection = null;
-                    NoteType startType = NoteType.Hold;
-                    NoteType endType = NoteType.HoldEnd;
-                    if (fairy)
-                    {
-                        startType = BmsNoteDataParser.GetNoteType(start.Value, out startDirection);
-                        endType = BmsNoteDataParser.GetNoteType(end.Value, out endDirection);
-                    }
-
-                    notes.Add(CreateNote(laneChannel, lane, isLeft, start.Tick, startType, startDirection, baseBpm));
-                    notes.Add(CreateNote(laneChannel, lane, isLeft, end.Tick, endType, endDirection, baseBpm));
+                    AddLongNotePair(notes, laneChannel, lane, isLeft, cells[i], cells[i + 1], baseBpm);
                     pairs++;
                 }
 
@@ -162,6 +157,30 @@ namespace GRC2.Parsers
                     notes.Add(CreateNote(laneChannel, lane, isLeft, cells[i].Tick, NoteType.Touch, null, baseBpm));
                     unpairedStarts++;
                 }
+            }
+
+            private static void AddLongNotePair(
+                List<BmsNote> notes,
+                int laneChannel,
+                int lane,
+                bool isLeft,
+                Cell start,
+                Cell end,
+                float baseBpm)
+            {
+                bool fairy = IsFairyStart(start.Value) && IsFairyEnd(end.Value);
+                NoteDirection? startDirection = null;
+                NoteDirection? endDirection = null;
+                NoteType startType = NoteType.Hold;
+                NoteType endType = NoteType.HoldEnd;
+                if (fairy)
+                {
+                    startType = BmsNoteDataParser.GetNoteType(start.Value, out startDirection);
+                    endType = BmsNoteDataParser.GetNoteType(end.Value, out endDirection);
+                }
+
+                notes.Add(CreateNote(laneChannel, lane, isLeft, start.Tick, startType, startDirection, baseBpm));
+                notes.Add(CreateNote(laneChannel, lane, isLeft, end.Tick, endType, endDirection, baseBpm));
             }
 
             private static bool IsFairyStart(int value) => value >= 0x11 && value <= 0x18;
