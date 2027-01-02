@@ -233,7 +233,7 @@ namespace GRC2.Parsers
                    !float.IsInfinity(parsed) && !float.IsNaN(parsed);
         }
 
-        private static readonly char[] IndexSeparators = { ' ', '\t', ':' };
+        private static readonly char[] IndexSeparators = { ' ', '\t', '\u3000', '\u00A0', ':' };
 
         private static bool IsDisplayBpmKey(string key) =>
             key != null && IsDisplayBpmKey(key, 0, key.Length);

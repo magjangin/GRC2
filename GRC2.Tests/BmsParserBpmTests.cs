@@ -19,6 +19,14 @@ namespace GRC2.Tests
         }
 
         [Theory]
+        [InlineData('\u3000')]
+        [InlineData('\u00A0')]
+        public void DetectIndexWidth_ReadsDefinitionsSeparatedByFullWidthBlanks(char blank)
+        {
+            Assert.Equal(3, BmsParser.DetectIndexWidth(new[] { $"#BPM001{blank}160" }, "#BPM"));
+        }
+
+        [Theory]
         [InlineData("")]
         [InlineData(".")]
         [InlineData("1.2.3")]   // 정규식 [0-9.]+는 통과시키지만 숫자가 아님
