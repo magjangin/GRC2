@@ -275,15 +275,15 @@ namespace GRC2.Core
         }
 
         /// <summary>
-        /// 검증 빌드에서 Harmony가 패치하는 게임 메서드 수(42차 감사, R27). <c>AuditRound42Tests</c>가 모드의 실제 패치 대상 수와,
-        /// <c>AuditRound31Tests</c>가 인수인계 문서의 "패치된 게임 메서드 n개"와 맞춥니다. 훅을 넣거나 빼면 이 값도 고칩니다.
+        /// 검증 빌드에서 Harmony가 패치하는 게임 메서드 수(42차 감사, R27). <c>CompatibilityReportFileTests</c>가 모드의 실제 패치 대상 수와,
+        /// <c>DocsHookMapTests</c>가 인수인계 문서의 "패치된 게임 메서드 n개"와 맞춥니다. 훅을 넣거나 빼면 이 값도 고칩니다.
         /// 시작할 때 실제 수가 이보다 적으면 <c>TargetMethods</c>가 대상을 조용히 놓쳤거나 훅이 빠진 것이라 문제로 셉니다.
         /// </summary>
         public const int ExpectedPatchedMethodCount = 47;
 
         /// <summary>
         /// 검증 빌드에서 Harmony가 패치하는 게임 메서드의 <c>형식.메서드</c> 이름(서수 정렬, 52차 감사, R29). 길이는 <see cref="ExpectedPatchedMethodCount"/>와 같고
-        /// <c>AuditRound52Tests</c>가 모드의 실제 패치 대상과 맞춥니다. 예전 시작 점검은 "47개보다 n개 적다"만 알려, 게임 업데이트 뒤 어느 훅이 빠졌는지
+        /// <c>HookMissingByNameTests</c>가 모드의 실제 패치 대상과 맞춥니다. 예전 시작 점검은 "47개보다 n개 적다"만 알려, 게임 업데이트 뒤 어느 훅이 빠졌는지
         /// 로그 수천 줄에서 찾아야 했습니다. 이제 빠진 이름을 보고서 문제 줄에 바로 적습니다. 훅을 넣거나 빼면 이 목록과 개수를 같이 고칩니다.
         /// </summary>
         internal static readonly string[] ExpectedPatchedMethods =

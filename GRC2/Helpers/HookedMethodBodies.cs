@@ -6,7 +6,7 @@ namespace GRC2.Helpers
     /// <summary>
     /// 검증 빌드에서 훅 대상 메서드의 본문 지문(<see cref="MethodFingerprint"/>, 2026-12-12, 111차 감사, 알려진_문제 R47).
     /// 게임이 업데이트되면 시작 점검이 이 표와 비교해 "훅은 걸렸지만 내용이 바뀐 메서드"를 이름으로 알립니다.
-    /// 새 빌드를 검증했거나 훅을 넣고 빼면 <c>AuditRound111Tests.Tested_MatchesTheGame</c>이 새 표를 출력합니다. 내용이 바뀐 메서드는 디컴파일본을
+    /// 새 빌드를 검증했거나 훅을 넣고 빼면 <c>HookBodyFingerprintsTests.Tested_MatchesTheGame</c>이 새 표를 출력합니다. 내용이 바뀐 메서드는 디컴파일본을
     /// 읽고 훅의 전제가 그대로인지 확인한 다음에 값을 바꾸세요.
     /// </summary>
     internal static class HookedMethodBodies

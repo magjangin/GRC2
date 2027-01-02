@@ -149,4 +149,4 @@ dotnet test GRC2.Tests\GRC2.Tests.csproj --no-restore --configuration Debug
 
 주의: Harmony의 `PatchAll()`은 쓰지 않습니다. 첫 실패에서 멈춰 뒤의 훅이 빠지고(H4), 실패 뒤 되돌리는 `UnpatchSelf()`가 같은 메서드에서
 다시 던져 모드 시작이 멈출 수 있습니다(v0.9.88까지, [알려진_문제.md](../maintenance/알려진_문제.md) R46). 클래스마다 따로 적용하고 실패한 클래스 이름을
-`Error` 로그와 호환성 보고서에 남깁니다. 실패하는 경우는 가상 업데이트 시험(`AuditRound104Tests`, `AuditRound110Tests`)이 게임의 Mono에서 확인합니다.
+`Error` 로그와 호환성 보고서에 남깁니다. 실패하는 경우는 가상 업데이트 시험(`VirtualUpdateOverloadsTests`, `VirtualUpdateFieldsTests`)이 게임의 Mono에서 확인합니다.

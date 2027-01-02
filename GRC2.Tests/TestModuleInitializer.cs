@@ -17,7 +17,7 @@ namespace GRC2.Tests
     /// <summary>
     /// 게임 어셈블리 해석기와 MelonLogger 대리자를 테스트 DLL이 처음 쓰일 때 한 번 등록합니다(2026-12-09, 64차 감사, R40).
     /// 예전에는 테스트 클래스마다 정적 생성자에서 <see cref="TestAssemblyResolver.Ensure"/>를 불러야 했습니다. 부르지 않은 클래스 25개는
-    /// 다른 클래스가 먼저 등록해 줄 때만 통과했습니다. 그 클래스만 골라 실행하면(<c>--filter</c>) <c>AuditRound16Tests</c> 3개가 실패했습니다.
+    /// 다른 클래스가 먼저 등록해 줄 때만 통과했습니다. 그 클래스만 골라 실행하면(<c>--filter</c>) <c>DocsLinksAndNullGuardsTests</c> 3개가 실패했습니다.
     /// </summary>
     internal static class TestModuleInitializer
     {

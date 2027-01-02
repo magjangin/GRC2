@@ -172,7 +172,7 @@ namespace GRC2.Tests.GameMono
         {
             _assembly.MainModule.Mvid = Guid.NewGuid();
             _assembly.Write(Path.Combine(Folder, "Assembly-CSharp.dll"));
-            ILookup<string, string> report = AuditRound103Tests.RunInGameMono(mode, overrideFolder: Folder);
+            ILookup<string, string> report = GameMonoRunTests.RunInGameMono(mode, overrideFolder: Folder);
             Xunit.Assert.Equal(_assembly.MainModule.Mvid.ToString(), report["game_mvid"].Single()); // 원본이 로드되면 시험이 헛돕니다.
             return report;
         }

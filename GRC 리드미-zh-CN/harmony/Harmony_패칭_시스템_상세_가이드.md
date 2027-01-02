@@ -144,4 +144,4 @@ dotnet test GRC2.Tests\GRC2.Tests.csproj --no-restore --configuration Debug
 当游戏更新导致类型或方法变动时，会表现为编译错误或启动时的
 `패치 클래스 적용 실패`（或 `적용 안 함`）日志。
 
-注意：不要使用 Harmony 的 `PatchAll()`。它会在首次失败时停下导致后续 Hook 漏掉（H4），且失败后用于回滚的 `UnpatchSelf()` 可能在同一方法上再次抛出异常而使模组启动卡死（截至 v0.9.88，[알려진_문제.md](../maintenance/알려진_문제.md) R46）。应逐类应用，并将失败的类名记入 `Error` 日志与兼容性报告。失败情形由模拟更新测试（`AuditRound104Tests`、`AuditRound110Tests`）在游戏 Mono 上验证。
+注意：不要使用 Harmony 的 `PatchAll()`。它会在首次失败时停下导致后续 Hook 漏掉（H4），且失败后用于回滚的 `UnpatchSelf()` 可能在同一方法上再次抛出异常而使模组启动卡死（截至 v0.9.88，[알려진_문제.md](../maintenance/알려진_문제.md) R46）。应逐类应用，并将失败的类名记入 `Error` 日志与兼容性报告。失败情形由模拟更新测试（`VirtualUpdateOverloadsTests`、`VirtualUpdateFieldsTests`）在游戏 Mono 上验证。

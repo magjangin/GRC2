@@ -8,7 +8,7 @@
 每个 Hook 都应有明确的所有者、目的以及移除条件。
 
 所有被打补丁的游戏方法都必须在本文件中以 `<Type>.<Method>` 形式列出（前面可带命名空间或外层类型名；`*` 可匹配名称的一部分，例如 `MusicData.get*Text`）。
-`AuditRound31Tests`（R23，2026-12-06）会将本文件与模组的补丁类（包括 `TargetMethod(s)`）逐一比对，因此新增 Hook 若未在此记录会导致测试失败，且数量必须与 `docs/handover/session-notes.md` 中的 `` `패치된 게임 메서드 n개` `` 一致。
+`DocsHookMapTests`（R23，2026-12-06）会将本文件与模组的补丁类（包括 `TargetMethod(s)`）逐一比对，因此新增 Hook 若未在此记录会导致测试失败，且数量必须与 `docs/handover/session-notes.md` 中的 `` `패치된 게임 메서드 n개` `` 一致。
 
 ## 入口点
 
@@ -514,7 +514,7 @@ MusicID 分配（2026-11-18）：`CustomMusicIdRegistry.Allocate` 纯粹在内�
 - **v0.8.7（第 18 轮）：** `BgmBgaInjector.StartInjection` 总是停止先前的注入并重置插图缓存；`BgaInjector` 新增 `MaxEmptySearchCount = 10` 耗尽判定；`BgaBgmSyncManager` 容忍延迟的 `AudioSource`、持有已准备的 `VideoPlayer` 实例并在播放器销毁时自我清理；`BgmLoader` 拒绝零长度/零采样片段；`BgmFinishTimePolicy` 保持钳制后的 `endSample`；`BgmGameEndMonitor` 在 `BgmInjector.IsExhausted` 时退出等待循环并重算 `lastNoteTime`；`CustomAssetManager` / `ArtworkUpdater` / `PlaySceneArtworkInjector` 按世代/场景取消过期请求；`TextMarquee` 保留既有的 `RectMask2D`；`AlbumManager` 隔离根键 `":root"` 并裁剪末尾分隔符；`GameHud.Reset()` 在重试间清空判定条状态。
 - **v0.8.8（第 19 轮）：** `BmsParser` 将 `WavKeyRegex` 限定为十六进制（`[0-9A-Fa-f]{2,3}`）、用原子组防止 `#BPM :` / 空文件头回溯、防护 `240f / bpm` 溢出与 `\r` 32KB 文件头边界、并将 `tick <= 0f -> 0f` 规范化；`SongInfoParser` 新增原子组与静态分隔符；`BmsNoteConverter` / `BmsSummaryPrinter` 尊重已链接的 `EndNote` 引用并跳过重复的二遍访问；`HoldNoteProcessor` / `FairyNoteProcessor` 移除闭包/LINQ 分配并防护 `NaN`/`Infinity`。
 - **v0.8.9（第 20 轮）：** `GameCompatibility` 按名称延迟解析契约/MVID 类型（消除单类型单点故障）、拒绝静态/null `FieldContracts`、并统计 `!IsReliable` 扫描；`ModReferenceScanner` 统一 `CountedTokens` 并传播 `BrokenTypes` 调用方；`GameFlowHooks` 将 `PreMusicArtworkImageRef` 移入 `PreMusicStartWindowOpenedPatch` 以隔离 `.cctor`；`SceneDetector` 将早期初始化包入 `try/catch` 并通过 `[MethodImpl(NoInlining)]` 隔离 `TextPatch`/`JudgmentBarPatch`/`NoteSpeedChaosPatch`/`AudioClipPatch` 桥接；`ModLog.VerboseOverride` 改为 `[ThreadStatic]`；扩展了 `GameCompatibilityTests`（动态枚举遍历、`TargetMethod(s)` 参数、`__instance`/`___field`、`CharacterNames`）与 `SourceRulesTests` 规则。
-- **v0.8.10（第 21 轮）：** 加固 `check_game_version.ps1`、`release.ps1`、`build_*.bat`、`test_debug.bat`、`CsSymbolTool`、`cs_outline.py`、`method_length_scan.py` 以及 `AuditRound16Tests` 的 Markdown 链接提取；同步了所有非归档文档。
+- **v0.8.10（第 21 轮）：** 加固 `check_game_version.ps1`、`release.ps1`、`build_*.bat`、`test_debug.bat`、`CsSymbolTool`、`cs_outline.py`、`method_length_scan.py` 以及 `DocsLinksAndNullGuardsTests` 的 Markdown 链接提取；同步了所有非归档文档。
 
 ### 2026-12-02（第 17 轮审计，v0.8.6）
 
