@@ -108,7 +108,7 @@ namespace GRC2.Core
         private static void EnsureCachedArtworkImage()
         {
             int currentSceneHash = UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetHashCode();
-            if (!ArtworkImageFinder.IsCachedImageValid(_cachedArtWorkImage, _lastSceneHash))
+            if (_cachedArtWorkImage == null || _cachedArtWorkImage.gameObject == null || _lastSceneHash != currentSceneHash)
             {
                 _cachedArtWorkImage = ArtworkImageFinder.FindArtworkImage();
                 _lastSceneHash = _cachedArtWorkImage != null ? currentSceneHash : 0;

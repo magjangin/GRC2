@@ -114,7 +114,7 @@ namespace GRC2.Tests
         }
 
         [Fact]
-        public void GameMono_PassesTheWholeTestSuite()
+        public async System.Threading.Tasks.Task GameMono_PassesTheWholeTestSuite()
         {
             // 게임 Mono 여섯 개에 나눠 동시에 돌립니다. 한 개로는 이 시험 하나가 전체 시험 시간을 정했습니다(약 30초).
             const int shares = 6;
@@ -122,8 +122,8 @@ namespace GRC2.Tests
             int expected = GameMonoGuest.DiscoverTests().Count;
             Assert.Equal(expected, modes.Sum(mode => GameMonoGuest.SelectShare(mode).Count)); // 나누면서 빠지거나 겹치는 시험이 없어야 합니다
 
-            var reports = System.Threading.Tasks.Task.WhenAll(modes.Select(mode => System.Threading.Tasks.Task.Factory.StartNew(
-                () => RunInGameMono(mode), System.Threading.Tasks.TaskCreationOptions.LongRunning))).GetAwaiter().GetResult();
+            var reports = await System.Threading.Tasks.Task.WhenAll(modes.Select(mode => System.Threading.Tasks.Task.Factory.StartNew(
+                () => RunInGameMono(mode), System.Threading.Tasks.TaskCreationOptions.LongRunning)));
             string[] failures = reports.SelectMany(report => report["test_fail"]).ToArray();
             Assert.True(failures.Length == 0, string.Join("\n", failures.Take(10)));
             Assert.Equal(expected, reports.Sum(report => int.Parse(report["test_ok"].Single())));

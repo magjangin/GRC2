@@ -130,9 +130,7 @@ namespace GRC2.Harmony
                 if (album == null)
                     return;
 
-                string artistId = album.SongInfo?.Character;
-                if (string.IsNullOrWhiteSpace(artistId))
-                    artistId = album.SongInfo?.Artist;
+                string artistId = AlbumManager.ResolveArtistKey(album);
 
                 soRythmGameMusicDataMap.MusicID previousMusicId = __instance.mCurentMusicId;
                 var firstSong = string.IsNullOrWhiteSpace(artistId)

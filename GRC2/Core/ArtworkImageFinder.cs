@@ -10,13 +10,6 @@ namespace GRC2.Core
     {
         public const string DefaultArtworkObjectName = "ArtWork";
 
-        public static bool IsCachedImageValid(UnityEngine.UI.Image image, int sceneHash)
-        {
-            return image != null &&
-                image.gameObject != null &&
-                UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetHashCode() == sceneHash;
-        }
-
         public static UnityEngine.UI.Image FindArtworkImage(string objectName = DefaultArtworkObjectName)
         {
             if (string.IsNullOrEmpty(objectName))

@@ -149,6 +149,13 @@ namespace GRC2.Core
             ModLog.Verbose($"[AlbumManager] 아티스트 첫 곡 등록: {artistId} (키: {key}) -> MusicID: {musicId}, 제목: '{title}'");
         }
 
+        /// <summary>info.txt의 캐릭터(없으면 아티스트) 값을 돌려줍니다. 앨범이 없으면 null.</summary>
+        internal static string ResolveArtistKey(AlbumInfo album)
+        {
+            string artistId = album?.SongInfo?.Character;
+            return string.IsNullOrWhiteSpace(artistId) ? album?.SongInfo?.Artist : artistId;
+        }
+
         /// <summary>info.txt의 캐릭터·아티스트 표기(별칭·앞뒤 공백·대소문자 무관)로 그 아티스트의 첫 원본 곡을 찾습니다. 없으면 null.</summary>
         public static (MusicID musicId, string title)? GetArtistFirstSong(string artistId)
         {

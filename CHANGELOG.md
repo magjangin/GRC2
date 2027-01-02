@@ -13,6 +13,26 @@
 ### 변경
 - 처음 켤 때 설정 파일 끝에 `SmokeTest=0`이 덧붙습니다. 쓰던 값과 다른 줄은 그대로입니다.
 
+## [0.15.16] - 2027-01-02
+
+안정성 보강과 리팩토링 중심이며 플레이 동작은 그대로입니다.
+
+### 수정
+- `BgaBgmSyncManager.StartSync`에서 코루틴 시작(`MelonCoroutines.Start`)이 예외를 던지면 `_isSyncing`이 영구히 켜져 이후 BGA-BGM 동기화가 막히던 문제를 격리·초기화하도록 수정했습니다.
+
+### 리팩토링
+- `CustomAssetManager`의 스프라이트·텍스처 파괴 중복을 `DestroySpriteAndTexture`로, `CustomBgmPlayer.AddToCache`의 캐시 축출 중복을 `EvictCachedClip`으로 통합했습니다.
+- `GameFlowHooks`·`MusicScrollViewHooks`에 중복된 캐릭터/아티스트 키 선택을 `AlbumManager.ResolveArtistKey`로 통합하고, `InjectSortedAlbums`를 분리했습니다.
+- `PlaySceneArtworkInjector.EnsureCachedArtworkImage`의 중복 `GetActiveScene().GetHashCode()` 호출과 미사용 `ArtworkImageFinder.IsCachedImageValid`를 제거했습니다.
+- `TextMarquee`의 8개 로그 상태 정적 필드를 `MarqueeLogState` 구조체로 묶고, `SongInfoParser`의 중복 `TextFileDecoder.Compose` 제거 및 `ApplyDifficultyListLine` 분리를 적용했습니다.
+- `TextPatch.SetTextPrefix`의 중복 검사/이중 `IndexOf`를 제거하고, `BmsParser.CollectBpmInfo`가 기본 `#BPM` 일치 후 `BpmIndexRegex`를 건너뛰게 했습니다.
+- `ModReferenceScanner.ScanMethod`를 `ValidateMethodSignature`·`ReadAndValidateMethodBody`·`GetGenericContext`로 분리했습니다.
+- `AuditRound103Tests.GameMono_PassesTheWholeTestSuite`를 `async Task`로 전환해 솔루션 내 마지막 컴파일 경고(`xUnit1031`)를 해소했습니다.
+
+### 확인
+- 회귀 테스트 `AuditRound181Tests` 9건 추가, 전체 테스트 1236/1236 통과(게임 Mono 포함), 빌드 경고 0건.
+- `tools\check_songs.ps1` 곡 5개 문제 0건, Python 도구 구문 검사 통과. 인게임 실행은 하지 않았습니다.
+
 ## [0.15.15] - 2027-01-02
 
 리팩토링 중심이며 플레이 동작은 그대로입니다.

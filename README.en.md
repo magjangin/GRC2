@@ -49,7 +49,7 @@ Paths are relative to the game folder (`GUNVOLT RECORDS Cychronicle\`).
 
 - Main mod source: `GRC2/`
 - Tests: `GRC2.Tests/`
-- Currently maintained C# sources excluding `bin/obj`: 100 in `GRC2`, 158 in `GRC2.Tests`
+- Currently maintained C# sources excluding `bin/obj`: 101 in `GRC2`, 159 in `GRC2.Tests`
 - Under SDK-style project rules, `.cs` sources under `GRC2/` and `GRC2.Tests/` are included in compilation automatically.
 - The current hook ownership structure is documented in [`GRC 리드미/maintenance/HOOK_MAP.en.md`](GRC%20리드미-en/maintenance/HOOK_MAP.md).
 
