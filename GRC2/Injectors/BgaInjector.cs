@@ -160,6 +160,10 @@ namespace GRC2.Injectors
             }
         }
 
+        private static bool IsAlive(VideoPlayer vp) => vp != null && vp.gameObject != null;
+
+        private static string SafeName(VideoPlayer vp) => IsAlive(vp) ? vp.gameObject.name : "(destroyed)";
+
         private static void PrepareVideoPlayers(List<VideoPlayer> activeVideoPlayers, string fileUrl)
         {
             foreach (var vp in activeVideoPlayers)
@@ -177,8 +181,7 @@ namespace GRC2.Injectors
                 }
                 catch (Exception ex)
                 {
-                    string name = vp != null && vp.gameObject != null ? vp.gameObject.name : "(destroyed)";
-                    ModLog.Warning($"[BgaInjector] {name} BGA 설정 실패: {ex.Message}", ex);
+                    ModLog.Warning($"[BgaInjector] {SafeName(vp)} BGA 설정 실패: {ex.Message}", ex);
                 }
             }
         }
@@ -237,7 +240,7 @@ namespace GRC2.Injectors
             for (int i = 0; i < players.Count; i++)
             {
                 var vp = players[i];
-                if (vp != null && vp.gameObject != null && !vp.isPrepared)
+                if (IsAlive(vp) && !vp.isPrepared)
                     return false;
             }
             return true;
@@ -249,7 +252,7 @@ namespace GRC2.Injectors
             for (int i = 0; i < players.Count; i++)
             {
                 var vp = players[i];
-                if (vp != null && vp.gameObject != null && vp.isPrepared)
+                if (IsAlive(vp) && vp.isPrepared)
                     count++;
             }
             return count;
@@ -264,7 +267,7 @@ namespace GRC2.Injectors
 
                 try
                 {
-                    string vpName = vp.gameObject != null ? vp.gameObject.name : "(destroyed)";
+                    string vpName = SafeName(vp);
                     if (vp.isPrepared)
                     {
                         ModLog.Verbose($"[BgaInjector] {vpName} 재생 시작");
@@ -289,7 +292,7 @@ namespace GRC2.Injectors
             for (int i = 0; i < activeVideoPlayers.Count; i++)
             {
                 var vp = activeVideoPlayers[i];
-                if (vp != null && vp.gameObject != null && vp.isPlaying)
+                if (IsAlive(vp) && vp.isPlaying)
                 {
                     playingList.Add(vp);
                     ModLog.Verbose($"[BgaInjector] {vp.gameObject.name} 재생 중 ✓");
