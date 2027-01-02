@@ -1,6 +1,6 @@
-"""리듬게임 모드 여덟 곳이 복사해 쓰는 소스가 서로 같은지 대조한다.
+"""리듬게임 모드 아홉 곳이 복사해 쓰는 소스가 서로 같은지 대조한다.
 
-BmsControlFlow.cs(여덟 곳)·HudMotion.cs(다섯 곳)는 namespace만 다르고 내용이 같아야 한다. 한 레포에서만 고치면
+BmsControlFlow.cs(아홉 곳)·HudMotion.cs(다섯 곳)는 namespace만 다르고 내용이 같아야 한다. 한 레포에서만 고치면
 같은 채보가 게임마다 다르게 읽히는데, 레포별 시험으로는 드러나지 않는다. 고친 뒤 이 도구를 한 번 돌린다.
 
     python tools/check_shared_sources.py            # 이 레포의 상위 폴더에서 형제 레포를 찾는다
@@ -16,6 +16,7 @@ from pathlib import Path
 REPOS = {
     "DEFLATE custom chart": "DEFLATE custom chart/Core",
     "GRC2": "GRC2",
+    "KALPA CosmicSymphony-unity-il2cpp": "mod",
     "PLATiNA LAB-unity-il2cpp": "mod",
     "PUMP IT UP RISE-unity-il2cpp": "mod",
     "STARGAZER custom chart": "STARGAZER custom chart/src",
