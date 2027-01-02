@@ -114,14 +114,24 @@ namespace GRC2.Parsers
             /// <summary>마디 줄 하나의 데이터를 세어 더합니다. 노트 종류 표 값(<see cref="IsMappedNoteValue"/>)인 칸만 셉니다.</summary>
             public void AddLine(int channel, string data, int valueWidth = 2)
             {
-                if (string.IsNullOrWhiteSpace(data) || valueWidth <= 0)
+                if (valueWidth <= 0 || !FindTrimmedBounds(data, out int start, out int end))
                     return;
 
+                int trimmedLen = end - start;
+                int fullTokens = trimmedLen / valueWidth;
+                int remainder = trimmedLen % valueWidth;
                 int notes = 0;
-                foreach (int value in ParseNoteValues(data, valueWidth))
+
+                for (int i = 0; i + valueWidth <= trimmedLen; i += valueWidth)
                 {
-                    if (IsMappedNoteValue(value))
+                    if (IsMappedNoteValue(ReadToken(data, start + i, valueWidth, valueWidth, TokenMode.NoteValue)))
                         notes++;
+                }
+
+                if (remainder > 0 &&
+                    IsMappedNoteValue(ReadToken(data, start + fullTokens * valueWidth, remainder, valueWidth, TokenMode.NoteValue)))
+                {
+                    notes++;
                 }
 
                 if (notes == 0)
@@ -282,31 +292,52 @@ namespace GRC2.Parsers
         private static List<int> ParseTokens(string data, int valueWidth, TokenMode mode)
         {
             var values = new List<int>();
-            if (string.IsNullOrWhiteSpace(data) || valueWidth <= 0)
+            if (valueWidth <= 0 || !FindTrimmedBounds(data, out int start, out int end))
                 return values;
 
-            var trimmed = data.Trim();
-            int remainder = trimmed.Length % valueWidth;
-            int fullTokens = trimmed.Length / valueWidth;
+            int trimmedLen = end - start;
+            int remainder = trimmedLen % valueWidth;
+            int fullTokens = trimmedLen / valueWidth;
             int capacity = fullTokens + (remainder > 0 ? 1 : 0);
             if (capacity > 0)
                 values.Capacity = capacity;
 
             // WAV 키 폭에 맞춰 2자리 또는 3자리 단위로 파싱.
             // 읽지 못한 조각은 버리지 않고 0(빈 슬롯)으로 둡니다. 버리면 뒤의 슬롯이 앞으로 밀려 노트 시각이 틀어집니다.
-            for (int i = 0; i + valueWidth <= trimmed.Length; i += valueWidth)
+            for (int i = 0; i + valueWidth <= trimmedLen; i += valueWidth)
             {
-                values.Add(ReadToken(trimmed, i, valueWidth, valueWidth, mode));
+                values.Add(ReadToken(data, start + i, valueWidth, valueWidth, mode));
             }
 
             if (remainder > 0)
             {
                 // 홀수 자릿수/불완전한 마지막 토큰은 0을 패딩해 슬롯 정렬을 유지합니다(P28).
                 // 정상 토큰과 마찬가지로 읽을 수 없는 문자가 섞이면 0(빈 슬롯)으로 처리합니다.
-                values.Add(ReadToken(trimmed, fullTokens * valueWidth, remainder, valueWidth, mode));
+                values.Add(ReadToken(data, start + fullTokens * valueWidth, remainder, valueWidth, mode));
             }
 
             return values;
+        }
+
+        private static bool FindTrimmedBounds(string text, out int start, out int end)
+        {
+            start = 0;
+            end = 0;
+            if (string.IsNullOrEmpty(text))
+                return false;
+
+            int s = 0;
+            int e = text.Length;
+            while (s < e && char.IsWhiteSpace(text[s]))
+                s++;
+            while (e > s && char.IsWhiteSpace(text[e - 1]))
+                e--;
+            if (s >= e)
+                return false;
+
+            start = s;
+            end = e;
+            return true;
         }
 
         private static int ReadToken(string text, int start, int length, int width, TokenMode mode)
