@@ -99,15 +99,52 @@ namespace GRC2.Core
             }
         }
 
+        private readonly struct MarqueeLogState
+        {
+            public readonly string ObjName;
+            public readonly TextOverflowModes Overflow;
+            public readonly HorizontalAlignmentOptions Align;
+            public readonly bool Wrap;
+            public readonly bool AutoSize;
+            public readonly int RoundedWidth;
+            public readonly string AncestorName;
+            public readonly bool HasScrollText;
+
+            public MarqueeLogState(
+                string objName,
+                TextOverflowModes overflow,
+                HorizontalAlignmentOptions align,
+                bool wrap,
+                bool autoSize,
+                int roundedWidth,
+                string ancestorName,
+                bool hasScrollText)
+            {
+                ObjName = objName;
+                Overflow = overflow;
+                Align = align;
+                Wrap = wrap;
+                AutoSize = autoSize;
+                RoundedWidth = roundedWidth;
+                AncestorName = ancestorName;
+                HasScrollText = hasScrollText;
+            }
+
+            public bool Matches(in MarqueeLogState other)
+            {
+                return string.Equals(ObjName, other.ObjName, StringComparison.Ordinal) &&
+                    Overflow == other.Overflow &&
+                    Align == other.Align &&
+                    Wrap == other.Wrap &&
+                    AutoSize == other.AutoSize &&
+                    RoundedWidth == other.RoundedWidth &&
+                    string.Equals(AncestorName, other.AncestorName, StringComparison.Ordinal) &&
+                    HasScrollText == other.HasScrollText;
+            }
+        }
+
         private static bool _hasLoggedMarqueeState;
-        private static string _lastLoggedObjName;
-        private static TextOverflowModes _lastLoggedOverflow;
-        private static HorizontalAlignmentOptions _lastLoggedAlign;
-        private static bool _lastLoggedWrap;
-        private static bool _lastLoggedAutoSize;
-        private static int _lastLoggedWidth;
-        private static string _lastLoggedAncestorName;
-        private static bool _lastLoggedHasScrollText;
+        private static MarqueeLogState _lastLoggedMarqueeState;
 
         private static void LogMarqueeTargetIfChanged(
             string objName,
@@ -123,28 +160,12 @@ namespace GRC2.Core
                 ? int.MinValue
                 : (int)Math.Round(width);
 
-            if (_hasLoggedMarqueeState &&
-                string.Equals(_lastLoggedObjName, objName, StringComparison.Ordinal) &&
-                _lastLoggedOverflow == overflow &&
-                _lastLoggedAlign == align &&
-                _lastLoggedWrap == wrap &&
-                _lastLoggedAutoSize == autoSize &&
-                _lastLoggedWidth == roundedWidth &&
-                string.Equals(_lastLoggedAncestorName, ancestorName, StringComparison.Ordinal) &&
-                _lastLoggedHasScrollText == hasGameScrollText)
-            {
+            var state = new MarqueeLogState(objName, overflow, align, wrap, autoSize, roundedWidth, ancestorName, hasGameScrollText);
+            if (_hasLoggedMarqueeState && _lastLoggedMarqueeState.Matches(in state))
                 return;
-            }
 
             _hasLoggedMarqueeState = true;
-            _lastLoggedObjName = objName;
-            _lastLoggedOverflow = overflow;
-            _lastLoggedAlign = align;
-            _lastLoggedWrap = wrap;
-            _lastLoggedAutoSize = autoSize;
-            _lastLoggedWidth = roundedWidth;
-            _lastLoggedAncestorName = ancestorName;
-            _lastLoggedHasScrollText = hasGameScrollText;
+            _lastLoggedMarqueeState = state;
 
             ModLog.InfoOnChange("text-marquee",
                 $"[제목 스크롤] 대상 {objName}: 넘침 모드 {overflow}, 정렬 {align}, 줄바꿈 {wrap}, " +

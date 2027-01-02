@@ -117,6 +117,18 @@ namespace GRC2.Harmony
             if (ids.Assigned.Count > 0 && _lastMaxAssignedId >= 0)
                 CustomMusicIdRegistry.EnsureSaveSlots(_lastMaxAssignedId);
 
+            int injectedCount = InjectSortedAlbums(cellList, templateData, ids);
+
+            // 곡 선택 씬 한 번에 이 postfix가 4번쯤 불리므로 결과가 달라질 때만 남깁니다.
+            ModLog.InfoOnChange("MusicScrollViewHooks.inject",
+                $"[MusicScrollViewHooks] 커스텀 곡 주입 완료: {injectedCount}개 (총 {cellList.Count}개)");
+        }
+
+        private static int InjectSortedAlbums(
+            List<MusicSelectScrollItemData> cellList,
+            MusicSelectData templateData,
+            CustomMusicIdAllocator.Result ids)
+        {
             var saveDirector = SingletonMonoBehaviour<sSaveDataDirector>.Instance;
             var saveData = saveDirector != null ? saveDirector.getCurrentActiveGameData()?.playerMusicData : null;
 
@@ -137,9 +149,7 @@ namespace GRC2.Harmony
                 }
             }
 
-            // 곡 선택 씬 한 번에 이 postfix가 4번쯤 불리므로 결과가 달라질 때만 남깁니다.
-            ModLog.InfoOnChange("MusicScrollViewHooks.inject",
-                $"[MusicScrollViewHooks] 커스텀 곡 주입 완료: {injectedCount}개 (총 {cellList.Count}개)");
+            return injectedCount;
         }
 
         private static void RemoveInjectedItems(List<MusicSelectScrollItemData> cellList)
@@ -234,9 +244,7 @@ namespace GRC2.Harmony
             MusicID templateMusicId = templateData.musicID;
             string templateTitle = templateData.songTitle;
 
-            string artistId = album.SongInfo?.Character;
-            if (string.IsNullOrWhiteSpace(artistId))
-                artistId = album.SongInfo?.Artist;
+            string artistId = AlbumManager.ResolveArtistKey(album);
 
             var artistSong = AlbumManager.GetArtistFirstSong(artistId);
             if (artistSong != null)
