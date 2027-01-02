@@ -26,7 +26,7 @@ namespace GRC2.Core
     {
         private const string TestSongFolder = "000 playtest";
         private const float Lean = 0.02f, SampleRate = 48000f, StallMs = 40f;
-        private const float TickSeconds = 0.25f, SettleSeconds = 4f, ResultSeconds = 3f, ScreenTimeoutSeconds = 120f;
+        private const float TickSeconds = 0.25f, SettleSeconds = 4f, ResultSeconds = 3f, ScreenTimeoutSeconds = 120f, PlayTimeoutSeconds = 900f;
         /// <summary>20ms쯤 빗나가게 치므로 PERFECT(0)·GREAT(1)까지 정상입니다.</summary>
         private const int WorstNormalJudge = 1;
 
@@ -97,7 +97,8 @@ namespace GRC2.Core
             if (_step == Step.Playing && _play == null)
                 FindPlay();
 
-            if (stayed > ScreenTimeoutSeconds && !(_step == Step.Playing && _scene == GameSceneNames.FairyMode))
+            // 플레이 중에는 영상·컷신 씬이 겹쳐 로드돼 _scene이 플레이 씬 이름이 아닙니다. 노트 관리자가 살아 있으면 연주 중입니다.
+            if (stayed > (_step == Step.Playing && _play != null ? PlayTimeoutSeconds : ScreenTimeoutSeconds))
                 Finish(false, $"{_step} 단계에서 '{_scene}' 화면을 벗어나지 못함");
             else if (stayed <= (_step == Step.Playing ? ResultSeconds : SettleSeconds))
                 return;
