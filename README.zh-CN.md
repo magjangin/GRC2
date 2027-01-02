@@ -61,7 +61,7 @@ GRC2 是一个 MelonLoader/Harmony 模组项目，用于向 GUNVOLT RECORDS Cych
 dotnet test GRC2.sln --logger "console;verbosity=normal"
 ```
 
-或者运行 `test_debug.bat`，或如下直接指定测试项目（以 2027-01-02 v0.15.15 为准，包含基于真实谱面·曲目文件夹的黄金测试）。安装的游戏是否与验证构建一致，可通过 `tools\check_game_version.ps1` 在不启动游戏的情况下确认。
+或者运行 `test_debug.bat`，或如下直接指定测试项目（以 2027-01-02 v0.15.16 为准，包含基于真实谱面·曲目文件夹的黄金测试）。安装的游戏是否与验证构建一致，可通过 `tools\check_game_version.ps1` 在不启动游戏的情况下确认。
 
 ```powershell
 dotnet test GRC2.Tests\GRC2.Tests.csproj --no-restore --logger "console;verbosity=normal"

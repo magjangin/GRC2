@@ -61,7 +61,7 @@ You can run the tests for the whole solution or for a specific test project.
 dotnet test GRC2.sln --logger "console;verbosity=normal"
 ```
 
-Alternatively, run `test_debug.bat` or specify the test project directly as below (as of v0.15.15 on 2027-01-02, including golden tests on real chart and song folders). Use `tools\check_game_version.ps1` to check, without starting the game, whether the installed game matches the verified build.
+Alternatively, run `test_debug.bat` or specify the test project directly as below (as of v0.15.16 on 2027-01-02, including golden tests on real chart and song folders). Use `tools\check_game_version.ps1` to check, without starting the game, whether the installed game matches the verified build.
 
 ```powershell
 dotnet test GRC2.Tests\GRC2.Tests.csproj --no-restore --logger "console;verbosity=normal"
