@@ -25,7 +25,7 @@ namespace GRC2.Core
     public static class SmokeTest
     {
         private const string TestSongFolder = "000 playtest";
-        private const float Lean = 0.02f, SampleRate = 48000f, StallMs = 40f;
+        private const float Lean = 0.02f, SampleRate = 48000f, StallMs = 40f, LatePressWindowSeconds = 0.1f;
         private const float TickSeconds = 0.25f, SettleSeconds = 4f, ResultSeconds = 3f, ScreenTimeoutSeconds = 120f, PlayTimeoutSeconds = 900f;
         /// <summary>20ms쯤 빗나가게 치므로 PERFECT(0)·GREAT(1)까지 정상입니다.</summary>
         private const int WorstNormalJudge = 1;
@@ -98,19 +98,31 @@ namespace GRC2.Core
                 FindPlay();
 
             // 플레이 중에는 영상·컷신 씬이 겹쳐 로드돼 _scene이 플레이 씬 이름이 아닙니다. 노트 관리자가 살아 있으면 연주 중입니다.
-            if (stayed > (_step == Step.Playing && _play != null ? PlayTimeoutSeconds : ScreenTimeoutSeconds))
+            if (stayed > CalcTimeoutSeconds(_step == Step.Playing && _play != null))
                 Finish(false, $"{_step} 단계에서 '{_scene}' 화면을 벗어나지 못함");
             else if (stayed <= (_step == Step.Playing ? ResultSeconds : SettleSeconds))
                 return;
             else if (_step == Step.Title && _scene == GameSceneNames.Title)
             {
+                var title = UnityEngine.Object.FindObjectOfType<cTitleSceneManageObject>();
+                if (title == null)
+                {
+                    Finish(false, "타이틀 씬 관리자(cTitleSceneManageObject)를 찾지 못함");
+                    return;
+                }
                 _nextTick = now + 2f;
-                Traverse.Create(UnityEngine.Object.FindObjectOfType<cTitleSceneManageObject>()).Method("onAnyButton").GetValue();
+                Traverse.Create(title).Method("onAnyButton").GetValue();
             }
             else if (_step == Step.Title && GameSceneNames.IsMainMenu(_scene))
             {
+                var mainMenu = UnityEngine.Object.FindObjectOfType<cMainMenuUIUpdater>();
+                if (mainMenu == null)
+                {
+                    Finish(false, "메인 메뉴 UI(cMainMenuUIUpdater)를 찾지 못함");
+                    return;
+                }
                 _step = Step.MusicSelect;
-                UnityEngine.Object.FindObjectOfType<cMainMenuUIUpdater>().gui_changeScene_LiveMode();
+                mainMenu.gui_changeScene_LiveMode();
             }
             else if (_step == Step.MusicSelect && GameSceneNames.IsMusicSelect(_scene))
             {
@@ -118,14 +130,26 @@ namespace GRC2.Core
             }
             else if (_step == Step.Confirm)
             {
+                var selectUi = UnityEngine.Object.FindObjectOfType<cMusicSelectSceneUIUpdater>();
+                if (selectUi == null)
+                {
+                    Finish(false, "곡 선택 UI(cMusicSelectSceneUIUpdater)를 찾지 못함");
+                    return;
+                }
                 // 시작 확인 창을 거쳐야 모드가 커스텀 곡의 MusicID를 게임에 있는 곡으로 바꿔 끼웁니다.
                 MoveTo(Step.Start);
-                UnityEngine.Object.FindObjectOfType<cMusicSelectSceneUIUpdater>().gui_OnPushdStartGame();
+                selectUi.gui_OnPushdStartGame();
             }
             else if (_step == Step.Start)
             {
+                var selectUi = UnityEngine.Object.FindObjectOfType<cMusicSelectSceneUIUpdater>();
+                if (selectUi == null)
+                {
+                    Finish(false, "곡 선택 UI(cMusicSelectSceneUIUpdater)를 찾지 못함");
+                    return;
+                }
                 MoveTo(Step.Playing);
-                Traverse.Create(UnityEngine.Object.FindObjectOfType<cMusicSelectSceneUIUpdater>()).Method("startRythmGame").GetValue();
+                Traverse.Create(selectUi).Method("startRythmGame").GetValue();
             }
             else if (_step == Step.Playing && _scene == GameSceneNames.Result)
             {
@@ -165,9 +189,15 @@ namespace GRC2.Core
             }
 
             _song = Path.GetFileName(album.AlbumFolderPath);
+            var selectUi = UnityEngine.Object.FindObjectOfType<cMusicSelectSceneUIUpdater>();
+            if (selectUi == null)
+            {
+                Finish(false, "곡 선택 UI(cMusicSelectSceneUIUpdater)를 찾지 못함");
+                return;
+            }
             CustomKeySettings.ApplySmokeTestValues(_usesAutoPlay);
             MoveTo(Step.Confirm);
-            UnityEngine.Object.FindObjectOfType<cMusicSelectSceneUIUpdater>().noticeChangedMusic(AlbumManager.GetMusicIDByAlbum(album).Value);
+            selectUi.noticeChangedMusic(AlbumManager.GetMusicIDByAlbum(album).Value);
         }
 
         private static void FindPlay()
@@ -192,9 +222,9 @@ namespace GRC2.Core
                     if (note != null && note.noteCreateData != null)
                         last = Math.Max(last, note.noteCreateData.perfectSample);
                 }
-                if (last == 0)
+                _middle = CalcMiddleSample(last);
+                if (_middle < 0f)
                     return;
-                _middle = last / 2f;
             }
 
             int now = _play.getCurrentJudgeSample();
@@ -205,13 +235,32 @@ namespace GRC2.Core
             {
                 if (note == null || note.isJudged || note.isRemoved || note.noteCreateData == null || note.noteCreateData.noteTypeID != NoteTypeId.Touch)
                     continue;
-                float at = note.noteCreateData.perfectSample, lean = (at < _middle ? Lean : -Lean) * SampleRate;
-                if (now < at + lean || now > at + 0.1f * SampleRate)
+                float at = note.noteCreateData.perfectSample;
+                if (!ShouldPressTouchNote(now, at, _middle, SampleRate, Lean, LatePressWindowSeconds))
                     continue;
                 _press = string.Format(CultureInfo.InvariantCulture, "{0:F1} {1:F1}", (now - at) * 1000f / SampleRate, frame);
                 Traverse.Create(_play).Method("commonControllerTouchInputStart", note.noteCreateData.laneLeftRightID, 0).GetValue();
                 _press = "NaN NaN";
             }
+        }
+
+        internal static float CalcTimeoutSeconds(bool hasActivePlay) =>
+            hasActivePlay ? PlayTimeoutSeconds : ScreenTimeoutSeconds;
+
+        internal static float CalcMiddleSample(int lastSample) =>
+            lastSample > 0 ? lastSample / 2f : -1f;
+
+        /// <summary>앞 절반은 늦게(+lean), 뒤 절반은 빠르게(-lean) 쳐서 판정바 양쪽을 확인합니다.</summary>
+        internal static bool ShouldPressTouchNote(
+            int nowSample,
+            float noteSample,
+            float middleSample,
+            float sampleRate,
+            float leanSeconds,
+            float lateWindowSeconds)
+        {
+            float lean = (noteSample < middleSample ? leanSeconds : -leanSeconds) * sampleRate;
+            return nowSample >= noteSample + lean && nowSample <= noteSample + lateWindowSeconds * sampleRate;
         }
 
         /// <summary>
