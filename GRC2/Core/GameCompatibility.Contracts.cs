@@ -183,11 +183,13 @@ namespace GRC2.Core
         /// <summary>계약 표의 타입 표기를 실제 타입으로. 게임 업데이트로 사라진 타입은 null입니다.</summary>
         private static Type ResolveContractType(Assembly gameAsm, string typeName)
         {
+            if (string.IsNullOrEmpty(typeName))
+                return null;
             if (BuiltInContractTypes.TryGetValue(typeName, out Type builtIn))
                 return builtIn;
             if (typeName.EndsWith("[]", StringComparison.Ordinal))
                 return ResolveContractType(gameAsm, typeName.Substring(0, typeName.Length - 2))?.MakeArrayType();
-            if (typeName.StartsWith("List<", StringComparison.Ordinal))
+            if (typeName.StartsWith("List<", StringComparison.Ordinal) && typeName.EndsWith(">", StringComparison.Ordinal) && typeName.Length > 6)
             {
                 Type item = ResolveContractType(gameAsm, typeName.Substring(5, typeName.Length - 6));
                 return item == null ? null : typeof(List<>).MakeGenericType(item);
@@ -200,9 +202,11 @@ namespace GRC2.Core
         /// <summary>타입을 찾지 못했을 때 보고서에 쓸 짧은 이름(<c>Type.Name</c>과 같은 모양).</summary>
         private static string ContractTypeLabel(string typeName)
         {
+            if (string.IsNullOrEmpty(typeName))
+                return "(없음)";
             if (typeName.EndsWith("[]", StringComparison.Ordinal))
                 return ContractTypeLabel(typeName.Substring(0, typeName.Length - 2)) + "[]";
-            if (typeName.StartsWith("List<", StringComparison.Ordinal))
+            if (typeName.StartsWith("List<", StringComparison.Ordinal) && typeName.EndsWith(">", StringComparison.Ordinal) && typeName.Length > 6)
                 return "List`1";
             return BuiltInContractTypes.TryGetValue(typeName, out Type builtIn)
                 ? builtIn.Name

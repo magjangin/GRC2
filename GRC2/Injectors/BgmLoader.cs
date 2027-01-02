@@ -203,8 +203,7 @@ namespace GRC2.Injectors
                 return false;
             }
 
-            if (audioClip.samples <= 0 || audioClip.length <= 0f ||
-                float.IsNaN(audioClip.length) || float.IsInfinity(audioClip.length))
+            if (!IsValidAudioMetrics(audioClip.samples, audioClip.length))
             {
                 UnityEngine.Object.Destroy(audioClip);
                 audioClip = null;
@@ -265,6 +264,11 @@ namespace GRC2.Injectors
                 ModLog.Warning($"[BgmLoader] 파일 크기 확인 실패: {ex.Message}", ex);
                 return 0;
             }
+        }
+
+        internal static bool IsValidAudioMetrics(int samples, float lengthSeconds)
+        {
+            return samples > 0 && lengthSeconds > 0f && !float.IsNaN(lengthSeconds) && !float.IsInfinity(lengthSeconds);
         }
 
         internal static float CalcTimeoutSeconds(long fileSizeBytes)
