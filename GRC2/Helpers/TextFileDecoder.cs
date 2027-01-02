@@ -8,7 +8,7 @@ namespace GRC2.Helpers
     /// <summary>
     /// 곡 정보 txt·BMS·설정 파일을 읽습니다. 순서: BOM(UTF-8/UTF-16) → 올바른 UTF-8 → CP949(한국어 ANSI)와 Shift-JIS 중 자연스러운 쪽(2026-12-12, 105차 감사, G2).
     ///
-    /// 게임의 Mono에는 <c>I18N.CJK.dll</c>이 없어 <c>Encoding.GetEncoding(949)</c>·<c>(932)</c>가 예외입니다(<c>AuditRound103Tests</c>가 게임 Mono에서 확인).
+    /// 게임의 Mono에는 <c>I18N.CJK.dll</c>이 없어 <c>Encoding.GetEncoding(949)</c>·<c>(932)</c>가 예외입니다(<c>GameMonoRunTests</c>가 게임 Mono에서 확인).
     /// 대신 Windows의 <c>MultiByteToWideChar</c>를 직접 부릅니다. 예전에는 메모장 "ANSI"로 저장한 info.txt의 제목이 � 투성이가 되고 "UTF-8로 다시 저장하세요"만 알렸습니다.
     ///
     /// <c>tools\check_songs.ps1</c>이 이 파일을 그대로 컴파일해(Windows PowerShell의 C# 5) 같은 판정을 씁니다. <b>C# 6 이상 문법과 다른 모드 코드 참조를 넣지 마세요.</b>
@@ -65,7 +65,7 @@ namespace GRC2.Helpers
 
         /// <summary>
         /// 맥에서 만든 글의 자모 분리(NFD)를 합칩니다(NFC). 짝이 안 맞는 서로게이트 같은 잘못된 글자가 있으면 .NET Framework의 <c>Normalize</c>는
-        /// ArgumentException을 던지고 게임의 Mono는 던지지 않습니다(<c>AuditRound103Tests</c>). 두 런타임이 같게 움직이도록 원문을 돌려줍니다.
+        /// ArgumentException을 던지고 게임의 Mono는 던지지 않습니다(<c>GameMonoRunTests</c>). 두 런타임이 같게 움직이도록 원문을 돌려줍니다.
         /// </summary>
         public static string Compose(string text)
         {

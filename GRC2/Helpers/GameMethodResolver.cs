@@ -19,7 +19,7 @@ namespace GRC2.Helpers
 
         /// <summary>
         /// 검증 빌드의 인자 형식 이름(키는 <see cref="GameCompatibility.ExpectedPatchedMethods"/>와 같은 <c>형식.메서드</c>).
-        /// <c>AuditRound104Tests</c>가 실제 게임 DLL과 맞춥니다. 훅을 넣거나 빼면 같이 고칩니다.
+        /// <c>VirtualUpdateOverloadsTests</c>가 실제 게임 DLL과 맞춥니다. 훅을 넣거나 빼면 같이 고칩니다.
         /// </summary>
         internal static readonly IReadOnlyDictionary<string, string> TestedParameters = new Dictionary<string, string>(StringComparer.Ordinal)
         {

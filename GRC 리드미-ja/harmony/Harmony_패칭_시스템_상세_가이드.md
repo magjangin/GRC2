@@ -146,4 +146,4 @@ dotnet test GRC2.Tests\GRC2.Tests.csproj --no-restore --configuration Debug
 
 注意：Harmony の `PatchAll()` は使いません。最初の失敗で止まって後続のフックが抜け落ち（H4）、失敗後に巻き戻す `UnpatchSelf()` が同じメソッドで
 再び例外を投げて MOD 起動が止まることがあります（v0.9.88 まで、[알려진_문제.md](../maintenance/알려진_문제.md) R46）。クラスごとに個別適用し、失敗したクラス名を
-`Error` ログと互換性レポートに残します。失敗ケースは仮想アップデートテスト（`AuditRound104Tests`、`AuditRound110Tests`）がゲームの Mono 上で確認します。
+`Error` ログと互換性レポートに残します。失敗ケースは仮想アップデートテスト（`VirtualUpdateOverloadsTests`、`VirtualUpdateFieldsTests`）がゲームの Mono 上で確認します。

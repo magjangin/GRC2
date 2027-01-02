@@ -245,42 +245,35 @@ namespace GRC2.Processors
             if (start == null || unmatchedEnds == null || unmatchedEnds.Count == 0) return -1;
 
             int bestIdx = -1;
-            BmsNote bestEnd = null;
-            int bestNegOrder = int.MaxValue;
-            float bestAbsDelta = float.MaxValue;
-            float bestTick = float.MaxValue;
-
             for (int i = 0; i < unmatchedEnds.Count; i++)
             {
-                if (usedEnds[i]) continue;
-                var end = unmatchedEnds[i];
-                if (end == null || end.StartNote != null || end.Lane != start.Lane || end.IsLeft != start.IsLeft)
+                if (usedEnds[i] || !CanEnd(start, unmatchedEnds[i], timeTolerance))
                     continue;
-
-                float delta = end.Time - start.Time;
-                if (float.IsNaN(delta) || float.IsInfinity(delta) || delta < -timeTolerance || EndsBeforeStart(start, end))
+                if (preferWindow && unmatchedEnds[i].Time - start.Time > windowSeconds)
                     continue;
-                if (preferWindow && delta > windowSeconds)
-                    continue;
-
-                int negOrder = delta < 0f ? 1 : 0;
-                float absDelta = Math.Abs(delta);
-                bool isBetter = bestEnd == null
-                    || negOrder < bestNegOrder
-                    || (negOrder == bestNegOrder && absDelta < bestAbsDelta)
-                    || (negOrder == bestNegOrder && absDelta == bestAbsDelta && end.Tick < bestTick);
-
-                if (isBetter)
-                {
+                if (bestIdx < 0 || CompareEndCandidates(start, unmatchedEnds[i], unmatchedEnds[bestIdx]) < 0)
                     bestIdx = i;
-                    bestEnd = end;
-                    bestNegOrder = negOrder;
-                    bestAbsDelta = absDelta;
-                    bestTick = end.Tick;
-                }
             }
 
             return bestIdx;
+        }
+
+        /// <summary>아직 짝이 없고, 같은 레인·같은 쪽이며, 시작보다 (허용 오차 넘게) 앞서지 않는 끝인가.</summary>
+        private static bool CanEnd(BmsNote start, BmsNote end, float timeTolerance)
+        {
+            if (end == null || end.StartNote != null || end.Lane != start.Lane || end.IsLeft != start.IsLeft)
+                return false;
+            float delta = end.Time - start.Time;
+            return !float.IsNaN(delta) && !float.IsInfinity(delta) && delta >= -timeTolerance && !EndsBeforeStart(start, end);
+        }
+
+        /// <summary>어느 끝이 더 어울리는가(음수면 a): 시작 뒤에 오는 것 → 시각이 가까운 것 → 앞 칸 순.</summary>
+        private static int CompareEndCandidates(BmsNote start, BmsNote a, BmsNote b)
+        {
+            float deltaA = a.Time - start.Time, deltaB = b.Time - start.Time;
+            int order = (deltaA < 0f).CompareTo(deltaB < 0f);
+            if (order == 0) order = Math.Abs(deltaA).CompareTo(Math.Abs(deltaB));
+            return order != 0 ? order : a.Tick.CompareTo(b.Tick);
         }
 
         private static bool IsWithinPreferredWindow(BmsNote start, BmsNote end, float timeTolerance, float preferredWindow)

@@ -20,8 +20,8 @@
   ```
   - `GamePath` 덮어쓰기는 `-p:GamePath=…` 또는 `$env:GRC2_GAME_PATH`로 지정한다.
 - **게임 Mono 확인(2026-12-12 v0.9.82, R44):** `dotnet test`가 `tools\GameMonoHost`(net8.0)를 같이 빌드해 게임 폴더의 Mono 엔진에서 JIT·Harmony 패치 적용·차트 변환·단위 테스트 전체를 돌린다
-  (`AuditRound103Tests`·`AuditRound104Tests`, 약 20초, 게임을 켜지 않음·소리 없음). 104차부터는 게임 DLL 사본을 고친 "가상 업데이트"로 업데이트 내성도 시험한다(`GRC2_UPDATE_SWEEP=full`이면 참조 전부). 게임이 켜져 있어도 된다. 이것만 돌리려면 `dotnet test "GRC2.Tests\GRC2.Tests.csproj" --filter AuditRound103Tests`.
-- 게임의 Mono에서 시간 재기(P45, 게임을 켜지 않음): `$env:GRC2_PERF="<hwa 폴더>"; dotnet test GRC2.Tests -c Release --filter AuditRound107Tests` → `dist\game-mono-perf.txt`. 병목을 고칠 때는 .NET Framework가 아니라 이 값으로 전후를 비교한다(문자열 비교·정규식 비용이 서로 크게 다르다). 117차부터 정규식 엔진 자체의 첫 준비를 따로 재고(예전에는 "SongInfoParser 준비"에 섞임), 마디 300개·노트 4,800개짜리 큰 차트(`AuditRound107Tests.LargeChart`)를 "차트 2"로 같이 잰다. 곡이 많을 때는 `$env:GRC2_PERF_SONGS="1000"`(폴더 대신 실제 곡 모양의 곡을 그만큼 만들어 잼, 122차)을 쓴다. 결과 첫 줄에 무엇을 쟀는지 적힌다. 막 만든 파일은 처음 열 때 백신 검사가 붙어 "처음" 값이 몇 배로 부풀므로(곡 400개 1381 ms → 다시 재면 165 ms), 만든 곡은 재기 전에 모두 한 번 읽어 둔다.
+  (`GameMonoRunTests`·`VirtualUpdateOverloadsTests`, 약 20초, 게임을 켜지 않음·소리 없음). 104차부터는 게임 DLL 사본을 고친 "가상 업데이트"로 업데이트 내성도 시험한다(`GRC2_UPDATE_SWEEP=full`이면 참조 전부). 게임이 켜져 있어도 된다. 이것만 돌리려면 `dotnet test "GRC2.Tests\GRC2.Tests.csproj" --filter GameMonoRunTests`.
+- 게임의 Mono에서 시간 재기(P45, 게임을 켜지 않음): `$env:GRC2_PERF="<hwa 폴더>"; dotnet test GRC2.Tests -c Release --filter SongSortSpeedTests` → `dist\game-mono-perf.txt`. 병목을 고칠 때는 .NET Framework가 아니라 이 값으로 전후를 비교한다(문자열 비교·정규식 비용이 서로 크게 다르다). 117차부터 정규식 엔진 자체의 첫 준비를 따로 재고(예전에는 "SongInfoParser 준비"에 섞임), 마디 300개·노트 4,800개짜리 큰 차트(`SongSortSpeedTests.LargeChart`)를 "차트 2"로 같이 잰다. 곡이 많을 때는 `$env:GRC2_PERF_SONGS="1000"`(폴더 대신 실제 곡 모양의 곡을 그만큼 만들어 잼, 122차)을 쓴다. 결과 첫 줄에 무엇을 쟀는지 적힌다. 막 만든 파일은 처음 열 때 백신 검사가 붙어 "처음" 값이 몇 배로 부풀므로(곡 400개 1381 ms → 다시 재면 165 ms), 만든 곡은 재기 전에 모두 한 번 읽어 둔다.
 - **빌드/배포 스크립트:** `build_debug.bat`, `build_release.bat`, `test_debug.bat`(테스트 전에 `tools\check_game_version.ps1`로 설치본 버전을 먼저 비교, 다르면 경고만)
 - **게임 버전 점검만:**
   ```powershell
@@ -39,7 +39,7 @@
   ```
   - `<GamePath>\hwa`의 곡마다 모드가 고를 BMS·BGM·BGA·이미지·정보 파일과 BGM 샘플레이트를 보여 주고, 48000Hz가 아닌 BGM(노트가 밀림, B1)이나 글자가 깨진 info.txt(G2)를 `[문제]`로 알린다.
   - 종료 코드 0 = 문제 없음, 1 = 문제 있음, 2 = hwa 없음. 게임을 켜지 않고 돌리며 파일을 바꾸지 않는다. 곡을 새로 넣었을 때 먼저 돌린다.
-  - 2026-12-09(v0.9.41, R38)부터 모드가 고를 이미지의 머리 8바이트가 PNG·JPG가 아니면 참고(·) 줄로 알린다(아트워크만 빠지고 곡은 플레이되므로 종료 코드는 그대로). 고르는 BMS·이미지 확장자는 `AuditRound62Tests`가 모드(`AlbumManager`)와 대조한다.
+  - 2026-12-09(v0.9.41, R38)부터 모드가 고를 이미지의 머리 8바이트가 PNG·JPG가 아니면 참고(·) 줄로 알린다(아트워크만 빠지고 곡은 플레이되므로 종료 코드는 그대로). 고르는 BMS·이미지 확장자는 `ToolsSongCheckImagesTests`가 모드(`AlbumManager`)와 대조한다.
   - 2026-12-12(v0.9.91, T2)부터 `Mods\GRC2.dll`이 있으면 차트도 읽는다. `tools/ChartCheck.cs`(Add-Type으로 컴파일, 리플렉션만 사용)가 모드의 `BmsParser`·`BmsNoteConverter`를 그대로 불러 노트 수·마지막 노트 시각을 보여 주고,
     주입이 취소되는 차트(끝 노트 없음)와 노트 0개는 `[문제]`, 모드가 로그에 남길 경고는 참고(·) 줄로 적는다. 아직 배포하지 않은 빌드로 보려면 `-ModDll GRC2\bin\Release\net472\GRC2.dll`, 게임·MelonLoader DLL을 다른 설치본에서 읽으려면 `-LibraryPath`.
   - 2026-12-12(v0.9.92, G4)부터 곡 정보도 같은 방법(`SongInfoParser.ParseTxtFile`)으로 읽어 제목·난이도 숫자와 쓰지 못한 줄·모르는 캐릭터를 보여 준다.
@@ -54,7 +54,7 @@
 ## GitHub 릴리스 배포 규칙
 
 - **GitHub 릴리스에 배포할 때는 빌드된 `.dll` 파일 자체를 릴리스 에셋으로 올린다.** zip으로 묶어 올리지 않는다.
-- **버전 번호 정책 (2026-12-16, v0.10.0):** 마지막 패치 번호가 50 이상이 되면 중간 숫자(마이너 버전)를 올리고 패치를 0으로 초기화한다(예: `0.9.109` → `0.10.0`, 향후 `0.10.50` 대신 `0.11.0`). `tools/release.ps1`과 `AuditRound131Tests`가 50 이상을 자동 차단한다.
+- **버전 번호 정책 (2026-12-16, v0.10.0):** 마지막 패치 번호가 50 이상이 되면 중간 숫자(마이너 버전)를 올리고 패치를 0으로 초기화한다(예: `0.9.109` → `0.10.0`, 향후 `0.10.50` 대신 `0.11.0`). `tools/release.ps1`과 `ReleaseVersionPolicyTests`가 50 이상을 자동 차단한다.
 - `dist\`에는 이번 버전의 `GRC2.dll`과 노트 초안 하나만 남는다(2026-12-07 v0.9.22, 43차 감사: `release.ps1`이 지난 `release-notes-v*.md`를 지움 — 지난 노트는 GitHub 릴리즈에 있음).
 - 여러 DLL이 필요하면 각 `.dll`을 개별 에셋으로 첨부한다. (2026-12-01 사용자 지시)
 - 릴리스 절차: `GRC2/Properties/AssemblyInfo.cs`(AssemblyVersion·AssemblyFileVersion·MelonInfo)와 `CHANGELOG.md` 최상단 `## [버전]`을 같이 올리고 `main`에 머지한 뒤 `.\tools\release.ps1 -Publish -Deploy` 실행. 첨부는 `GRC2.dll` 하나.
@@ -69,5 +69,5 @@
   (Steam Build·MVID·Unity·MelonLoader)과 이 PC의 점검 결과가 자동으로 들어갑니다.
 - 문서 버전·수치(2026-12-07 v0.9.19, 40차 감사, F5): 버전을 올릴 때 AGENTS.md 첫 줄·README.md 테스트 안내·environment-and-hooks.md 타임라인과 MelonInfo 줄·
   CHANGELOG 최상단·session-notes 7.2 맨 위 항목을 같이 고칩니다. 테스트를 추가·삭제하면 session-notes 7.1의 "게임 PC 기준 n개"도 같은 커밋에서 고칩니다.
-  `AuditRound40Tests`가 이 값들을 코드(AssemblyInfo·실제 테스트 수·`GameCompatibility` 계약 수)와 대조하므로, 빠뜨리면 `release.ps1`의 테스트 단계에서 멈춥니다.
+  `DocsVersionsAndCountsTests`가 이 값들을 코드(AssemblyInfo·실제 테스트 수·`GameCompatibility` 계약 수)와 대조하므로, 빠뜨리면 `release.ps1`의 테스트 단계에서 멈춥니다.
 - **게시가 중간에 멈췄을 때(2026-12-09 v0.9.41, R38):** `-Publish`가 태그를 푸시한 뒤 `gh release create`에서 실패했다면 그대로 다시 실행한다. 태그가 지금 HEAD를 가리키고 GitHub 릴리스가 없으면 태그 만들기만 건너뛰고 이어서 게시한다. 태그가 다른 커밋에 있거나 릴리스가 이미 있으면 예전처럼 멈추므로 버전을 올린다.

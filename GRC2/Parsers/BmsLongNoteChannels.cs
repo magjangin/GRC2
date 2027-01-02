@@ -47,7 +47,7 @@ namespace GRC2.Parsers
                 if (string.Compare(line, start, "#LNTYPE", 0, 7, StringComparison.OrdinalIgnoreCase) != 0)
                     continue;
                 char next = line[start + 7];
-                if (next != ' ' && next != '\t' && next != ':')
+                if (!char.IsWhiteSpace(next) && next != ':')
                     continue;
                 var value = line.Substring(start + 8).Trim().TrimStart(':').Trim();
                 return int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int lnType) && lnType > 0 ? lnType : 1;

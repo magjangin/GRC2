@@ -37,43 +37,12 @@ namespace GRC2.Harmony
                     return;
                 }
 
-                if (CustomAssetManager.TryGetCustomArtwork(
+                // 읽는 사이에 씬이 바뀌어 instance가 파괴됐다면 적용하지 않습니다. 그대로 두면 아래 FindArtworkInstance가
+                // 다른 씬의 아트워크를 찾아 엉뚱한 곳에 그립니다.
+                CustomAssetManager.ApplyOrRequestArtwork(
                     imagePath,
-                    out Sprite cachedSprite))
-                {
-                    ApplyArtwork(instance, cachedSprite);
-                    return;
-                }
-
-                string requestedPath = PathHelper.GetFullPathOrNull(imagePath);
-                if (string.IsNullOrEmpty(requestedPath))
-                {
-                    return;
-                }
-
-                CustomAssetManager.RequestCustomArtwork(
-                    requestedPath,
-                    sprite =>
-                    {
-                        // 요청하는 사이에 씬이 바뀌어 instance가 파괴됐다면 적용하지 않습니다.
-                        // 그대로 두면 아래 FindArtworkInstance가 다른 씬의 아트워크를 찾아 엉뚱한 곳에 그립니다.
-                        if (instance == null ||
-                            instance.gameObject == null ||
-                            !CustomAssetManager.IsCustomChartSelected() ||
-                            !CustomAssetManager.IsCurrentAlbumArtwork(requestedPath))
-                        {
-                            return;
-                        }
-
-                        try
-                        {
-                            ApplyArtwork(instance, sprite);
-                        }
-                        catch (Exception ex)
-                        {
-                            ModLog.Warning($"[ArtworkUpdater] 비동기 아트워크 적용 오류: {ex.Message}", ex);
-                        }
-                    });
+                    () => instance != null && instance.gameObject != null && CustomAssetManager.IsCustomChartSelected(),
+                    sprite => ApplyArtwork(instance, sprite));
             }
             catch (Exception ex)
             {

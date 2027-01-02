@@ -16,7 +16,7 @@ namespace GRC2.Parsers
     /// </summary>
     public static class BmsLnObj
     {
-        private static readonly char[] SpaceOrTab = { ' ', '\t' };
+        private static readonly char[] SpaceOrTab = { ' ', '\t', '\u3000', '\u00A0' };
 
         /// <summary>
         /// <c>#LNOBJ xx</c> 헤더의 값을 모두 읽습니다(레인 값과 같은 식, <see cref="BmsNoteDataParser.ParseNoteValues"/>).
@@ -62,7 +62,7 @@ namespace GRC2.Parsers
                 string.Compare(line, start, name, 0, name.Length, StringComparison.OrdinalIgnoreCase) != 0)
                 return false;
             char next = line[start + name.Length];
-            if (next != ' ' && next != '\t' && next != ':')
+            if (!char.IsWhiteSpace(next) && next != ':')
                 return false;
 
             token = line.Substring(start + name.Length + 1).Trim().TrimStart(':').Trim();

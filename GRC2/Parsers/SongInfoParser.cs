@@ -137,7 +137,7 @@ namespace GRC2.Parsers
             if (commentIndex >= 0)
             {
                 // 키=값 구분자(:, =, ：) 뒤의 값 영역에 등장하는 "//"(예: "Chronomia // Lime", URL)은 보존하고,
-                // 구분자가 없거나 구분자 앞의 "//"는 기존 호환성(AuditRound7Tests)대로 인라인 주석으로 잘라냅니다.
+                // 구분자가 없거나 구분자 앞의 "//"는 기존 호환성(SongInfoStreamReadingTests)대로 인라인 주석으로 잘라냅니다.
                 int sepIndex = trimmed.IndexOfAny(KeyValueSeparators);
                 if (sepIndex < 0 || commentIndex < sepIndex)
                     trimmed = trimmed.Substring(0, commentIndex).Trim();

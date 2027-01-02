@@ -12,7 +12,7 @@ namespace GRC2.Helpers
     /// <c>tools/check_game_version.ps1</c>이 게임이 켜진 채로 읽을 수 있으며, <c>MelonPreferences.cfg</c>는 다른 모드의 설정까지 들어 있습니다.
     ///
     /// 바꾸기는 대상이 있으면 <see cref="File.Replace(string, string, string)"/>(한 번에 바뀜), 그게 안 되는 환경이면 지우고 옮기기입니다.
-    /// Unity 없이 테스트되고, 게임의 Mono에서도 같은 테스트를 돌립니다(<c>AuditRound103Tests</c>).
+    /// Unity 없이 테스트되고, 게임의 Mono에서도 같은 테스트를 돌립니다(<c>GameMonoRunTests</c>).
     /// </summary>
     public static class AtomicFile
     {

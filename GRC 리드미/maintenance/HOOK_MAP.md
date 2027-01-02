@@ -7,7 +7,7 @@ Every hook should have a clear owner, purpose, and removal condition.
 
 Every patched game method must appear in this file as `<Type>.<Method>` (a namespace or outer
 type in front is fine; `*` matches part of a name, e.g. `MusicData.get*Text`).
-`AuditRound31Tests` (R23, 2026-12-06) compares this file with the mod's patch classes
+`DocsHookMapTests` (R23, 2026-12-06) compares this file with the mod's patch classes
 (`TargetMethod(s)` included), so a hook added without a line here fails the tests, and the
 count must match "패치된 게임 메서드 n개" in `docs/handover/session-notes.md`.
 
@@ -886,7 +886,7 @@ of the current source baseline:
 - **v0.8.7 (18th):** `BgmBgaInjector.StartInjection` always stops previous injection and resets artwork cache; `BgaInjector` adds `MaxEmptySearchCount = 10` exhaustion; `BgaBgmSyncManager` tolerates delayed `AudioSource`, holds prepared `VideoPlayer` instances, and self-cleans when players are destroyed; `BgmLoader` rejects zero-length/sample clips; `BgmFinishTimePolicy` keeps clamped `endSample`; `BgmGameEndMonitor` exits wait loop when `BgmInjector.IsExhausted` and recalculates `lastNoteTime`; `CustomAssetManager` / `ArtworkUpdater` / `PlaySceneArtworkInjector` cancel stale requests by generation/scene; `TextMarquee` preserves existing `RectMask2D`; `AlbumManager` isolates root key `":root"` and trims trailing separators; `GameHud.Reset()` clears bar state across retries.
 - **v0.8.8 (19th):** `BmsParser` restricts `WavKeyRegex` to hex (`[0-9A-Fa-f]{2,3}`), prevents `#BPM :` / empty header backtracking with atomic groups, guards `240f / bpm` overflow and `\r` 32KB header boundaries, and normalizes `tick <= 0f -> 0f`; `SongInfoParser` adds atomic groups and static separators; `BmsNoteConverter` / `BmsSummaryPrinter` respect linked `EndNote` references and skip duplicate 2nd-pass visits; `HoldNoteProcessor` / `FairyNoteProcessor` remove closure/LINQ allocations and guard `NaN`/`Infinity`.
 - **v0.8.9 (20th):** `GameCompatibility` resolves contract/MVID types lazily by name (removing single-type SPOF), rejects static/null `FieldContracts`, and counts `!IsReliable` scans; `ModReferenceScanner` unifies `CountedTokens` and propagates `BrokenTypes` callers; `GameFlowHooks` moves `PreMusicArtworkImageRef` into `PreMusicStartWindowOpenedPatch` to isolate `.cctor`; `SceneDetector` wraps early init in `try/catch` and isolates `TextPatch`/`JudgmentBarPatch`/`NoteSpeedChaosPatch`/`AudioClipPatch` bridges via `[MethodImpl(NoInlining)]`; `ModLog.VerboseOverride` is `[ThreadStatic]`; `GameCompatibilityTests` (dynamic enum sweep, `TargetMethod(s)` params, `__instance`/`___field`, `CharacterNames`) and `SourceRulesTests` rules expanded.
-- **v0.8.10 (21st):** Hardened `check_game_version.ps1`, `release.ps1`, `build_*.bat`, `test_debug.bat`, `CsSymbolTool`, `cs_outline.py`, `method_length_scan.py`, and `AuditRound16Tests` markdown link extraction; synchronized all non-archive documentation.
+- **v0.8.10 (21st):** Hardened `check_game_version.ps1`, `release.ps1`, `build_*.bat`, `test_debug.bat`, `CsSymbolTool`, `cs_outline.py`, `method_length_scan.py`, and `DocsLinksAndNullGuardsTests` markdown link extraction; synchronized all non-archive documentation.
 
 ### 2026-12-02 (17th audit, v0.8.6)
 

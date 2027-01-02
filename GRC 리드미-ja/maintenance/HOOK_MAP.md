@@ -8,7 +8,7 @@
 すべてのフックには明確な所有者、目的、および削除条件が必要です。
 
 パッチされたすべてのゲームメソッドは、このファイル内に `<Type>.<Method>` として記載される必要があります（先頭に名前空間や外側クラス名があっても可、`*` は名前の一部にマッチします。例：`MusicData.get*Text`）。
-`AuditRound31Tests`（R23、2026-12-06）はこのファイルと MOD のパッチクラス（`TargetMethod(s)` 含む）を比較するため、ここに記載のないフックを追加するとテストが失敗します。また、その数は `docs/handover/session-notes.md` の `` `패치된 게임 메서드 n개` `` と一致している必要があります。
+`DocsHookMapTests`（R23、2026-12-06）はこのファイルと MOD のパッチクラス（`TargetMethod(s)` 含む）を比較するため、ここに記載のないフックを追加するとテストが失敗します。また、その数は `docs/handover/session-notes.md` の `` `패치된 게임 메서드 n개` `` と一致している必要があります。
 
 ## エントリポイント
 
@@ -514,7 +514,7 @@ MusicID 割り当て（2026-11-18）：`CustomMusicIdRegistry.Allocate` が各�
 - **v0.8.7（18 次）：** `BgmBgaInjector.StartInjection` が常に前回の注入を停止しアートワークキャッシュをリセット；`BgaInjector` に `MaxEmptySearchCount = 10` 枯渇を追加；`BgaBgmSyncManager` が遅延 `AudioSource` を許容し、準備済み `VideoPlayer` インスタンスを保持し、プレイヤー破棄時に自己クリーンアップ；`BgmLoader` が長さ・サンプル 0 のクリップを拒否；`BgmFinishTimePolicy` がクランプ済み `endSample` を維持；`BgmGameEndMonitor` が `BgmInjector.IsExhausted` 時に待機ループを抜け `lastNoteTime` を再計算；`CustomAssetManager` / `ArtworkUpdater` / `PlaySceneArtworkInjector` が世代・シーンごとに古いリクエストをキャンセル；`TextMarquee` が既存の `RectMask2D` を保持；`AlbumManager` がルートキー `":root"` を分離し末尾セパレータをトリム；`GameHud.Reset()` がリトライをまたいでバー状態をクリア。
 - **v0.8.8（19 次）：** `BmsParser` が `WavKeyRegex` を 16 進数（`[0-9A-Fa-f]{2,3}`）に制限、アトミックグループで `#BPM :` / 空ヘッダのバックトラックを防止、`240f / bpm` オーバーフローと `\r` 32KB ヘッダ境界をガード、`tick <= 0f -> 0f` を正規化；`SongInfoParser` にアトミックグループと静的セパレータを追加；`BmsNoteConverter` / `BmsSummaryPrinter` が連結された `EndNote` 参照を尊重し重複する 2 周目訪問をスキップ；`HoldNoteProcessor` / `FairyNoteProcessor` がクロージャ・LINQ アロケーションを除去し `NaN`/`Infinity` をガード。
 - **v0.8.9（20 次）：** `GameCompatibility` が契約/MVID 型を名前で遅延解決（単一型 SPOF を除去）、static/null の `FieldContracts` を拒否、`!IsReliable` スキャンをカウント；`ModReferenceScanner` が `CountedTokens` を統合し `BrokenTypes` 呼び出し元を伝播；`GameFlowHooks` が `.cctor` を隔離するため `PreMusicArtworkImageRef` を `PreMusicStartWindowOpenedPatch` へ移動；`SceneDetector` が初期初期化を `try/catch` で囲み `[MethodImpl(NoInlining)]` で `TextPatch`/`JudgmentBarPatch`/`NoteSpeedChaosPatch`/`AudioClipPatch` ブリッジを隔離；`ModLog.VerboseOverride` を `[ThreadStatic]` 化；`GameCompatibilityTests`（動的 enum 走査、`TargetMethod(s)` 引数、`__instance`/`___field`、`CharacterNames`）と `SourceRulesTests` ルールを拡充。
-- **v0.8.10（21 次）：** `check_game_version.ps1`、`release.ps1`、`build_*.bat`、`test_debug.bat`、`CsSymbolTool`、`cs_outline.py`、`method_length_scan.py`、および `AuditRound16Tests` のマークダウンリンク抽出を堅牢化；アーカイブ以外のすべてのドキュメントを同期。
+- **v0.8.10（21 次）：** `check_game_version.ps1`、`release.ps1`、`build_*.bat`、`test_debug.bat`、`CsSymbolTool`、`cs_outline.py`、`method_length_scan.py`、および `DocsLinksAndNullGuardsTests` のマークダウンリンク抽出を堅牢化；アーカイブ以外のすべてのドキュメントを同期。
 
 ### 2026-12-02（17 次監査、v0.8.6）
 
