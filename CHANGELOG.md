@@ -4,7 +4,7 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
-## [Unreleased]
+## [0.16.3] - 2027-01-02
 
 안정성·유지보수성 강화 및 리팩토링 10회차(재실행)이며 플레이 동작은 그대로입니다.
 

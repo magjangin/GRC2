@@ -1,6 +1,6 @@
 # GRC2 — 인수인계 허브 (AGENTS.md)
 
-> **GUNVOLT RECORDS Cychronicle** 커스텀 차트 모드 (v0.16.2, 2027-01-02). BMS·BGM·BGA·아트워크 주입 및 스팀/DLC 우회 (`GRC2.sln`).
+> **GUNVOLT RECORDS Cychronicle** 커스텀 차트 모드 (v0.16.3, 2027-01-02). BMS·BGM·BGA·아트워크 주입 및 스팀/DLC 우회 (`GRC2.sln`).
 
 ## 핵심 환경 & 기준 버전
 
