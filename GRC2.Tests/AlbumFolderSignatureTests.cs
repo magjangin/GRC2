@@ -81,5 +81,15 @@ namespace GRC2.Tests
             string chosen = AlbumManager.ChooseBgmFile(paths);
             Assert.Equal(expected, chosen == null ? null : Path.GetFileName(chosen));
         }
+
+        [Theory]
+        [InlineData("._song", false)]
+        [InlineData("fonts", false)]
+        [InlineData("FONTS", false)]
+        [InlineData("song a", true)]
+        public void ShouldIncludeAlbumDirectory_ExcludesMacSidecarAndFonts(string dirName, bool expected)
+        {
+            Assert.Equal(expected, AlbumManager.ShouldIncludeAlbumDirectory(dirName));
+        }
     }
 }
