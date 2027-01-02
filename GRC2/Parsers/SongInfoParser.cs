@@ -158,7 +158,7 @@ namespace GRC2.Parsers
                 return;
             }
 
-            if (TryApplyCreditLine(trimmedLine, songInfo, out string creditLabel, out string creditValue))
+            if (TryApplyCreditLineCore(trimmedLine, songInfo, out string creditLabel, out string creditValue))
             {
                 ModLog.Verbose($"[SongInfoParser] {creditLabel}: {creditValue}");
                 return;
@@ -167,20 +167,7 @@ namespace GRC2.Parsers
             var difficultyMatch = DifficultyRegex.Match(trimmedLine);
             if (difficultyMatch.Success)
             {
-                var difficultyStr = difficultyMatch.Groups[2].Value.Trim();
-                var parts = difficultyStr.Split(DifficultySeparators, StringSplitOptions.RemoveEmptyEntries);
-                var difficulties = new List<string>(parts.Length);
-                for (int i = 0; i < parts.Length; i++)
-                {
-                    var trimmed = parts[i].Trim();
-                    if (!string.IsNullOrEmpty(trimmed))
-                        difficulties.Add(trimmed);
-                }
-                songInfo.Difficulties = difficulties;
-                ModLog.Verbose($"[SongInfoParser] 난이도 목록: {string.Join(", ", songInfo.Difficulties)}");
-                // "난이도 : 10"은 레벨을 적은 것으로 보이지만 이 칸은 난이도 이름 목록이라 화면에 나오지 않습니다.
-                if (difficulties.Exists(CharacterNames.IsNumericToken))
-                    AddIgnoredLine(songInfo, trimmedLine);
+                ApplyDifficultyListLine(difficultyMatch.Groups[2].Value.Trim(), trimmedLine, songInfo);
                 return;
             }
 
@@ -203,6 +190,23 @@ namespace GRC2.Parsers
             }
 
             if (LooksLikeSetting(trimmedLine))
+                AddIgnoredLine(songInfo, trimmedLine);
+        }
+
+        private static void ApplyDifficultyListLine(string difficultyStr, string trimmedLine, SongInfo songInfo)
+        {
+            var parts = difficultyStr.Split(DifficultySeparators, StringSplitOptions.RemoveEmptyEntries);
+            var difficulties = new List<string>(parts.Length);
+            for (int i = 0; i < parts.Length; i++)
+            {
+                var trimmed = parts[i].Trim();
+                if (!string.IsNullOrEmpty(trimmed))
+                    difficulties.Add(trimmed);
+            }
+            songInfo.Difficulties = difficulties;
+            ModLog.Verbose($"[SongInfoParser] 난이도 목록: {string.Join(", ", songInfo.Difficulties)}");
+            // "난이도 : 10"은 레벨을 적은 것으로 보이지만 이 칸은 난이도 이름 목록이라 화면에 나오지 않습니다.
+            if (difficulties.Exists(CharacterNames.IsNumericToken))
                 AddIgnoredLine(songInfo, trimmedLine);
         }
 
@@ -312,14 +316,24 @@ namespace GRC2.Parsers
             if (songInfo == null || string.IsNullOrWhiteSpace(line))
                 return false;
 
+            return TryApplyCreditLineCore(Helpers.TextFileDecoder.Compose(line), songInfo, out label, out value);
+        }
+
+        private static bool TryApplyCreditLineCore(string composedLine, SongInfo songInfo, out string label, out string value)
+        {
+            label = null;
+            value = null;
+            if (songInfo == null || string.IsNullOrWhiteSpace(composedLine))
+                return false;
+
             foreach (var field in CreditFields)
             {
-                var match = field.Pattern.Match(line);
+                var match = field.Pattern.Match(composedLine);
                 if (!match.Success)
                     continue;
 
                 label = field.Label;
-                value = Helpers.TextFileDecoder.Compose(match.Groups[2].Value.Trim());
+                value = match.Groups[2].Value.Trim();
                 field.Assign(songInfo, value);
                 return true;
             }

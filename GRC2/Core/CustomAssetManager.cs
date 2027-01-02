@@ -191,12 +191,7 @@ namespace GRC2.Core
                     customArtworkSprite = null;
                 }
                 if (staleSprite != null)
-                {
-                    Texture2D texture = staleSprite.texture;
-                    UnityEngine.Object.Destroy(staleSprite);
-                    if (texture != null)
-                        UnityEngine.Object.Destroy(texture);
-                }
+                    DestroySpriteAndTexture(staleSprite);
             }
             else
             {
@@ -356,10 +351,7 @@ namespace GRC2.Core
             {
                 if (customArtworkSprite == oldSprite)
                     customArtworkSprite = sprite;
-                Texture2D oldTexture = oldSprite.texture;
-                UnityEngine.Object.Destroy(oldSprite);
-                if (oldTexture != null && oldTexture != sprite.texture)
-                    UnityEngine.Object.Destroy(oldTexture);
+                DestroySpriteAndTexture(oldSprite, sprite.texture);
             }
 
             ArtworkCache[path] = sprite;
@@ -371,6 +363,14 @@ namespace GRC2.Core
                 EvictCachedArtwork(evicted);
                 ModLog.Verbose($"[CustomAssetManager] 아트워크 캐시 상한 {MaxCachedArtwork}장 - 오래된 이미지 해제: {Path.GetFileName(evicted)}");
             }
+        }
+
+        private static void DestroySpriteAndTexture(Sprite sprite, Texture2D keepTexture = null)
+        {
+            Texture2D texture = sprite.texture;
+            UnityEngine.Object.Destroy(sprite);
+            if (texture != null && texture != keepTexture)
+                UnityEngine.Object.Destroy(texture);
         }
 
         private static void SelectArtwork(Sprite sprite)

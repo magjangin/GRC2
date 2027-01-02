@@ -49,7 +49,7 @@ GRC2 は、GUNVOLT RECORDS Cychronicle にカスタム譜面、BGM、BGA、ア�
 
 - メイン MOD のソース：`GRC2/`
 - テスト：`GRC2.Tests/`
-- `bin/obj` を除く現在管理している C# ソース：`GRC2` 101 個、`GRC2.Tests` 158 個
+- `bin/obj` を除く現在管理している C# ソース：`GRC2` 101 個、`GRC2.Tests` 159 個
 - SDK 形式のプロジェクト規則により、`GRC2/` および `GRC2.Tests/` 以下の `.cs` ソースは自動的にコンパイル対象に含まれます。
 - 現在のフックの所有構造は [`GRC 리드미/maintenance/HOOK_MAP.ja.md`](GRC%20리드미-ja/maintenance/HOOK_MAP.md) にまとめています。
 
@@ -61,7 +61,7 @@ GRC2 は、GUNVOLT RECORDS Cychronicle にカスタム譜面、BGM、BGA、ア�
 dotnet test GRC2.sln --logger "console;verbosity=normal"
 ```
 
-または `test_debug.bat` を実行するか、以下のようにテストプロジェクトを直接指定してください（2027-01-02 v0.15.15 時点、実際の譜面・楽曲フォルダのゴールデンテストを含む）。インストールされたゲームが検証済みビルドと同じかどうかは、`tools\check_game_version.ps1` でゲームを起動せずに確認できます。
+または `test_debug.bat` を実行するか、以下のようにテストプロジェクトを直接指定してください（2027-01-02 v0.15.16 時点、実際の譜面・楽曲フォルダのゴールデンテストを含む）。インストールされたゲームが検証済みビルドと同じかどうかは、`tools\check_game_version.ps1` でゲームを起動せずに確認できます。
 
 ```powershell
 dotnet test GRC2.Tests\GRC2.Tests.csproj --no-restore --logger "console;verbosity=normal"
