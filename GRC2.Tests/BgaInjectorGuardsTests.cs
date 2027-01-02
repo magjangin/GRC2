@@ -47,5 +47,26 @@ namespace GRC2.Tests
             Assert.Equal(10f, BgmLoader.CalcTimeoutSeconds(-100), 3);
             Assert.Equal(60f, BgmLoader.CalcTimeoutSeconds(10L * 1024 * 1024 * 1024), 3);
         }
+
+        [Fact]
+        public void BgaInjector_CalcPrepareTimeoutSeconds_RespectsBaseScalingAndMaxBounds()
+        {
+            Assert.Equal(5f, BgaInjector.CalcPrepareTimeoutSeconds(0), 3);
+            Assert.Equal(5f, BgaInjector.CalcPrepareTimeoutSeconds(-1), 3);
+            Assert.Equal(6f, BgaInjector.CalcPrepareTimeoutSeconds(100L * 1024 * 1024), 3);
+            Assert.Equal(60f, BgaInjector.CalcPrepareTimeoutSeconds(10L * 1024 * 1024 * 1024), 3);
+        }
+
+        [Fact]
+        public void BgmLoader_IsValidAudioMetrics_RejectsZeroNegativeAndNonFinite()
+        {
+            Assert.True(BgmLoader.IsValidAudioMetrics(48000, 1.0f));
+            Assert.False(BgmLoader.IsValidAudioMetrics(0, 1.0f));
+            Assert.False(BgmLoader.IsValidAudioMetrics(-1, 1.0f));
+            Assert.False(BgmLoader.IsValidAudioMetrics(48000, 0f));
+            Assert.False(BgmLoader.IsValidAudioMetrics(48000, -1f));
+            Assert.False(BgmLoader.IsValidAudioMetrics(48000, float.NaN));
+            Assert.False(BgmLoader.IsValidAudioMetrics(48000, float.PositiveInfinity));
+        }
     }
 }

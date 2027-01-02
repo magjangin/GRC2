@@ -45,6 +45,19 @@ namespace GRC2.Tests
             Assert.Equal(expected, BmsLongNoteChannels.DetectLnType(lines));
         }
 
+        [Theory]
+        [InlineData("  #LNTYPE 2", true, 2)]
+        [InlineData("\t#lntype: 1", true, 1)]
+        [InlineData("#LNTYPE 0", true, 1)]
+        [InlineData("#LNTYPE abc", true, 1)]
+        [InlineData("#LNTYPEX 2", false, 1)]
+        [InlineData("#BPM 120", false, 1)]
+        public void TryReadLnType_ParsesHeaderOrReturnsFalse(string line, bool expectedFound, int expectedLnType)
+        {
+            Assert.Equal(expectedFound, BmsLongNoteChannels.TryReadLnType(line, out int lnType));
+            Assert.Equal(expectedLnType, lnType);
+        }
+
         /// <summary>
         /// 롱노트 채널 56의 두 칸(0마디 시작, 1마디 끝)이 왼쪽 레인 1의 홀드 한 개가 됩니다. 마디를 넘는 짝도 시간순으로 맞고,
         /// 시간(BPM 120, 한 마디 2초)과 길이(2초)도 레인 채널 02/19로 쓴 것과 같습니다.
