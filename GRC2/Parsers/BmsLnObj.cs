@@ -120,8 +120,7 @@ namespace GRC2.Parsers
                     if (_ends.Contains(note))
                     {
                         lastByChannel.TryGetValue(note.Channel, out var previous);
-                        if (previous != null && !_ends.Contains(previous) &&
-                            (previous.Type == NoteType.Touch || previous.Type == NoteType.Hold))
+                        if (CanConvertPreviousToHold(previous))
                         {
                             previous.Type = NoteType.Hold;
                             previous.Direction = null;
@@ -142,6 +141,13 @@ namespace GRC2.Parsers
 
                 if (toRemove != null)
                     RemoveDroppedNotes(notes, toRemove);
+            }
+
+            private bool CanConvertPreviousToHold(BmsNote previous)
+            {
+                return previous != null &&
+                       !_ends.Contains(previous) &&
+                       (previous.Type == NoteType.Touch || previous.Type == NoteType.Hold);
             }
 
             private static void RemoveDroppedNotes(List<BmsNote> notes, HashSet<BmsNote> toRemove)

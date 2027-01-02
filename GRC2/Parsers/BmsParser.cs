@@ -360,11 +360,7 @@ namespace GRC2.Parsers
                     BmsSummaryPrinter.PrintParseSummary(notes, sourceName);
                 }
 
-                try
-                {
-                    MelonLogger.Msg($"[BmsParser] 파싱 완료: {notes.Count}개 노트");
-                }
-                catch { }
+                ModLog.SafeInfo($"[BmsParser] 파싱 완료: {notes.Count}개 노트");
                 return notes;
             }
             catch (Exception ex)
@@ -453,6 +449,18 @@ namespace GRC2.Parsers
             ReportIgnoredChannelNotes(ignoredChannelNotes, sourceName);
         }
 
+        private static int FindFirstNonWhitespace(string line)
+        {
+            if (string.IsNullOrEmpty(line))
+                return -1;
+            for (int i = 0; i < line.Length; i++)
+            {
+                if (!char.IsWhiteSpace(line[i]))
+                    return i;
+            }
+            return -1;
+        }
+
         /// <summary>
         /// #WAV001, #WAV00A, #WAV010 같은 3자리 WAV 키가 있으면 노트 데이터도 3자리 단위로 읽는다.
         /// </summary>
@@ -462,15 +470,13 @@ namespace GRC2.Parsers
 
             foreach (var line in lines)
             {
-                if (string.IsNullOrWhiteSpace(line))
+                int start = FindFirstNonWhitespace(line);
+                if (start < 0 || line[start] != '#' || line.Length - start < 4)
+                    continue;
+                if (string.Compare(line, start, "#WAV", 0, 4, StringComparison.OrdinalIgnoreCase) != 0)
                     continue;
 
-                var trimmed = line.TrimStart();
-                if (trimmed.StartsWith("//", StringComparison.Ordinal))
-                    continue;
-                if (!trimmed.StartsWith("#WAV", StringComparison.OrdinalIgnoreCase))
-                    continue;
-
+                var trimmed = start == 0 ? line : line.Substring(start);
                 var wavMatch = WavKeyRegex.Match(trimmed);
                 if (wavMatch.Success && wavMatch.Groups[1].Value.Length == 3)
                     return 3;
@@ -511,43 +517,41 @@ namespace GRC2.Parsers
 
             foreach (var line in lines)
             {
-                if (string.IsNullOrWhiteSpace(line))
+                int start = FindFirstNonWhitespace(line);
+                if (start < 0 || line[start] != '#' || line.Length - start < 4)
                     continue;
-                var trimmed = line.TrimStart();
-                if (trimmed.StartsWith("//", StringComparison.Ordinal))
+                if (string.Compare(line, start, "#BPM", 0, 4, StringComparison.OrdinalIgnoreCase) != 0)
                     continue;
 
                 // 기본 BPM 설정 (#BPM) 및 인덱스 테이블 (#BPMXX: value)
-                if (trimmed.StartsWith("#BPM", StringComparison.OrdinalIgnoreCase))
+                var trimmed = start == 0 ? line : line.Substring(start);
+                var match = BpmRegex.Match(trimmed);
+                if (match.Success)
                 {
-                    var match = BpmRegex.Match(trimmed);
-                    if (match.Success)
+                    if (TryParseBpm(match.Groups[1].Value, out var parsedBaseBpm))
                     {
-                        if (TryParseBpm(match.Groups[1].Value, out var parsedBaseBpm))
-                        {
-                            baseBpm = parsedBaseBpm;
-                            baseFreq = 60f / baseBpm;
-                        }
-                        else
-                        {
-                            ModLog.SafeWarning($"[BmsParser] BPM 값을 읽지 못해 이 줄을 무시합니다: {trimmed}");
-                        }
-                        continue;
+                        baseBpm = parsedBaseBpm;
+                        baseFreq = 60f / baseBpm;
                     }
-
-                    // BPM 인덱스 테이블 (#BPMXX: value) — measure 데이터에서 hexValue로 참조됨
-                    var bpmMatch = BpmIndexRegex.Match(trimmed);
-                    if (bpmMatch.Success && bpmMatch.Groups[1].Length == indexWidth && !IsDisplayBpmKey(bpmMatch.Groups[1].Value))
+                    else
                     {
-                        var bpmIndex = BmsNoteDataParser.ParseBase36Index(bpmMatch.Groups[1].Value);
-                        if (TryParseBpm(bpmMatch.Groups[2].Value, out var bpmValue))
-                        {
-                            bpmIndexTable[bpmIndex] = bpmValue;
-                        }
-                        else
-                        {
-                            ModLog.SafeWarning($"[BmsParser] BPM 값을 읽지 못해 이 줄을 무시합니다: {trimmed}");
-                        }
+                        ModLog.SafeWarning($"[BmsParser] BPM 값을 읽지 못해 이 줄을 무시합니다: {trimmed}");
+                    }
+                    continue;
+                }
+
+                // BPM 인덱스 테이블 (#BPMXX: value) — measure 데이터에서 hexValue로 참조됨
+                var bpmMatch = BpmIndexRegex.Match(trimmed);
+                if (bpmMatch.Success && bpmMatch.Groups[1].Length == indexWidth && !IsDisplayBpmKey(bpmMatch.Groups[1].Value))
+                {
+                    var bpmIndex = BmsNoteDataParser.ParseBase36Index(bpmMatch.Groups[1].Value);
+                    if (TryParseBpm(bpmMatch.Groups[2].Value, out var bpmValue))
+                    {
+                        bpmIndexTable[bpmIndex] = bpmValue;
+                    }
+                    else
+                    {
+                        ModLog.SafeWarning($"[BmsParser] BPM 값을 읽지 못해 이 줄을 무시합니다: {trimmed}");
                     }
                 }
             }

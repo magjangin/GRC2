@@ -16,6 +16,10 @@ namespace GRC2.Injectors
         private const int MaxAttemptCount = 5;
         private const int MaxEmptySearchCount = 10;
         private const float PlayStartVerifyDelaySeconds = 0.5f;
+        private const float BasePrepareTimeoutSeconds = 5f;
+        private const float MaxPrepareTimeoutSeconds = 60f;
+        private const double BytesPerMb = 1024.0 * 1024.0;
+        private const double MbPerExtraSecond = 100.0;
 
         private static bool _bgaInjected = false;
         private static int _bgaAttemptCount = 0;
@@ -156,6 +160,10 @@ namespace GRC2.Injectors
             }
         }
 
+        private static bool IsAlive(VideoPlayer vp) => vp != null && vp.gameObject != null;
+
+        private static string SafeName(VideoPlayer vp) => IsAlive(vp) ? vp.gameObject.name : "(destroyed)";
+
         private static void PrepareVideoPlayers(List<VideoPlayer> activeVideoPlayers, string fileUrl)
         {
             foreach (var vp in activeVideoPlayers)
@@ -173,10 +181,17 @@ namespace GRC2.Injectors
                 }
                 catch (Exception ex)
                 {
-                    string name = vp != null && vp.gameObject != null ? vp.gameObject.name : "(destroyed)";
-                    ModLog.Warning($"[BgaInjector] {name} BGA 설정 실패: {ex.Message}", ex);
+                    ModLog.Warning($"[BgaInjector] {SafeName(vp)} BGA 설정 실패: {ex.Message}", ex);
                 }
             }
+        }
+
+        internal static float CalcPrepareTimeoutSeconds(long fileSizeBytes)
+        {
+            if (fileSizeBytes <= 0)
+                return BasePrepareTimeoutSeconds;
+            double fileSizeMB = fileSizeBytes / BytesPerMb;
+            return Math.Min(BasePrepareTimeoutSeconds + (float)(fileSizeMB / MbPerExtraSecond), MaxPrepareTimeoutSeconds);
         }
 
         private static IEnumerator WaitForPlayersPreparedCoroutine(
@@ -186,12 +201,7 @@ namespace GRC2.Injectors
         {
             // 기본 5초 + 파일 크기당 추가 시간 (100MB당 1초, 최대 60초).
             // 프레임이 아니라 실제 시간으로 셉니다. 프레임으로 세면 144Hz 화면에서 2.4배 짧아집니다(F3).
-            float maxWaitSeconds = 5f;
-            if (fileSizeBytes > 0)
-            {
-                var fileSizeMB = fileSizeBytes / (1024.0 * 1024.0);
-                maxWaitSeconds = Math.Min(5f + (float)(fileSizeMB / 100.0), 60f);
-            }
+            float maxWaitSeconds = CalcPrepareTimeoutSeconds(fileSizeBytes);
 
             float waitStart = Time.realtimeSinceStartup;
             float nextLogAt = waitStart + 1f;
@@ -230,7 +240,7 @@ namespace GRC2.Injectors
             for (int i = 0; i < players.Count; i++)
             {
                 var vp = players[i];
-                if (vp != null && vp.gameObject != null && !vp.isPrepared)
+                if (IsAlive(vp) && !vp.isPrepared)
                     return false;
             }
             return true;
@@ -242,7 +252,7 @@ namespace GRC2.Injectors
             for (int i = 0; i < players.Count; i++)
             {
                 var vp = players[i];
-                if (vp != null && vp.gameObject != null && vp.isPrepared)
+                if (IsAlive(vp) && vp.isPrepared)
                     count++;
             }
             return count;
@@ -257,7 +267,7 @@ namespace GRC2.Injectors
 
                 try
                 {
-                    string vpName = vp.gameObject != null ? vp.gameObject.name : "(destroyed)";
+                    string vpName = SafeName(vp);
                     if (vp.isPrepared)
                     {
                         ModLog.Verbose($"[BgaInjector] {vpName} 재생 시작");
@@ -282,7 +292,7 @@ namespace GRC2.Injectors
             for (int i = 0; i < activeVideoPlayers.Count; i++)
             {
                 var vp = activeVideoPlayers[i];
-                if (vp != null && vp.gameObject != null && vp.isPlaying)
+                if (IsAlive(vp) && vp.isPlaying)
                 {
                     playingList.Add(vp);
                     ModLog.Verbose($"[BgaInjector] {vp.gameObject.name} 재생 중 ✓");

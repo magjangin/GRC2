@@ -431,6 +431,7 @@ namespace GRC2.Helpers
             }
             catch
             {
+                // 상태 머신 판별 실패 시 호출 간선만 생략합니다(토큰 자체는 ScanMethod에서 따로 검증됨).
             }
         }
 

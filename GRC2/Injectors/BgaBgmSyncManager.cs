@@ -333,6 +333,12 @@ namespace GRC2.Injectors
             return _bgmAudioSource != null;
         }
 
+        private static bool IsAlive(VideoPlayer videoPlayer) =>
+            videoPlayer != null && videoPlayer.gameObject != null;
+
+        private static string SafeName(VideoPlayer videoPlayer) =>
+            IsAlive(videoPlayer) ? videoPlayer.gameObject.name : "(destroyed)";
+
         private static bool StepVideoPlayers(double bgmTime, double? previousBgmTime, out bool anyEvaluated, out bool anyHeld)
         {
             bool anyAlive = false;
@@ -342,7 +348,7 @@ namespace GRC2.Injectors
             for (int i = 0; i < _videoPlayers.Length; i++)
             {
                 var videoPlayer = _videoPlayers[i];
-                if (videoPlayer == null || videoPlayer.gameObject == null)
+                if (!IsAlive(videoPlayer))
                     continue;
 
                 anyAlive = true;
@@ -376,7 +382,7 @@ namespace GRC2.Injectors
             for (int i = 0; i < _videoPlayers.Length; i++)
             {
                 var videoPlayer = _videoPlayers[i];
-                if (videoPlayer == null || videoPlayer.gameObject == null)
+                if (!IsAlive(videoPlayer))
                     continue;
 
                 anyAlive = true;
@@ -401,7 +407,7 @@ namespace GRC2.Injectors
 
         private static void Apply(VideoPlayer videoPlayer, int index, BgaSyncDecision decision, double bgmTime)
         {
-            if (videoPlayer == null || videoPlayer.gameObject == null)
+            if (!IsAlive(videoPlayer))
                 return;
 
             switch (decision.Action)
@@ -423,14 +429,13 @@ namespace GRC2.Injectors
                     // 영상이 계속 재생 중이었다면 큰 차이를 바로잡은 것이니 남기고, 멈췄다 다시 시작한 것은 위의 상태 로그로 충분합니다.
                     if (wasPlaying)
                     {
-                        string vpName = videoPlayer.gameObject != null ? videoPlayer.gameObject.name : "(destroyed)";
-                        MelonLogger.Msg($"[BGABGMSyncHook] 재동기화(탐색): {vpName} BGA가 {decision.Drift:+0.000;-0.000}초 어긋나 {decision.SeekTime:F3}초로 이동 (BGM {bgmTime:F3}초)");
+                        MelonLogger.Msg($"[BGABGMSyncHook] 재동기화(탐색): {SafeName(videoPlayer)} BGA가 {decision.Drift:+0.000;-0.000}초 어긋나 {decision.SeekTime:F3}초로 이동 (BGM {bgmTime:F3}초)");
                     }
                     break;
 
                 case BgaSyncAction.AdjustSpeed:
                     SetSpeed(videoPlayer, decision.PlaybackSpeed);
-                    ModLog.Verbose($"[BGABGMSyncHook] 배속 보정: {(videoPlayer.gameObject != null ? videoPlayer.gameObject.name : "(destroyed)")} 차이 {decision.Drift:+0.000;-0.000}초 → 배속 {decision.PlaybackSpeed:F3}");
+                    ModLog.Verbose($"[BGABGMSyncHook] 배속 보정: {SafeName(videoPlayer)} 차이 {decision.Drift:+0.000;-0.000}초 → 배속 {decision.PlaybackSpeed:F3}");
                     break;
 
                 default:
@@ -441,7 +446,7 @@ namespace GRC2.Injectors
 
         private static void SetSpeed(VideoPlayer videoPlayer, float speed)
         {
-            if (videoPlayer != null && videoPlayer.gameObject != null && videoPlayer.canSetPlaybackSpeed && Math.Abs(videoPlayer.playbackSpeed - speed) > 0.0005f)
+            if (IsAlive(videoPlayer) && videoPlayer.canSetPlaybackSpeed && Math.Abs(videoPlayer.playbackSpeed - speed) > 0.0005f)
                 videoPlayer.playbackSpeed = speed;
         }
 
@@ -496,7 +501,7 @@ namespace GRC2.Injectors
             {
                 try
                 {
-                    if (videoPlayer != null && videoPlayer.gameObject != null)
+                    if (IsAlive(videoPlayer))
                         SetSpeed(videoPlayer, 1f);
                 }
                 catch (Exception ex)

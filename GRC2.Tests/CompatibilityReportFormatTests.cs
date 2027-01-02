@@ -49,5 +49,21 @@ namespace GRC2.Tests
             Assert.Empty(GameSceneNames.FindMissing(null));
             Assert.Empty(GameSceneNames.FindMissing(new string[0]));
         }
+
+        [Fact]
+        public void CompatReport_Format_EmitsAllSectionsAndTruncatesRuntimeIssues()
+        {
+            var report = new CompatReport { ModVersion = "0.16.1" };
+            for (int i = 0; i < CompatReport.MaxRuntimeIssues + 2; i++)
+                report.AddRuntimeIssue($"issue-{i}");
+            report.SetPatchedMethodNames(new[] { "TypeA.MethodA" });
+
+            string formatted = report.Format();
+            Assert.Contains("[문제]\r\n- 없음\r\n", formatted);
+            Assert.Contains("[참고]\r\n- 없음\r\n", formatted);
+            Assert.Contains("[실행 중]\r\n- issue-0\r\n", formatted);
+            Assert.Contains("- … 2건 더(생략)\r\n", formatted);
+            Assert.Contains("[패치된 메서드]\r\n- TypeA.MethodA\r\n", formatted);
+        }
     }
 }

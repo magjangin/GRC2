@@ -4,6 +4,28 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [Unreleased]
+
+안정성·유지보수성 강화 및 리팩토링 10회차 중심이며 플레이 동작은 그대로입니다.
+
+### 리팩토링
+- **파서 헬퍼 분리 (r1):** `BmsLongNoteChannels.TryReadLnType`·`AddLongNotePair` 및 `BmsLnObj.Marker.CanConvertPreviousToHold`를 추출했습니다.
+- **요약·프로브 분리 (r2):** `BmsSummaryPrinter.CountNotes`·`NoteSummaryCounts` 집계 분리 및 `ChartConversionProbe.ValidateNote`·`MixNoteIntoHash` 단계 분리를 적용했습니다.
+- **주입기 헬퍼 통합 (r3, r6):** `BgaInjector.CalcPrepareTimeoutSeconds` 분리, `BgmBgaInjector.UpdateMediaPath` 중복 통합, `BgaBgmSyncManager`·`BgaInjector`의 `IsAlive`·`SafeName` 헬퍼를 정리했습니다(기존 계약 테스트 문구는 보존).
+- **보고서·모니터 분리 (r4):** `CompatReport.Format`을 `AppendHeader`·`AppendListSection`·`AppendRuntimeIssuesSection`으로 나누고, `BgmGameEndMonitor`의 샘플 수집을 `CollectNoteSamples`로 분리했습니다.
+- **노트 프로세서 정리 (r5):** `FairyNoteProcessor.IsValidFairyLink` 분리 및 `HoldNoteProcessor.LogCandidateEndDiff` 후보 로그 중복 통합을 적용했습니다.
+- **오디오 검증·안전 로그 통합 (r7, r8):** `BgmLoader.IsValidAudioMetrics`를 분리해 `CustomBgmPlayer.TryExtractAudioClip`과 공유하고, `CustomBgmPlayer.StopPlayback`에 `gameObject == null` 가드를 추가했으며, `BmsParser.ParseBmsText` 끝의 빈 `catch`를 `ModLog.SafeInfo`로 통합했습니다.
+
+### 수정 · 업데이트 내성 · 성능
+- **계약 타입 표기 방어 (r7):** `GameCompatibility.ResolveContractType`·`ContractTypeLabel`에 null/빈 문자열 및 `List<...>` 닫는 꺾쇠 방어를 추가하고, `ModReferenceScanner.AddStateMachineMoveNextEdge`의 의도된 `catch` 주석을 명시했습니다.
+- **할당 최적화 (r9):** `BmsParser.FindFirstNonWhitespace`를 도입해 `DetectNoteDataValueWidth`·`CollectBpmInfo`·`CollectMeasureLengths`의 비매칭 줄 `TrimStart` 할당을 제거했습니다.
+
+### 테스트
+- 분리한 순수 헬퍼(`TryReadLnType`, `CalcPrepareTimeoutSeconds`, `IsValidAudioMetrics`, `CompatReport.Format`, `CountNotes`, `IsValidFairyLink`, `DetectNoteDataValueWidth`) 단위 테스트 12건을 기존 주제별 파일에 추가했습니다(총 1250개 통과, 게임 Mono 포함).
+
+### 확인
+- 오프라인 빌드·단위 테스트 검증(이번 회차 실기 게임 실행 점검은 미실시). 빌드 경고 0건, `tools\check_songs.ps1` 곡 5개 문제 0건.
+
 ## [0.16.1] - 2027-01-02
 
 ### 수정

@@ -129,5 +129,68 @@ namespace GRC2.Tests
         {
             Assert.Null(typeof(ArtworkImageFinder).GetMethod("IsCachedImageValid", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static));
         }
+
+        [Fact]
+        public void BmsSummaryPrinter_CountNotes_BucketsAllNoteTypes()
+        {
+            var notes = new System.Collections.Generic.List<BmsNote>
+            {
+                null,
+                new BmsNote { Type = NoteType.Touch },
+                new BmsNote { Type = NoteType.Hold },
+                new BmsNote { Type = NoteType.HoldEnd },
+                new BmsNote { Type = NoteType.Flick },
+                new BmsNote { Type = NoteType.Fairy },
+                new BmsNote { Type = NoteType.FairyEnd }
+            };
+
+            var counts = BmsSummaryPrinter.CountNotes(notes);
+            Assert.Equal(7, counts.TotalNotes);
+            Assert.Equal(1, counts.TouchNotes);
+            Assert.Equal(1, counts.HoldNotes);
+            Assert.Equal(1, counts.HoldEndNotes);
+            Assert.Equal(1, counts.FlickNotes);
+            Assert.Equal(1, counts.FairyNotes);
+            Assert.Equal(1, counts.FairyEndNotes);
+            Assert.Single(counts.HoldStarts);
+            Assert.Single(counts.HoldEnds);
+            Assert.Single(counts.FairyStarts);
+            Assert.Single(counts.FairyEnds);
+        }
+
+        [Fact]
+        public void FairyNoteProcessor_IsValidFairyLink_ValidatesTypeLaneAndTiming()
+        {
+            var start = new BmsNote { Type = NoteType.Fairy, Lane = 1, IsLeft = true, Time = 1.0f };
+            var end = new BmsNote { Type = NoteType.FairyEnd, Lane = 1, IsLeft = true, Time = 2.0f, StartNote = start };
+            Assert.True(GRC2.Processors.FairyNoteProcessor.IsValidFairyLink(start, end, 0.02f, out float delta));
+            Assert.Equal(1.0f, delta, 3);
+
+            end.Lane = 2;
+            Assert.False(GRC2.Processors.FairyNoteProcessor.IsValidFairyLink(start, end, 0.02f, out _));
+            end.Lane = 1;
+            end.Time = float.NaN;
+            Assert.False(GRC2.Processors.FairyNoteProcessor.IsValidFairyLink(start, end, 0.02f, out _));
+            end.Time = 0.5f;
+            Assert.False(GRC2.Processors.FairyNoteProcessor.IsValidFairyLink(start, end, 0.02f, out _));
+            end.Time = 2.0f;
+            end.StartNote = null;
+            Assert.False(GRC2.Processors.FairyNoteProcessor.IsValidFairyLink(start, end, 0.02f, out _));
+        }
+
+        [Fact]
+        public void BmsParser_DetectNoteDataValueWidth_SkipsLeadingWhitespaceAndComments()
+        {
+            var lines = new[]
+            {
+                "",
+                "   // #WAV001 a.wav",
+                "   #BPM 120",
+                "  #00011:01",
+                "  #WAV00A test.ogg"
+            };
+            Assert.Equal(3, BmsParser.DetectNoteDataValueWidth(lines));
+            Assert.Equal(2, BmsParser.DetectNoteDataValueWidth(new[] { "   ", "// #WAV001 a.wav", "  #WAV01 a.wav" }));
+        }
     }
 }

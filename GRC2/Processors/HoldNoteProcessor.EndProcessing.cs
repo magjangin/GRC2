@@ -109,11 +109,7 @@ namespace GRC2.Processors
 
             ModLog.SafeWarning($"[HoldNoteProcessor] allBmsNotes에서 찾은 홀드 시작 노트: {matchingStarts.Count}개");
             foreach (var start in matchingStarts)
-            {
-                var expectedEndTime = start.Time + start.Duration;
-                var timeDiff = Math.Abs(expectedEndTime - holdEnd.Time);
-                ModLog.SafeWarning($"[HoldNoteProcessor]   - Time={start.Time:F3}, Duration={start.Duration:F3}, ExpectedEnd={expectedEndTime:F3}, Diff={timeDiff:F3}");
-            }
+                LogCandidateEndDiff(start, holdEnd.Time);
 
             ModLog.SafeWarning($"[HoldNoteProcessor] holdStartMap에 있는 홀드 시작 노트:");
             bool foundInMap = false;
@@ -124,14 +120,19 @@ namespace GRC2.Processors
                     if (bmsNote.Lane == holdEnd.Lane && bmsNote.IsLeft == holdEnd.IsLeft)
                     {
                         foundInMap = true;
-                        var expectedEndTime = bmsNote.Time + bmsNote.Duration;
-                        var timeDiff = Math.Abs(expectedEndTime - holdEnd.Time);
-                        ModLog.SafeWarning($"[HoldNoteProcessor]   - Time={bmsNote.Time:F3}, Duration={bmsNote.Duration:F3}, ExpectedEnd={expectedEndTime:F3}, Diff={timeDiff:F3}");
+                        LogCandidateEndDiff(bmsNote, holdEnd.Time);
                     }
                 }
             }
             if (!foundInMap)
                 ModLog.SafeWarning("[HoldNoteProcessor]   (해당 레인의 홀드 시작 노트가 holdStartMap에 없습니다)");
+        }
+
+        private static void LogCandidateEndDiff(BmsNote start, float holdEndTime)
+        {
+            var expectedEndTime = start.Time + start.Duration;
+            var timeDiff = Math.Abs(expectedEndTime - holdEndTime);
+            ModLog.SafeWarning($"[HoldNoteProcessor]   - Time={start.Time:F3}, Duration={start.Duration:F3}, ExpectedEnd={expectedEndTime:F3}, Diff={timeDiff:F3}");
         }
 
         private static int CountHoldStarts(Dictionary<HoldEndKey, List<(NoteCreateData Note, BmsNote BmsNote)>> holdStartMap)

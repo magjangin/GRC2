@@ -178,12 +178,7 @@ namespace GRC2.Injectors
                     if (musicData == null || notes == null || notes.Length == 0)
                         return;
 
-                    var samples = new List<int>(notes.Length);
-                    for (int i = 0; i < notes.Length; i++)
-                    {
-                        if (notes[i] != null)
-                            samples.Add(notes[i].perfectSample);
-                    }
+                    var samples = CollectNoteSamples(notes);
 
                     int original = musicData.musicFadeOutEndSample;
                     int required = BgmFinishTimePolicy.FadeEndCoveringAllNotes(original, samples, out int excluded);
@@ -199,6 +194,17 @@ namespace GRC2.Injectors
                 {
                     ModLog.WarningThrottled("judge-count-fade", $"[BgmGameEndMonitor] 전체 노트 수 보정 실패(원본 계산 그대로): {ex.Message}", ex);
                 }
+            }
+
+            private static List<int> CollectNoteSamples(FairyNoteEditorLoader.NoteCreateData[] notes)
+            {
+                var samples = new List<int>(notes.Length);
+                for (int i = 0; i < notes.Length; i++)
+                {
+                    if (notes[i] != null)
+                        samples.Add(notes[i].perfectSample);
+                }
+                return samples;
             }
 
             [HarmonyFinalizer]

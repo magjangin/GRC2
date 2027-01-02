@@ -142,24 +142,19 @@ namespace GRC2.Injectors
         {
             // 현재 선택된 앨범의 파일 경로를 매번 그대로 따라갑니다(앨범 변경 대응).
             // 현재 앨범에 해당 파일이 없으면 null이 되어 그 주입은 건너뜁니다.
-            var currentBgaFile = Core.AlbumManager.GetCurrentBgaFile();
-            var currentBgmFile = Core.AlbumManager.GetCurrentBgmFile();
+            UpdateMediaPath(ref _bgaFilePath, Core.AlbumManager.GetCurrentBgaFile(), "BGA", "BGA를");
+            UpdateMediaPath(ref _bgmFilePath, Core.AlbumManager.GetCurrentBgmFile(), "BGM", "BGM을");
+        }
 
-            if (!string.Equals(currentBgaFile, _bgaFilePath, StringComparison.OrdinalIgnoreCase))
-            {
-                _bgaFilePath = currentBgaFile;
-                MelonLogger.Msg(_bgaFilePath != null
-                    ? $"[BgmBgaInjector] BGA 파일 경로 업데이트: {Path.GetFileName(_bgaFilePath)}"
-                    : "[BgmBgaInjector] 현재 앨범에 BGA 파일이 없어 원본 BGA를 그대로 씁니다.");
-            }
+        private static void UpdateMediaPath(ref string currentPath, string nextPath, string mediaLabel, string mediaObject)
+        {
+            if (string.Equals(nextPath, currentPath, StringComparison.OrdinalIgnoreCase))
+                return;
 
-            if (!string.Equals(currentBgmFile, _bgmFilePath, StringComparison.OrdinalIgnoreCase))
-            {
-                _bgmFilePath = currentBgmFile;
-                MelonLogger.Msg(_bgmFilePath != null
-                    ? $"[BgmBgaInjector] BGM 파일 경로 업데이트: {Path.GetFileName(_bgmFilePath)}"
-                    : "[BgmBgaInjector] 현재 앨범에 BGM 파일이 없어 원본 BGM을 그대로 씁니다.");
-            }
+            currentPath = nextPath;
+            MelonLogger.Msg(currentPath != null
+                ? $"[BgmBgaInjector] {mediaLabel} 파일 경로 업데이트: {Path.GetFileName(currentPath)}"
+                : $"[BgmBgaInjector] 현재 앨범에 {mediaLabel} 파일이 없어 원본 {mediaObject} 그대로 씁니다.");
         }
 
         private static bool ShouldAttemptBgmInjection() =>

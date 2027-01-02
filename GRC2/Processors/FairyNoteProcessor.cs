@@ -212,22 +212,7 @@ namespace GRC2.Processors
                     continue;
 
                 var end = start.EndNote;
-                if (end == null || end.Type != NoteType.FairyEnd)
-                {
-                    UnlinkFairyPair(start, end);
-                    invalidated++;
-                    continue;
-                }
-
-                if (end.StartNote != start || start.Lane != end.Lane || start.IsLeft != end.IsLeft)
-                {
-                    UnlinkFairyPair(start, end);
-                    invalidated++;
-                    continue;
-                }
-
-                float timeDelta = end.Time - start.Time;
-                if (float.IsNaN(timeDelta) || float.IsInfinity(timeDelta) || timeDelta < -timeTolerance || EndsBeforeStart(start, end))
+                if (!IsValidFairyLink(start, end, timeTolerance, out float timeDelta))
                 {
                     UnlinkFairyPair(start, end);
                     invalidated++;
@@ -238,6 +223,18 @@ namespace GRC2.Processors
             }
 
             return invalidated;
+        }
+
+        internal static bool IsValidFairyLink(BmsNote start, BmsNote end, float timeTolerance, out float timeDelta)
+        {
+            timeDelta = 0f;
+            if (start == null || end == null || start.Type != NoteType.Fairy || end.Type != NoteType.FairyEnd)
+                return false;
+            if (end.StartNote != start || start.Lane != end.Lane || start.IsLeft != end.IsLeft)
+                return false;
+
+            timeDelta = end.Time - start.Time;
+            return !float.IsNaN(timeDelta) && !float.IsInfinity(timeDelta) && timeDelta >= -timeTolerance && !EndsBeforeStart(start, end);
         }
 
         private static int FindBestEndCandidateIndex(BmsNote start, List<BmsNote> unmatchedEnds, bool[] usedEnds, float timeTolerance, float windowSeconds, bool preferWindow)
