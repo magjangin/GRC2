@@ -146,34 +146,10 @@ namespace GRC2.Parsers
                     var trimmed = line.TrimStart();
                     if (trimmed.StartsWith("//", StringComparison.Ordinal)) continue;
 
-                    if (title == null)
+                    if (TryReadHeader(TitleHeaderRegex, trimmed, ref title) || TryReadHeader(ArtistHeaderRegex, trimmed, ref artist))
                     {
-                        var m = TitleHeaderRegex.Match(trimmed);
-                        if (m.Success)
-                        {
-                            string val = TextFileDecoder.Compose(m.Groups[1].Value.Trim());
-                            if (!string.IsNullOrEmpty(val))
-                            {
-                                title = val;
-                                if (artist != null) break;
-                            }
-                            continue;
-                        }
-                    }
-
-                    if (artist == null)
-                    {
-                        var m = ArtistHeaderRegex.Match(trimmed);
-                        if (m.Success)
-                        {
-                            string val = TextFileDecoder.Compose(m.Groups[1].Value.Trim());
-                            if (!string.IsNullOrEmpty(val))
-                            {
-                                artist = val;
-                                if (title != null) break;
-                            }
-                            continue;
-                        }
+                        if (title != null && artist != null) break;
+                        continue;
                     }
 
                     // 마디 데이터(#xxx01: 등)가 나오기 시작하면 헤더 영역이 끝난 것이므로 중단
@@ -185,6 +161,17 @@ namespace GRC2.Parsers
             }
 
             return (title, artist);
+        }
+
+        /// <summary>아직 못 읽은 항목의 줄이면 값을 담고 true. 값이 비어 있으면 다음 줄을 기다리도록 null로 남깁니다.</summary>
+        private static bool TryReadHeader(Regex header, string line, ref string value)
+        {
+            if (value != null) return false;
+            var match = header.Match(line);
+            if (!match.Success) return false;
+            string text = TextFileDecoder.Compose(match.Groups[1].Value.Trim());
+            if (!string.IsNullOrEmpty(text)) value = text;
+            return true;
         }
 
         /// <summary>
