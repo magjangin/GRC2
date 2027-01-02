@@ -4,6 +4,26 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [Unreleased]
+
+안정성·유지보수성 강화 및 리팩토링 10회차(재실행)이며 플레이 동작은 그대로입니다.
+
+### 리팩토링
+- **미리듣기·세이브 차단 정리 (r1, r2):** `PreviewAudioManager`에 `IsAlive`·`IsSlotStillOwned`·`MuteUpdaterSources`·`RememberPreviewVolume` 헬퍼를 통합하고, `RecordBlockPatch`의 스냅샷 캡처·복원(`CaptureSnapshot`·`RestoreSnapshot`) 및 하이스코어 초기화(`ResetOldHighScore`) 중복을 분리했습니다.
+- **아트워크 캐시 정리 (r3):** `CustomAssetManager`에 `EvictOverflowArtwork`·`AddCallbackIfNotNull`·`ReplaceCurrentSpriteIfSame` 헬퍼를 통합했습니다(기존 계약 테스트 문구 보존).
+- **무인 점검·설정 정리 (r4, r5):** `SmokeTest`에서 `CalcTimeoutSeconds`·`CalcMiddleSample`·`ShouldPressTouchNote` 순수 헬퍼를 분리하고 씬 UI null 방어를 보강했으며, `CustomKeySettings`에 `EnsureConfigFileExists`·`DetectNewline`·`IsCommentLine`·`IsInlineCommentStart`·`NormalizeNumberChar` 헬퍼를 분리했습니다.
+- **스캔·폰트·진단 정리 (r6, r7):** `AlbumManager.Scanning`에 `IsSameHwaRoot`·`ShouldIncludeAlbumDirectory`·`RecordFolderSignature`를 통합하고, `FontFallback`에 `MarkAssetDontUnload`·`AddMissingFallbackFonts`를 통합했으며, `ResultScreenDiagnostics`에 `IsScannableActiveText`·`AppendGlyphDetails`·`AppendMaterialDetails`를 분리했습니다.
+
+### 수정 · 성능
+- **예외 격리·파괴 가드 (r8):** `PlaySceneArtworkInjector.StopActiveCoroutine`의 코루틴 중지 예외를 격리하고, `TextMarquee.LateUpdate`에 `_text.gameObject == null` 가드와 `IsMaskClipping` 헬퍼를 추가했으며, `CustomMusicIdRegistry.TryDeleteIfEmptyLegacyDirectory`를 분리했습니다.
+- **할당 최적화 (r9):** `BmsNoteDataParser.FindTrimmedBounds`를 도입해 `ParseTokens`의 불필요한 `Trim()` 할당과 `IgnoredChannelNotes.AddLine`의 임시 리스트 할당을 제거했습니다.
+
+### 테스트
+- 분리한 순수 헬퍼(`ParseHexData`, `IgnoredChannelNotes.AddLine`, `DetectNewline`, `NormalizeNumberText`, `StripInlineComment`, `ShouldIncludeAlbumDirectory`, `CalcTimeoutSeconds`, `CalcMiddleSample`, `ShouldPressTouchNote`) 및 파괴 가드 단위 테스트 15건을 기존 주제별 파일에 추가했습니다(총 1265개 통과, 게임 Mono 포함).
+
+### 확인
+- 오프라인 빌드·단위 테스트 검증(이번 회차 실기 게임 실행 점검은 미실시). 빌드 경고 0건, `tools\check_songs.ps1` 곡 5개 문제 0건.
+
 ## [0.16.2] - 2027-01-02
 
 안정성·유지보수성 강화 및 리팩토링 10회차 중심이며 플레이 동작은 그대로입니다.
