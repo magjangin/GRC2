@@ -65,27 +65,7 @@ namespace GRC2.Harmony
                     if (!ShouldBlock || sceneInitParam == null)
                         return;
 
-                    if (!TryGetPlayerMusicData(out var playerMusicData))
-                        return;
-
-                    int id = ResolveMusicId(sceneInitParam.musicData);
-                    int difficulty = (int)sceneInitParam.difficulty;
-                    if (id < 0 || id >= playerMusicData.Length)
-                        return;
-
-                    var playData = playerMusicData[id];
-                    if (!HasRecordSlot(playData, difficulty))
-                        return;
-
-                    __state = new Snapshot
-                    {
-                        MusicId = id,
-                        Difficulty = difficulty,
-                        HighScore = playData.highScoreArray[difficulty],
-                        MaxCombo = playData.maxComboArray[difficulty],
-                        PlayCount = playData.playCountArray[difficulty],
-                        PlayFlag = playData.playFlagArray[difficulty]
-                    };
+                    __state = CaptureSnapshot(sceneInitParam);
                 }
                 catch (Exception ex)
                 {
@@ -102,34 +82,13 @@ namespace GRC2.Harmony
                         return;
 
                     // 필드가 사라져도 아래 기록 원복은 계속해야 하므로 이 줄만 건너뜁니다.
-                    if (__instance != null && __instance.gameObject != null && OldHighScoreRef.IsAvailable)
-                    {
-                        try
-                        {
-                            OldHighScoreRef[__instance] = 0;
-                        }
-                        catch (Exception ex)
-                        {
-                            ErrorLogger.LogWarning(ex, "[RecordBlockPatch]", "이전 하이스코어 초기화 오류");
-                        }
-                    }
+                    ResetOldHighScore(__instance, "이전 하이스코어 초기화 오류");
 
                     if (__state == null)
                         return;
 
-                    if (!TryGetPlayerMusicData(out var playerMusicData) || __state.MusicId < 0 || __state.MusicId >= playerMusicData.Length)
-                        return;
-
-                    var playData = playerMusicData[__state.MusicId];
-                    if (!HasRecordSlot(playData, __state.Difficulty))
-                        return;
-
-                    playData.highScoreArray[__state.Difficulty] = __state.HighScore;
-                    playData.maxComboArray[__state.Difficulty] = __state.MaxCombo;
-                    playData.playCountArray[__state.Difficulty] = __state.PlayCount;
-                    playData.playFlagArray[__state.Difficulty] = __state.PlayFlag;
-
-                    MelonLogger.Msg("[RecordBlockPatch] AutoPlay/판정조작 결과 기록 차단: 베스트/콤보/플레이수/클리어뱃지 원복");
+                    if (RestoreSnapshot(__state))
+                        MelonLogger.Msg("[RecordBlockPatch] AutoPlay/판정조작 결과 기록 차단: 베스트/콤보/플레이수/클리어뱃지 원복");
                 }
                 catch (Exception ex)
                 {
@@ -146,10 +105,10 @@ namespace GRC2.Harmony
             {
                 try
                 {
-                    if (__instance == null || __instance.gameObject == null || !ShouldBlock || !OldHighScoreRef.IsAvailable)
+                    if (!ShouldBlock)
                         return;
 
-                    OldHighScoreRef[__instance] = 0;
+                    ResetOldHighScore(__instance, "결과 애니메이션 이전 하이스코어 초기화 오류");
                 }
                 catch (Exception ex)
                 {
@@ -208,6 +167,66 @@ namespace GRC2.Harmony
                 difficulty < comboLen &&
                 difficulty < countLen &&
                 difficulty < flagLen;
+        }
+
+        private static Snapshot CaptureSnapshot(cRythmGameResultSceneManageObject.InitializeParam sceneInitParam)
+        {
+            if (!TryGetPlayerMusicData(out var playerMusicData))
+                return null;
+
+            int id = ResolveMusicId(sceneInitParam.musicData);
+            int difficulty = (int)sceneInitParam.difficulty;
+            if (id < 0 || id >= playerMusicData.Length)
+                return null;
+
+            var playData = playerMusicData[id];
+            if (!HasRecordSlot(playData, difficulty))
+                return null;
+
+            return new Snapshot
+            {
+                MusicId = id,
+                Difficulty = difficulty,
+                HighScore = playData.highScoreArray[difficulty],
+                MaxCombo = playData.maxComboArray[difficulty],
+                PlayCount = playData.playCountArray[difficulty],
+                PlayFlag = playData.playFlagArray[difficulty]
+            };
+        }
+
+        private static bool RestoreSnapshot(Snapshot snapshot)
+        {
+            if (!TryGetPlayerMusicData(out var playerMusicData) ||
+                snapshot.MusicId < 0 ||
+                snapshot.MusicId >= playerMusicData.Length)
+            {
+                return false;
+            }
+
+            var playData = playerMusicData[snapshot.MusicId];
+            if (!HasRecordSlot(playData, snapshot.Difficulty))
+                return false;
+
+            playData.highScoreArray[snapshot.Difficulty] = snapshot.HighScore;
+            playData.maxComboArray[snapshot.Difficulty] = snapshot.MaxCombo;
+            playData.playCountArray[snapshot.Difficulty] = snapshot.PlayCount;
+            playData.playFlagArray[snapshot.Difficulty] = snapshot.PlayFlag;
+            return true;
+        }
+
+        private static void ResetOldHighScore(cRythmGameResultSceneUpdater instance, string errorContext)
+        {
+            if (instance == null || instance.gameObject == null || !OldHighScoreRef.IsAvailable)
+                return;
+
+            try
+            {
+                OldHighScoreRef[instance] = 0;
+            }
+            catch (Exception ex)
+            {
+                ErrorLogger.LogWarning(ex, "[RecordBlockPatch]", errorContext);
+            }
         }
 
         private static bool TryGetPlayerMusicData(out sSaveDataDirector.PlayerMusicPlayData[] playerMusicData)
