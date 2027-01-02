@@ -61,7 +61,7 @@ GRC2 は、GUNVOLT RECORDS Cychronicle にカスタム譜面、BGM、BGA、ア�
 dotnet test GRC2.sln --logger "console;verbosity=normal"
 ```
 
-または `test_debug.bat` を実行するか、以下のようにテストプロジェクトを直接指定してください（2027-01-01 v0.15.14 時点、実際の譜面・楽曲フォルダのゴールデンテストを含む）。インストールされたゲームが検証済みビルドと同じかどうかは、`tools\check_game_version.ps1` でゲームを起動せずに確認できます。
+または `test_debug.bat` を実行するか、以下のようにテストプロジェクトを直接指定してください（2027-01-02 v0.15.15 時点、実際の譜面・楽曲フォルダのゴールデンテストを含む）。インストールされたゲームが検証済みビルドと同じかどうかは、`tools\check_game_version.ps1` でゲームを起動せずに確認できます。
 
 ```powershell
 dotnet test GRC2.Tests\GRC2.Tests.csproj --no-restore --logger "console;verbosity=normal"

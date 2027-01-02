@@ -164,48 +164,18 @@ Commands:
 
     private static void PrintTypeHierarchy(BaseTypeDeclarationSyntax typeNode, SyntaxTree tree, int minLines, bool compact, string indent)
     {
-        var span = tree.GetLineSpan(typeNode.Span);
-        int start = span.StartLinePosition.Line + 1;
-        int end = span.EndLinePosition.Line + 1;
-        int lines = end - start + 1;
-
-        string kind = typeNode switch
-        {
-            ClassDeclarationSyntax => "class",
-            StructDeclarationSyntax => "struct",
-            InterfaceDeclarationSyntax => "interface",
-            RecordDeclarationSyntax => "record",
-            EnumDeclarationSyntax => "enum",
-            _ => "type"
-        };
-
-        string name = typeNode.Identifier.Text;
-        string typeParams = "";
-        if (typeNode is TypeDeclarationSyntax td && td.TypeParameterList != null)
-        {
-            typeParams = td.TypeParameterList.ToString();
-        }
-
-        string baseList = typeNode.BaseList != null ? $" : {typeNode.BaseList.Types}" : "";
-        string mods = typeNode.Modifiers.ToString();
-        if (!string.IsNullOrEmpty(mods)) mods += " ";
-
-        Console.WriteLine($"{indent}{mods}{kind} {name}{typeParams}{baseList} [L{start}-L{end}, {lines} lines]");
+        Console.WriteLine($"{indent}{DescribeType(typeNode)} {LinesOf(tree, typeNode).Tag}");
 
         if (typeNode is EnumDeclarationSyntax enumSyntax)
         {
-            if (!compact)
-            {
-                var members = string.Join(", ", enumSyntax.Members.Select(m => m.Identifier.Text));
-                if (members.Length > 80) members = members.Substring(0, 77) + "...";
-                Console.WriteLine($"{indent}    Values: {members}");
-            }
+            if (compact) return;
+            var members = string.Join(", ", enumSyntax.Members.Select(m => m.Identifier.Text));
+            if (members.Length > 80) members = members.Substring(0, 77) + "...";
+            Console.WriteLine($"{indent}    Values: {members}");
             return;
         }
 
         if (typeNode is not TypeDeclarationSyntax typeDecl) return;
-
-        // 멤버 순회
         foreach (var member in typeDecl.Members)
         {
             if (member is BaseTypeDeclarationSyntax nestedType)
@@ -214,49 +184,54 @@ Commands:
                 continue;
             }
 
-            var mSpan = tree.GetLineSpan(member.Span);
-            int mStart = mSpan.StartLinePosition.Line + 1;
-            int mEnd = mSpan.EndLinePosition.Line + 1;
-            int mLines = mEnd - mStart + 1;
+            var lines = LinesOf(tree, member);
+            if (lines.Count < minLines) continue;
+            if (DescribeMember(member, lines, compact) is { } text) Console.WriteLine($"{indent}  {text}");
+        }
+    }
 
-            if (mLines < minLines) continue;
+    private static string DescribeType(BaseTypeDeclarationSyntax type)
+    {
+        string kind = type switch
+        {
+            ClassDeclarationSyntax => "class",
+            StructDeclarationSyntax => "struct",
+            InterfaceDeclarationSyntax => "interface",
+            RecordDeclarationSyntax => "record",
+            EnumDeclarationSyntax => "enum",
+            _ => "type"
+        };
+        string typeParams = (type as TypeDeclarationSyntax)?.TypeParameterList?.ToString() ?? "";
+        string baseList = type.BaseList != null ? $" : {type.BaseList.Types}" : "";
+        string mods = type.Modifiers.ToString();
+        if (mods.Length > 0) mods += " ";
+        return $"{mods}{kind} {type.Identifier.Text}{typeParams}{baseList}";
+    }
 
-            string memberIndent = indent + "  ";
-            switch (member)
-            {
-                case MethodDeclarationSyntax method:
-                    string mSig = $"{method.Modifiers} {method.ReturnType} {method.Identifier}{method.TypeParameterList}{method.ParameterList}".Trim();
-                    Console.WriteLine($"{memberIndent}{mSig} [L{mStart}-L{mEnd}, {mLines} lines]");
-                    break;
-
-                case ConstructorDeclarationSyntax ctor:
-                    string cSig = $"{ctor.Modifiers} {ctor.Identifier}{ctor.ParameterList}".Trim();
-                    Console.WriteLine($"{memberIndent}{cSig} [L{mStart}-L{mEnd}, {mLines} lines]");
-                    break;
-
-                case PropertyDeclarationSyntax prop:
-                    string pSig = $"{prop.Modifiers} {prop.Type} {prop.Identifier}".Trim();
-                    string accessors = prop.AccessorList != null 
-                        ? $" {{ {string.Join(" ", prop.AccessorList.Accessors.Select(a => a.Keyword.Text + ";"))} }}" 
-                        : (prop.ExpressionBody != null ? " => ...;" : ";");
-                    Console.WriteLine($"{memberIndent}{pSig}{accessors} [L{mStart}-L{mEnd}, {mLines} lines]");
-                    break;
-
-                case FieldDeclarationSyntax field when !compact:
-                    string fVars = string.Join(", ", field.Declaration.Variables.Select(v =>
-                        field.Modifiers.Any(SyntaxKind.ConstKeyword) && v.Initializer != null
-                            ? $"{v.Identifier} = {v.Initializer.Value}"
-                            : v.Identifier.Text));
-                    string fSig = $"{field.Modifiers} {field.Declaration.Type} {fVars}".Trim();
-                    Console.WriteLine($"{memberIndent}{fSig}; [L{mStart}]");
-                    break;
-
-                case EventFieldDeclarationSyntax evt:
-                    string eVars = string.Join(", ", evt.Declaration.Variables.Select(v => v.Identifier.Text));
-                    string eSig = $"{evt.Modifiers} event {evt.Declaration.Type} {eVars}".Trim();
-                    Console.WriteLine($"{memberIndent}{eSig}; [L{mStart}]");
-                    break;
-            }
+    /// <summary>멤버 한 줄. 간단히 보기(compact)에서 빼는 필드와 모르는 종류는 null.</summary>
+    private static string? DescribeMember(MemberDeclarationSyntax member, LineRange lines, bool compact)
+    {
+        switch (member)
+        {
+            case MethodDeclarationSyntax method:
+                return $"{$"{method.Modifiers} {method.ReturnType} {method.Identifier}{method.TypeParameterList}{method.ParameterList}".Trim()} {lines.Tag}";
+            case ConstructorDeclarationSyntax ctor:
+                return $"{$"{ctor.Modifiers} {ctor.Identifier}{ctor.ParameterList}".Trim()} {lines.Tag}";
+            case PropertyDeclarationSyntax prop:
+                string accessors = prop.AccessorList != null
+                    ? $" {{ {string.Join(" ", prop.AccessorList.Accessors.Select(a => a.Keyword.Text + ";"))} }}"
+                    : prop.ExpressionBody != null ? " => ...;" : ";";
+                return $"{$"{prop.Modifiers} {prop.Type} {prop.Identifier}".Trim()}{accessors} {lines.Tag}";
+            case FieldDeclarationSyntax field when !compact:
+                bool isConst = field.Modifiers.Any(SyntaxKind.ConstKeyword);
+                string fields = string.Join(", ", field.Declaration.Variables.Select(v =>
+                    isConst && v.Initializer != null ? $"{v.Identifier} = {v.Initializer.Value}" : v.Identifier.Text));
+                return $"{$"{field.Modifiers} {field.Declaration.Type} {fields}".Trim()}; [L{lines.Start}]";
+            case EventFieldDeclarationSyntax evt:
+                string events = string.Join(", ", evt.Declaration.Variables.Select(v => v.Identifier.Text));
+                return $"{$"{evt.Modifiers} event {evt.Declaration.Type} {events}".Trim()}; [L{lines.Start}]";
+            default:
+                return null;
         }
     }
 
@@ -300,67 +275,10 @@ Commands:
             if (!text.Contains(query, StringComparison.OrdinalIgnoreCase) && !isRegex)
                 continue;
 
-            var tree = CSharpSyntaxTree.ParseText(text);
-            var root = tree.GetRoot();
-
-            // 타입 검사
-            if (kindFilter is "all" or "class" or "type")
+            foreach (string match in FindInFile(file, CSharpSyntaxTree.ParseText(text), kindFilter, Matches))
             {
-                foreach (var td in root.DescendantNodes().OfType<BaseTypeDeclarationSyntax>())
-                {
-                    if (Matches(td.Identifier.Text))
-                    {
-                        var span = tree.GetLineSpan(td.Span);
-                        Console.WriteLine($"[Type] {GetRelative(file)}:{span.StartLinePosition.Line + 1}  {td.Modifiers} {td.Identifier}");
-                        matchCount++;
-                    }
-                }
-            }
-
-            // 메서드/생성자 검사
-            if (kindFilter is "all" or "method")
-            {
-                foreach (var md in root.DescendantNodes().OfType<MethodDeclarationSyntax>())
-                {
-                    if (Matches(md.Identifier.Text))
-                    {
-                        var span = tree.GetLineSpan(md.Span);
-                        int start = span.StartLinePosition.Line + 1;
-                        int end = span.EndLinePosition.Line + 1;
-                        string parentName = GetParentTypeName(md);
-                        string sig = $"{md.ReturnType} {parentName}.{md.Identifier}{md.ParameterList}";
-                        Console.WriteLine($"[Method] {GetRelative(file)}:L{start}-L{end} ({end - start + 1} lines)  {sig}");
-                        matchCount++;
-                    }
-                }
-
-                foreach (var cd in root.DescendantNodes().OfType<ConstructorDeclarationSyntax>())
-                {
-                    if (Matches(cd.Identifier.Text))
-                    {
-                        var span = tree.GetLineSpan(cd.Span);
-                        int start = span.StartLinePosition.Line + 1;
-                        int end = span.EndLinePosition.Line + 1;
-                        string sig = $"{cd.Identifier}{cd.ParameterList}";
-                        Console.WriteLine($"[Ctor] {GetRelative(file)}:L{start}-L{end} ({end - start + 1} lines)  {sig}");
-                        matchCount++;
-                    }
-                }
-            }
-
-            // 프로퍼티 검사
-            if (kindFilter is "all" or "prop" or "property")
-            {
-                foreach (var pd in root.DescendantNodes().OfType<PropertyDeclarationSyntax>())
-                {
-                    if (Matches(pd.Identifier.Text))
-                    {
-                        var span = tree.GetLineSpan(pd.Span);
-                        string parentName = GetParentTypeName(pd);
-                        Console.WriteLine($"[Property] {GetRelative(file)}:{span.StartLinePosition.Line + 1}  {pd.Type} {parentName}.{pd.Identifier}");
-                        matchCount++;
-                    }
-                }
+                Console.WriteLine(match);
+                matchCount++;
             }
         }
 
@@ -368,9 +286,51 @@ Commands:
         return 0;
     }
 
+    /// <summary>한 파일에서 이름이 맞는 선언을 타입 → 메서드 → 생성자 → 프로퍼티 차례로 찾습니다.</summary>
+    private static IEnumerable<string> FindInFile(string file, SyntaxTree tree, string kind, Func<string, bool> matches)
+    {
+        string path = GetRelative(file);
+        var nodes = tree.GetRoot().DescendantNodes().ToList();
+
+        if (kind is "all" or "class" or "type")
+        {
+            foreach (var type in nodes.OfType<BaseTypeDeclarationSyntax>().Where(n => matches(n.Identifier.Text)))
+                yield return $"[Type] {path}:{LinesOf(tree, type).Start}  {type.Modifiers} {type.Identifier}";
+        }
+
+        if (kind is "all" or "method")
+        {
+            foreach (var method in nodes.OfType<MethodDeclarationSyntax>().Where(n => matches(n.Identifier.Text)))
+                yield return $"[Method] {path}:{LinesOf(tree, method).Span}  {method.ReturnType} {GetParentTypeName(method)}.{method.Identifier}{method.ParameterList}";
+            foreach (var ctor in nodes.OfType<ConstructorDeclarationSyntax>().Where(n => matches(n.Identifier.Text)))
+                yield return $"[Ctor] {path}:{LinesOf(tree, ctor).Span}  {ctor.Identifier}{ctor.ParameterList}";
+        }
+
+        if (kind is "all" or "prop" or "property")
+        {
+            foreach (var prop in nodes.OfType<PropertyDeclarationSyntax>().Where(n => matches(n.Identifier.Text)))
+                yield return $"[Property] {path}:{LinesOf(tree, prop).Start}  {prop.Type} {GetParentTypeName(prop)}.{prop.Identifier}";
+        }
+    }
+
     #endregion
 
     #region Helpers
+
+    /// <summary>선언이 차지하는 줄 범위(1부터 셈).</summary>
+    private readonly record struct LineRange(int Start, int End)
+    {
+        public int Count => End - Start + 1;
+        public bool Contains(int line) => Start <= line && line <= End;
+        public string Tag => $"[L{Start}-L{End}, {Count} lines]";
+        public string Span => $"L{Start}-L{End} ({Count} lines)";
+    }
+
+    private static LineRange LinesOf(SyntaxTree tree, SyntaxNode node)
+    {
+        var span = tree.GetLineSpan(node.Span);
+        return new LineRange(span.StartLinePosition.Line + 1, span.EndLinePosition.Line + 1);
+    }
 
     private static int ParseIntOption(string value, string optionName)
     {

@@ -4,6 +4,18 @@
 `GRC2/Properties/AssemblyInfo.cs`의 `AssemblyVersion`·`AssemblyFileVersion`·`MelonInfo`, 그리고 이 파일.
 0.6.0 이전 내역은 [GitHub 릴리즈](https://github.com/magjangin/GRC2/releases)를 보세요.
 
+## [0.15.15] - 2027-01-02
+
+리팩토링 중심이며 플레이 동작은 그대로입니다.
+
+### 리팩토링
+- 앨범 폴더 훑기(`AlbumManager.ScanAlbums`)를 `TryReuseFolder`·`RescanFolder`로, 제목·아티스트 읽기의 같은 코드 두 벌을 `TryReadHeader`로 나눴습니다.
+- 개발용 `tools/CsSymbolTool`의 100줄 안팎 함수 다섯 개를 나눴습니다. 결과는 5,057줄 모두 이전과 같습니다.
+- `tools/check_shared_sources.py`가 KALPA 모드까지 아홉 곳을 견줍니다.
+
+### 확인
+- 시험 1227개 통과. 모드가 부르는 게임 멤버 1,515개와 훅 대상 54개가 설치된 게임에 모두 있는 것을 확인했습니다.
+
 ## [0.15.14] - 2027-01-01
 
 곡 정보 파일을 더 너그럽게 읽습니다. 플레이 동작은 그대로입니다.

@@ -59,25 +59,14 @@ namespace GRC2.Core
                 {
                     string albumKey = GetAlbumKey(albumFolder, hwaFolderPath);
                     seenKeys.Add(albumKey);
-                    AlbumInfo albumInfo;
-                    ulong signature = 0;
-                    bool hasSignature = folderSignatures != null && folderSignatures.TryGetValue(albumKey, out signature);
-                    if (hasSignature && _scanCache.TryGetValue(albumKey, out var cached) && cached.Signature == signature)
+                    ulong? signature = folderSignatures != null && folderSignatures.TryGetValue(albumKey, out ulong known) ? known : (ulong?)null;
+                    if (TryReuseFolder(albumFolder, albumKey, signature, out var albumInfo))
                     {
-                        // 파일 이름·크기·수정 시각이 모두 같으므로 스캔 결과도 같습니다. info.txt·BMS 헤더를 다시 읽지 않습니다.
-                        albumInfo = cached.Info;
-                        _lastReusedFolders.Add(PathHelper.TrimTrailingSeparators(albumFolder));
                         reused++;
                     }
                     else
                     {
-                        string[] knownFileNames = null;
-                        folderFileNames?.TryGetValue(albumKey, out knownFileNames);
-                        albumInfo = ReadAlbumFolder(albumFolder, albumKey, knownFileNames);
-                        if (hasSignature)
-                            _scanCache[albumKey] = (signature, albumInfo);
-                        else
-                            _scanCache.Remove(albumKey);
+                        albumInfo = RescanFolder(albumFolder, albumKey, signature, folderFileNames);
                         rescanned++;
                     }
                     RegisterAlbumInfo(albumKey, albumInfo);
@@ -95,6 +84,29 @@ namespace GRC2.Core
                 ModLog.SafeError($"[AlbumManager] 앨범 스캔 오류: {ex.Message}", ex);
                 ModLog.SafeError(ex.StackTrace);
             }
+        }
+
+        /// <summary>파일 이름·크기·수정 시각이 모두 지난번과 같으면 그 결과를 씁니다. info.txt·BMS 헤더를 다시 읽지 않습니다.</summary>
+        private static bool TryReuseFolder(string albumFolder, string albumKey, ulong? signature, out AlbumInfo albumInfo)
+        {
+            albumInfo = null;
+            if (signature == null || !_scanCache.TryGetValue(albumKey, out var cached) || cached.Signature != signature.Value)
+                return false;
+            albumInfo = cached.Info;
+            _lastReusedFolders.Add(PathHelper.TrimTrailingSeparators(albumFolder));
+            return true;
+        }
+
+        private static AlbumInfo RescanFolder(string albumFolder, string albumKey, ulong? signature, IReadOnlyDictionary<string, string[]> folderFileNames)
+        {
+            string[] knownFileNames = null;
+            folderFileNames?.TryGetValue(albumKey, out knownFileNames);
+            var albumInfo = ReadAlbumFolder(albumFolder, albumKey, knownFileNames);
+            if (signature != null)
+                _scanCache[albumKey] = (signature.Value, albumInfo);
+            else
+                _scanCache.Remove(albumKey);
+            return albumInfo;
         }
 
         /// <summary>지금 등록된 (앨범 키 -> MusicID)를 <paramref name="idsByKey"/>에 담고, 선택된 앨범의 키(없으면 null)를 돌려줍니다.</summary>

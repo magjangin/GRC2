@@ -34,65 +34,44 @@ internal partial class Program
         var tree = CSharpSyntaxTree.ParseText(text);
         var root = tree.GetRoot();
 
-        // 1. 숫자로 라인 번호가 지정된 경우
-        if (int.TryParse(target, out int lineNo))
+        bool isLine = int.TryParse(target, out int lineNo);
+        var found = isLine ? FindAtLine(tree, lineNo) : FindByName(root, target);
+        if (found.Count == 0)
         {
-            var targetNode = root.DescendantNodes()
-                .Where(n => n is MethodDeclarationSyntax or BaseTypeDeclarationSyntax or PropertyDeclarationSyntax or ConstructorDeclarationSyntax)
-                .Where(n =>
-                {
-                    var span = tree.GetLineSpan(n.Span);
-                    return span.StartLinePosition.Line + 1 <= lineNo && lineNo <= span.EndLinePosition.Line + 1;
-                })
-                .OrderBy(n => n.Span.Length)
-                .FirstOrDefault();
-
-            if (targetNode != null)
-            {
-                PrintExtractedNode(targetNode, tree, file);
-                return 0;
-            }
-
-            Console.Error.WriteLine($"No symbol found enclosing line {lineNo}.");
+            Console.Error.WriteLine(isLine
+                ? $"No symbol found enclosing line {lineNo}."
+                : $"Symbol '{target}' not found in {file}.");
             return 1;
         }
 
-        // 2. 심볼 이름으로 지정된 경우
-        var matchingNodes = root.DescendantNodes()
-            .Where(n =>
-            {
-                return n switch
-                {
-                    MethodDeclarationSyntax m => m.Identifier.Text.Equals(target, StringComparison.OrdinalIgnoreCase),
-                    BaseTypeDeclarationSyntax t => t.Identifier.Text.Equals(target, StringComparison.OrdinalIgnoreCase),
-                    PropertyDeclarationSyntax p => p.Identifier.Text.Equals(target, StringComparison.OrdinalIgnoreCase),
-                    _ => false
-                };
-            })
-            .ToList();
-
-        if (matchingNodes.Count == 0)
-        {
-            Console.Error.WriteLine($"Symbol '{target}' not found in {file}.");
-            return 1;
-        }
-
-        foreach (var node in matchingNodes)
-        {
+        foreach (var node in found)
             PrintExtractedNode(node, tree, file);
-        }
-
         return 0;
     }
 
+    /// <summary>그 줄을 감싸는 선언 가운데 가장 작은 것 하나.</summary>
+    private static List<SyntaxNode> FindAtLine(SyntaxTree tree, int line)
+        => tree.GetRoot().DescendantNodes()
+            .Where(n => n is MethodDeclarationSyntax or BaseTypeDeclarationSyntax or PropertyDeclarationSyntax or ConstructorDeclarationSyntax)
+            .Where(n => LinesOf(tree, n).Contains(line))
+            .OrderBy(n => n.Span.Length)
+            .Take(1)
+            .ToList();
+
+    private static List<SyntaxNode> FindByName(SyntaxNode root, string name)
+        => root.DescendantNodes()
+            .Where(n => string.Equals(name, n switch
+            {
+                MethodDeclarationSyntax m => m.Identifier.Text,
+                BaseTypeDeclarationSyntax t => t.Identifier.Text,
+                PropertyDeclarationSyntax p => p.Identifier.Text,
+                _ => null
+            }, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
     private static void PrintExtractedNode(SyntaxNode node, SyntaxTree tree, string file)
     {
-        var span = tree.GetLineSpan(node.Span);
-        int start = span.StartLinePosition.Line + 1;
-        int end = span.EndLinePosition.Line + 1;
-        int lines = end - start + 1;
-
-        Console.WriteLine($"// === [Extract] {GetRelative(file)} (L{start}-L{end}, {lines} lines) ===");
+        Console.WriteLine($"// === [Extract] {GetRelative(file)} ({LinesOf(tree, node).Tag.Trim('[', ']')}) ===");
         Console.WriteLine(node.ToFullString().Trim());
         Console.WriteLine("// === [End of Extract] ===\n");
     }
@@ -101,7 +80,7 @@ internal partial class Program
 
     #region Scan Command
 
-    private record MethodMetric(int SpanLines, int StartLine, int EndLine, string Signature, string FilePath);
+    private record MethodMetric(LineRange Lines, string Signature, string FilePath);
 
     private static int RunScan(string[] args)
     {
@@ -121,60 +100,39 @@ internal partial class Program
                 targetPath = args[i];
         }
 
-        var files = GetFiles(targetPath, "*.cs");
-        var metrics = new List<MethodMetric>();
-
-        foreach (var file in files)
-        {
-            string text = File.ReadAllText(file, Encoding.UTF8);
-            var tree = CSharpSyntaxTree.ParseText(text);
-            var root = tree.GetRoot();
-
-            foreach (var node in root.DescendantNodes())
-            {
-                if (node is MethodDeclarationSyntax md)
-                {
-                    var span = tree.GetLineSpan(md.Span);
-                    int start = span.StartLinePosition.Line + 1;
-                    int end = span.EndLinePosition.Line + 1;
-                    int lines = end - start + 1;
-
-                    if (lines >= minLines)
-                    {
-                        string parent = GetParentTypeName(md);
-                        string sig = $"{parent}.{md.Identifier}{md.ParameterList}";
-                        metrics.Add(new MethodMetric(lines, start, end, sig, file));
-                    }
-                }
-                else if (node is ConstructorDeclarationSyntax cd)
-                {
-                    var span = tree.GetLineSpan(cd.Span);
-                    int start = span.StartLinePosition.Line + 1;
-                    int end = span.EndLinePosition.Line + 1;
-                    int lines = end - start + 1;
-
-                    if (lines >= minLines)
-                    {
-                        string parent = GetParentTypeName(cd);
-                        string sig = $"{parent}.ctor{cd.ParameterList}";
-                        metrics.Add(new MethodMetric(lines, start, end, sig, file));
-                    }
-                }
-            }
-        }
-
-        var ranked = metrics.OrderByDescending(m => m.SpanLines).Take(topN).ToList();
+        var ranked = GetFiles(targetPath, "*.cs")
+            .SelectMany(MeasureMethods)
+            .Where(m => m.Lines.Count >= minLines)
+            .OrderByDescending(m => m.Lines.Count)
+            .Take(topN)
+            .ToList();
 
         Console.WriteLine($"=== Longest Methods Scan (Top {ranked.Count}) ===");
         Console.WriteLine(" Lines  Location                Method Signature");
         Console.WriteLine("--------------------------------------------------------------------------------");
         foreach (var m in ranked)
         {
-            string loc = $"{GetRelative(m.FilePath)}:L{m.StartLine}-L{m.EndLine}";
-            Console.WriteLine($"{m.SpanLines,6}  {loc,-30}  {m.Signature}");
+            string loc = $"{GetRelative(m.FilePath)}:L{m.Lines.Start}-L{m.Lines.End}";
+            Console.WriteLine($"{m.Lines.Count,6}  {loc,-30}  {m.Signature}");
         }
 
         return 0;
+    }
+
+    private static IEnumerable<MethodMetric> MeasureMethods(string file)
+    {
+        var tree = CSharpSyntaxTree.ParseText(File.ReadAllText(file, Encoding.UTF8));
+        foreach (var node in tree.GetRoot().DescendantNodes().OfType<BaseMethodDeclarationSyntax>())
+        {
+            string? name = node switch
+            {
+                MethodDeclarationSyntax method => method.Identifier.Text,
+                ConstructorDeclarationSyntax => "ctor",
+                _ => null
+            };
+            if (name != null)
+                yield return new MethodMetric(LinesOf(tree, node), $"{GetParentTypeName(node)}.{name}{node.ParameterList}", file);
+        }
     }
 
     #endregion
@@ -209,17 +167,8 @@ internal partial class Program
         string baseSrc = File.Exists(fullSrc)
             ? (Path.GetDirectoryName(fullSrc) ?? Directory.GetCurrentDirectory())
             : fullSrc;
-        string fullOut = Path.GetFullPath(outDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        string? rootOut = Path.GetPathRoot(fullOut)?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        string cwd = Path.GetFullPath(Directory.GetCurrentDirectory()).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        string baseSrcNorm = baseSrc.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-
-        if (string.IsNullOrEmpty(fullOut) ||
-            string.Equals(fullOut, rootOut, StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(fullOut, cwd, StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(fullOut, baseSrcNorm, StringComparison.OrdinalIgnoreCase) ||
-            baseSrcNorm.StartsWith(fullOut + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ||
-            cwd.StartsWith(fullOut + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        string fullOut = TrimSeparators(Path.GetFullPath(outDir));
+        if (IsUnsafeOutput(fullOut, TrimSeparators(baseSrc)))
         {
             Console.Error.WriteLine($"[Error] Refusing unsafe output directory (cannot delete source, working, or root directory): {fullOut}");
             return 1;
@@ -234,7 +183,6 @@ internal partial class Program
         Console.WriteLine($"[Roslyn AST] Exporting C# skeleton outline from '{srcDir}' to '{outDir}' ({files.Count} files)...");
 
         var rewriter = new SkeletonSyntaxRewriter();
-        int processedCount = 0;
         long totalOriginalBytes = 0;
         long totalSkeletonBytes = 0;
 
@@ -249,32 +197,18 @@ internal partial class Program
         foreach (var file in files)
         {
             string rel = Path.GetRelativePath(baseSrc, file);
-            string targetPath = Path.Combine(fullOut, rel);
-            string? targetFolder = Path.GetDirectoryName(targetPath);
-            if (!string.IsNullOrEmpty(targetFolder) && !Directory.Exists(targetFolder))
-            {
-                Directory.CreateDirectory(targetFolder);
-            }
-
             string sourceText = File.ReadAllText(file, Encoding.UTF8);
-            totalOriginalBytes += Encoding.UTF8.GetByteCount(sourceText);
+            string skeletonCode = rewriter.Visit(CSharpSyntaxTree.ParseText(sourceText).GetRoot()).NormalizeWhitespace().ToFullString();
 
-            var tree = CSharpSyntaxTree.ParseText(sourceText);
-            var root = tree.GetRoot();
-            var transformed = rewriter.Visit(root);
-            var normalized = transformed.NormalizeWhitespace();
-
-            string skeletonCode = normalized.ToFullString();
+            string targetPath = Path.Combine(fullOut, rel);
+            Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
             File.WriteAllText(targetPath, skeletonCode, Encoding.UTF8);
-            totalSkeletonBytes += Encoding.UTF8.GetByteCount(skeletonCode);
 
-            int origLines = sourceText.Split('\n').Length;
-            int skelLines = skeletonCode.Split('\n').Length;
+            totalOriginalBytes += Encoding.UTF8.GetByteCount(sourceText);
+            totalSkeletonBytes += Encoding.UTF8.GetByteCount(skeletonCode);
             string relForward = rel.Replace('\\', '/');
             string escapedRel = string.Join("/", relForward.Split('/').Select(Uri.EscapeDataString));
-            summarySb.AppendLine($"- [`{relForward}`]({escapedRel}) : {origLines}L -> {skelLines}L");
-
-            processedCount++;
+            summarySb.AppendLine($"- [`{relForward}`]({escapedRel}) : {sourceText.Split('\n').Length}L -> {skeletonCode.Split('\n').Length}L");
         }
 
         double compressionRate = totalOriginalBytes > 0 
@@ -283,16 +217,31 @@ internal partial class Program
 
         summarySb.AppendLine();
         summarySb.AppendLine("## Compression Summary");
-        summarySb.AppendLine($"- Total files: {processedCount}");
+        summarySb.AppendLine($"- Total files: {files.Count}");
         summarySb.AppendLine($"- Original bytes: {totalOriginalBytes:N0} bytes");
         summarySb.AppendLine($"- Skeleton bytes: {totalSkeletonBytes:N0} bytes");
         summarySb.AppendLine($"- Token reduction: {compressionRate:F1}%");
 
         File.WriteAllText(Path.Combine(fullOut, "README.md"), summarySb.ToString(), Encoding.UTF8);
 
-        Console.WriteLine($"[Success] Exported {processedCount} skeleton files to '{outDir}'.");
+        Console.WriteLine($"[Success] Exported {files.Count} skeleton files to '{outDir}'.");
         Console.WriteLine($"Original size: {totalOriginalBytes:N0} bytes -> Skeleton size: {totalSkeletonBytes:N0} bytes (Token savings: {compressionRate:F1}%)");
         return 0;
+    }
+
+    private static string TrimSeparators(string path) => path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+
+    /// <summary>출력 폴더는 통째로 지우고 다시 만듭니다. 원본·현재 폴더·드라이브 루트이거나 그것을 품은 폴더면 거절합니다.</summary>
+    private static bool IsUnsafeOutput(string output, string source)
+    {
+        bool IsOrHolds(string folder)
+            => string.Equals(output, folder, StringComparison.OrdinalIgnoreCase) ||
+               folder.StartsWith(output + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+
+        return output.Length == 0
+            || string.Equals(output, TrimSeparators(Path.GetPathRoot(output) ?? ""), StringComparison.OrdinalIgnoreCase)
+            || IsOrHolds(source)
+            || IsOrHolds(TrimSeparators(Directory.GetCurrentDirectory()));
     }
 
     private sealed class SkeletonSyntaxRewriter : CSharpSyntaxRewriter
