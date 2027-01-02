@@ -10,6 +10,44 @@ namespace GRC2.Parsers
     /// </summary>
     public static class BmsSummaryPrinter
     {
+        internal sealed class NoteSummaryCounts
+        {
+            public int TotalNotes;
+            public int TouchNotes;
+            public int HoldNotes;
+            public int HoldEndNotes;
+            public int FlickNotes;
+            public int FairyNotes;
+            public int FairyEndNotes;
+            public readonly List<BmsNote> HoldStarts = new List<BmsNote>();
+            public readonly List<BmsNote> HoldEnds = new List<BmsNote>();
+            public readonly List<BmsNote> FairyStarts = new List<BmsNote>();
+            public readonly List<BmsNote> FairyEnds = new List<BmsNote>();
+        }
+
+        internal static NoteSummaryCounts CountNotes(List<BmsNote> notes)
+        {
+            var counts = new NoteSummaryCounts { TotalNotes = notes?.Count ?? 0 };
+            if (notes == null)
+                return counts;
+
+            foreach (var note in notes)
+            {
+                if (note == null) continue;
+                switch (note.Type)
+                {
+                    case NoteType.Touch: counts.TouchNotes++; break;
+                    case NoteType.Hold: counts.HoldNotes++; counts.HoldStarts.Add(note); break;
+                    case NoteType.HoldEnd: counts.HoldEndNotes++; counts.HoldEnds.Add(note); break;
+                    case NoteType.Flick: counts.FlickNotes++; break;
+                    case NoteType.Fairy: counts.FairyNotes++; counts.FairyStarts.Add(note); break;
+                    case NoteType.FairyEnd: counts.FairyEndNotes++; counts.FairyEnds.Add(note); break;
+                }
+            }
+
+            return counts;
+        }
+
         /// <summary>
         /// 파싱 결과 요약 출력
         /// </summary>
@@ -21,44 +59,22 @@ namespace GRC2.Parsers
             try
             {
                 string songTitle = ResolveSongTitle(filePath);
-
-                int totalNotes = notes.Count;
-                int touchNotes = 0, holdNotes = 0, holdEndNotes = 0;
-                int flickNotes = 0, fairyNotes = 0, fairyEndNotes = 0;
-                var holdStarts = new List<BmsNote>();
-                var holdEnds = new List<BmsNote>();
-                var fairyStarts = new List<BmsNote>();
-                var fairyEnds = new List<BmsNote>();
-
-                foreach (var note in notes)
-                {
-                    if (note == null) continue;
-                    switch (note.Type)
-                    {
-                        case NoteType.Touch: touchNotes++; break;
-                        case NoteType.Hold: holdNotes++; holdStarts.Add(note); break;
-                        case NoteType.HoldEnd: holdEndNotes++; holdEnds.Add(note); break;
-                        case NoteType.Flick: flickNotes++; break;
-                        case NoteType.Fairy: fairyNotes++; fairyStarts.Add(note); break;
-                        case NoteType.FairyEnd: fairyEndNotes++; fairyEnds.Add(note); break;
-                    }
-                }
-
-                bool allHoldNotesHaveEnd = AllStartNotesHaveEnd(holdStarts, holdEnds);
-                bool allFairyNotesHaveEnd = AllStartNotesHaveEnd(fairyStarts, fairyEnds);
+                var counts = CountNotes(notes);
+                bool allHoldNotesHaveEnd = AllStartNotesHaveEnd(counts.HoldStarts, counts.HoldEnds);
+                bool allFairyNotesHaveEnd = AllStartNotesHaveEnd(counts.FairyStarts, counts.FairyEnds);
 
                 MelonLogger.Msg("");
                 MelonLogger.Msg("=== BMS 파일 파싱 결과 ===");
                 MelonLogger.Msg("");
 
                 MelonLogger.Msg($"[{songTitle}] {SafeFileName(filePath)}:");
-                MelonLogger.Msg($"  - 총 노트: {totalNotes}개");
-                MelonLogger.Msg($"  - 일반 노트(01): {touchNotes}개");
-                MelonLogger.Msg($"  - 홀드 노트(02): {holdNotes}개");
-                MelonLogger.Msg($"  - 플릭 노트(03-0A): {flickNotes}개");
-                MelonLogger.Msg($"  - 페어리 노트(11-18): {fairyNotes}개");
+                MelonLogger.Msg($"  - 총 노트: {counts.TotalNotes}개");
+                MelonLogger.Msg($"  - 일반 노트(01): {counts.TouchNotes}개");
+                MelonLogger.Msg($"  - 홀드 노트(02): {counts.HoldNotes}개");
+                MelonLogger.Msg($"  - 플릭 노트(03-0A): {counts.FlickNotes}개");
+                MelonLogger.Msg($"  - 페어리 노트(11-18): {counts.FairyNotes}개");
 
-                LogEndNoteValidation(holdNotes, holdEndNotes, allHoldNotesHaveEnd, fairyNotes, fairyEndNotes, allFairyNotesHaveEnd);
+                LogEndNoteValidation(counts.HoldNotes, counts.HoldEndNotes, allHoldNotesHaveEnd, counts.FairyNotes, counts.FairyEndNotes, allFairyNotesHaveEnd);
 
                 MelonLogger.Msg("");
             }
