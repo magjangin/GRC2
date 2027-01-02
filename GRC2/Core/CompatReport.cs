@@ -145,55 +145,62 @@ namespace GRC2.Core
             var sb = new StringBuilder(2048);
             void Line(string text) => sb.Append(text).Append("\r\n");
 
-            Line("# GRC2 시작 호환성 보고서 - 게임을 켤 때마다 덮어씁니다(직전 실행은 " + PreviousFileName + ").");
-            Line("# 문제가 있으면 GRC 리드미/maintenance/업데이트_대응_가이드.md 순서를 따르세요. 같은 내용이 MelonLoader/Latest.log의 [호환성] 줄에 있습니다.");
-            Line("time=" + Time.ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture));
-            Line("mod=" + Clean(ModVersion));
-            Line("verdict=" + Verdict);
-            Line("problems=" + ProblemCount.ToString(CultureInfo.InvariantCulture));
-            Line("build=" + Clean(BuildId));
-            Line("tested_build=" + GameCompatibility.TestedBuildId);
-            Line("mvid=" + Clean(Mvid));
-            Line("tested_mvid=" + GameCompatibility.TestedAssemblyMvid);
-            Line("unity=" + Clean(UnityVersion));
-            Line("melonloader=" + Clean(MelonLoaderVersion));
-            Line("fields=" + FieldCount.ToString(CultureInfo.InvariantCulture));
-            Line("constants=" + ConstantCount.ToString(CultureInfo.InvariantCulture));
-            Line("scenes=" + SceneCount.ToString(CultureInfo.InvariantCulture));
-            Line("patched_methods=" + Num(PatchedMethods));
-            Line("expected_patched_methods=" + GameCompatibility.ExpectedPatchedMethodCount.ToString(CultureInfo.InvariantCulture));
-            Line("game_references=" + Num(GameReferences));
-            Line("runtime_issues=" + RuntimeIssueCount.ToString(CultureInfo.InvariantCulture));
+            AppendHeader(Line);
             Line("");
-            Line("[문제]");
-            if (_problems.Count == 0)
-                Line("- 없음");
-            foreach (var problem in _problems)
-                Line("- " + Clean(problem));
+            AppendListSection(Line, "[문제]", _problems);
             Line("");
-            Line("[참고]");
-            if (_notes.Count == 0)
-                Line("- 없음");
-            foreach (var note in _notes)
-                Line("- " + Clean(note));
+            AppendListSection(Line, "[참고]", _notes);
             Line("");
             // 시작 점검이 통과해도 게임 업데이트 뒤에는 플레이 중에야 드러나는 실패가 있습니다(필드를 처음 쓸 때, BGM 매니저 대체 경로 등, R28).
-            Line("[실행 중]");
-            if (RuntimeIssueCount == 0)
-                Line("- 없음");
-            foreach (var issue in _runtimeIssues)
-                Line("- " + Clean(issue));
-            if (RuntimeIssueCount > _runtimeIssues.Count)
-                Line("- … " + (RuntimeIssueCount - _runtimeIssues.Count).ToString(CultureInfo.InvariantCulture) + "건 더(생략)");
+            AppendRuntimeIssuesSection(Line);
             // 실제로 패치된 훅 이름(R29). 업데이트 뒤에 직전 실행의 보고서(.prev)와 비교하면 사라진 훅을 바로 찾습니다. 절은 맨 끝에 둡니다
             // (check_game_version.ps1이 [문제]·[실행 중] 절을 빈 줄까지 읽음).
             Line("");
-            Line(PatchedMethodsHeading);
-            if (_patchedMethodNames.Count == 0)
-                Line("- 없음");
-            foreach (var name in _patchedMethodNames)
-                Line("- " + Clean(name));
+            AppendListSection(Line, PatchedMethodsHeading, _patchedMethodNames);
             return sb.ToString();
+        }
+
+        private void AppendHeader(Action<string> line)
+        {
+            line("# GRC2 시작 호환성 보고서 - 게임을 켤 때마다 덮어씁니다(직전 실행은 " + PreviousFileName + ").");
+            line("# 문제가 있으면 GRC 리드미/maintenance/업데이트_대응_가이드.md 순서를 따르세요. 같은 내용이 MelonLoader/Latest.log의 [호환성] 줄에 있습니다.");
+            line("time=" + Time.ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture));
+            line("mod=" + Clean(ModVersion));
+            line("verdict=" + Verdict);
+            line("problems=" + ProblemCount.ToString(CultureInfo.InvariantCulture));
+            line("build=" + Clean(BuildId));
+            line("tested_build=" + GameCompatibility.TestedBuildId);
+            line("mvid=" + Clean(Mvid));
+            line("tested_mvid=" + GameCompatibility.TestedAssemblyMvid);
+            line("unity=" + Clean(UnityVersion));
+            line("melonloader=" + Clean(MelonLoaderVersion));
+            line("fields=" + FieldCount.ToString(CultureInfo.InvariantCulture));
+            line("constants=" + ConstantCount.ToString(CultureInfo.InvariantCulture));
+            line("scenes=" + SceneCount.ToString(CultureInfo.InvariantCulture));
+            line("patched_methods=" + Num(PatchedMethods));
+            line("expected_patched_methods=" + GameCompatibility.ExpectedPatchedMethodCount.ToString(CultureInfo.InvariantCulture));
+            line("game_references=" + Num(GameReferences));
+            line("runtime_issues=" + RuntimeIssueCount.ToString(CultureInfo.InvariantCulture));
+        }
+
+        private static void AppendListSection(Action<string> line, string heading, IReadOnlyList<string> items)
+        {
+            line(heading);
+            if (items.Count == 0)
+                line("- 없음");
+            for (int i = 0; i < items.Count; i++)
+                line("- " + Clean(items[i]));
+        }
+
+        private void AppendRuntimeIssuesSection(Action<string> line)
+        {
+            line("[실행 중]");
+            if (RuntimeIssueCount == 0)
+                line("- 없음");
+            for (int i = 0; i < _runtimeIssues.Count; i++)
+                line("- " + Clean(_runtimeIssues[i]));
+            if (RuntimeIssueCount > _runtimeIssues.Count)
+                line("- … " + (RuntimeIssueCount - _runtimeIssues.Count).ToString(CultureInfo.InvariantCulture) + "건 더(생략)");
         }
 
         /// <summary>이미 쓴 보고서 파일을 같은 자리에 다시 씁니다(실행 중 경고 추가용, 직전 실행 보관본은 건드리지 않음).</summary>
