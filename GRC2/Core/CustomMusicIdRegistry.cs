@@ -136,22 +136,29 @@ namespace GRC2.Core
                         MelonLogger.Msg($"[MusicID] 레거시 맵 파일을 삭제했습니다: {legacyPath}");
                     }
 
-                    var dir = string.IsNullOrEmpty(legacyPath) ? null : Path.GetDirectoryName(legacyPath);
-                    if (!string.IsNullOrEmpty(dir) &&
-                        string.Equals(Path.GetFileName(dir), LegacyDataFolderName, StringComparison.OrdinalIgnoreCase) &&
-                        Directory.Exists(dir))
-                    {
-                        using (var enumerator = Directory.EnumerateFileSystemEntries(dir).GetEnumerator())
-                        {
-                            if (!enumerator.MoveNext())
-                                Directory.Delete(dir);
-                        }
-                    }
+                    TryDeleteIfEmptyLegacyDirectory(legacyPath);
                 }
                 catch (Exception ex)
                 {
                     ModLog.Warning($"[MusicID] 레거시 맵 파일 삭제 실패({legacyPath}): {ex.Message}", ex);
                 }
+            }
+        }
+
+        private static void TryDeleteIfEmptyLegacyDirectory(string legacyPath)
+        {
+            var dir = string.IsNullOrEmpty(legacyPath) ? null : Path.GetDirectoryName(legacyPath);
+            if (string.IsNullOrEmpty(dir) ||
+                !string.Equals(Path.GetFileName(dir), LegacyDataFolderName, StringComparison.OrdinalIgnoreCase) ||
+                !Directory.Exists(dir))
+            {
+                return;
+            }
+
+            using (var enumerator = Directory.EnumerateFileSystemEntries(dir).GetEnumerator())
+            {
+                if (!enumerator.MoveNext())
+                    Directory.Delete(dir);
             }
         }
 

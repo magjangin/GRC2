@@ -31,11 +31,7 @@ namespace GRC2.Core
             ApplyArtworkImmediately();
 
             // 이미 실행 중인 코루틴이 있으면 중지
-            if (_artworkInjectionCoroutine != null)
-            {
-                MelonLoader.MelonCoroutines.Stop(_artworkInjectionCoroutine);
-                _artworkInjectionCoroutine = null;
-            }
+            StopActiveCoroutine();
 
             int generation = ++_injectionGeneration;
             try
@@ -52,13 +48,26 @@ namespace GRC2.Core
         public static void StopInjection()
         {
             _injectionGeneration++;
-            if (_artworkInjectionCoroutine != null)
-            {
-                MelonLoader.MelonCoroutines.Stop(_artworkInjectionCoroutine);
-                _artworkInjectionCoroutine = null;
-            }
+            StopActiveCoroutine();
 
             ResetCache();
+        }
+
+        private static void StopActiveCoroutine()
+        {
+            if (_artworkInjectionCoroutine == null)
+                return;
+
+            var coroutine = _artworkInjectionCoroutine;
+            _artworkInjectionCoroutine = null;
+            try
+            {
+                MelonLoader.MelonCoroutines.Stop(coroutine);
+            }
+            catch (Exception ex)
+            {
+                Helpers.ErrorLogger.LogWarning(ex, "[PlaySceneArtworkInjector]", "아트워크 주입 코루틴 중지 실패");
+            }
         }
 
         /// <summary>
